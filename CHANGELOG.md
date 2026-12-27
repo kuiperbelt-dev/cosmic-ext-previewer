@@ -18,6 +18,7 @@
 - The play, mute and page buttons are easy to hit with Compact density too.
 - The menu and a right click offer Open in the file's app, Open with…, Show in Files and Copy.
 - Text can be selected and copied, and a copy stays after the preview closes.
+- A file that is slow to open shows its name at once and a spinner, and Esc works while it loads.
 
 ## 0.2.6 (2026-12-26)
 

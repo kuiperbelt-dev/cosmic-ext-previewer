@@ -28,6 +28,7 @@ use cosmic::iced::{Length, Rectangle, window};
 use cosmic::{Application, Element, executor, widget};
 use cosmic_ext_parts::drawer;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, mpsc};
 use zbus::object_server::SignalEmitter;
 
 pub struct Flags {
@@ -44,7 +45,6 @@ pub struct Flags {
 /// window can be created at the file's size rather than resize in view.
 pub struct Opening {
     path: Option<PathBuf>,
-    registry: Registry,
     active: ActiveViewer,
     /// Several files picked together, which the arrows then stay within.
     selection: Vec<PathBuf>,
@@ -69,19 +69,23 @@ impl Opening {
                 .or_else(|_| std::path::absolute(&p))
                 .unwrap_or(p)
         });
-        let registry = build_registry();
         let active = match &path {
-            Some(p) => choose(p, &registry),
+            Some(p) => {
+                // A video is waited for: its first picture sizes the window.
+                let video = mime_guess::from_path(p)
+                    .first()
+                    .is_some_and(|m| m.type_() == mime::VIDEO);
+                #[cfg(feature = "media")]
+                let wait = if video { VIDEO_SIZE_WAIT } else { OPENING_WAIT };
+                #[cfg(not(feature = "media"))]
+                let wait = OPENING_WAIT;
+                choose_within(p, wait, true)
+            }
             None => ActiveViewer::Start,
         };
-        let mut active = active;
-        if let Some(p) = &path {
-            await_picture(&mut active, p);
-        }
         let size = opening_size(&active, remembered_display(), crate::wayland_session());
         Self {
             path,
-            registry,
             active,
             selection: Vec::new(),
             size,
@@ -123,6 +127,68 @@ fn opening_size(
 /// How long a window may wait for a video's size before it opens without it.
 #[cfg(feature = "media")]
 const VIDEO_SIZE_WAIT: std::time::Duration = std::time::Duration::from_millis(1500);
+
+/// How long a file may take before its window, or the next file, shows
+/// that it is loading.
+const OPENING_WAIT: std::time::Duration = wait(250);
+const SWITCH_WAIT: std::time::Duration = wait(100);
+/// How long a load goes on before the spinner shows.
+const SPINNER_AFTER: std::time::Duration = std::time::Duration::from_millis(300);
+
+/// `millis`; in tests long enough that a busy machine loads in time.
+const fn wait(millis: u64) -> std::time::Duration {
+    std::time::Duration::from_millis(if cfg!(test) { 30_000 } else { millis })
+}
+
+/// The viewer a load on another thread will send, for whoever takes it.
+type Pending = Arc<Mutex<Option<mpsc::Receiver<ActiveViewer>>>>;
+
+/// A viewer on its way through a message.
+#[derive(Clone)]
+pub struct Chosen(Arc<Mutex<Option<ActiveViewer>>>);
+
+impl std::fmt::Debug for Chosen {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Chosen")
+    }
+}
+
+/// The viewer for `path`, chosen on its own thread: a slow disk or a large
+/// file leaves a loading viewer after `wait`, and the window free to use.
+/// `picture`: also wait there for a video's first picture.
+fn choose_within(path: &Path, wait: std::time::Duration, picture: bool) -> ActiveViewer {
+    let of = path.to_path_buf();
+    load_within(path, wait, move || {
+        let mut active = choose(&of, &build_registry());
+        if picture {
+            await_picture(&mut active, &of);
+        }
+        active
+    })
+}
+
+/// What `job` makes of `path`, or a loading viewer when it takes over `wait`.
+fn load_within(
+    path: &Path,
+    wait: std::time::Duration,
+    job: impl FnOnce() -> ActiveViewer + Send + 'static,
+) -> ActiveViewer {
+    let (tx, rx) = mpsc::channel();
+    // A file moved on from drops the receiver, and with it what was loaded.
+    std::thread::spawn(move || drop(tx.send(job())));
+    match rx.recv_timeout(wait) {
+        Ok(active) => active,
+        Err(mpsc::RecvTimeoutError::Timeout) => ActiveViewer::Loading(
+            path.to_path_buf(),
+            Default::default(),
+            Arc::new(Mutex::new(Some(rx))),
+        ),
+        Err(mpsc::RecvTimeoutError::Disconnected) => ActiveViewer::Info(info::load_failed(
+            path,
+            "the file could not be read".to_string(),
+        )),
+    }
+}
 
 /// Waits for what gives a window about to open its size: a video's first
 /// picture. Everything else knows its size by now, or opens with a stand-in.
@@ -177,6 +243,10 @@ pub enum Message {
     /// The wheel over a PDF page that has nowhere left to scroll.
     #[cfg(feature = "pdf")]
     PdfWheel(cosmic::iced::mouse::ScrollDelta),
+    /// A slow file's viewer is ready; the token names which load.
+    Chosen(PathBuf, load::CancelToken, Chosen),
+    /// A load has gone on long enough to show that it does.
+    StillLoading,
     /// A background image decode finished; the token names which load.
     ImageDecoded(PathBuf, load::CancelToken, Result<Decoded, String>),
     ImageZoom(f32),
@@ -311,6 +381,8 @@ pub enum Message {
 pub enum ActiveViewer {
     /// No file yet: the button that opens one, and the quick preview switch.
     Start,
+    /// A file that is slow to open; the guard names this load.
+    Loading(PathBuf, load::LoadGuard, Pending),
     Anim {
         timeline: anim::FrameTimeline,
         idx: usize,
@@ -513,6 +585,7 @@ fn content_size(active: &ActiveViewer) -> Option<(ContentSize, Chrome, bool)> {
     let page_footer = below(page_bar::HEIGHT);
     let (content, chrome, known) = match active {
         ActiveViewer::Start => return None,
+        ActiveViewer::Loading(..) => (ContentSize::Card, header, false),
         ActiveViewer::Image(state) => (
             ContentSize::Pixels {
                 width: state.dims.width,
@@ -872,13 +945,8 @@ fn poll_media(active: &mut ActiveViewer, path: &Path) {
     }
 }
 
-/// Swaps in the viewer for `path`. The old viewer is released before the new
-/// one is built so two media files never play at once.
-fn switch_viewer(active: &mut ActiveViewer, path: &Path, registry: &Registry) {
-    replace_viewer(active, || choose(path, registry));
-}
-
-/// Releases the active viewer, then builds its replacement with `open`.
+/// Releases the active viewer, so two media files never play at once, then
+/// builds its replacement with `open`.
 fn replace_viewer(active: &mut ActiveViewer, open: impl FnOnce() -> ActiveViewer) {
     release_viewer(active);
     *active = open();
@@ -905,7 +973,8 @@ fn awaits(
     load: &load::CancelToken,
 ) -> bool {
     let (loading, guard) = match active {
-        ActiveViewer::ImageLoading(p, g, _)
+        ActiveViewer::Loading(p, g, _)
+        | ActiveViewer::ImageLoading(p, g, _)
         | ActiveViewer::MeshLoading(p, g)
         | ActiveViewer::ArchiveLoading(p, g) => (p, g),
         #[cfg(feature = "pdf")]
@@ -1288,7 +1357,8 @@ pub struct App {
     core: cosmic::app::Core,
     active: ActiveViewer,
     path: Option<PathBuf>,
-    registry: Registry,
+    /// When the file on show started to load.
+    loading_since: std::time::Instant,
     /// The logical window size the viewer has to draw into: the window's,
     /// less the drawer while that is beside the content.
     viewport: (f32, f32),
@@ -1489,7 +1559,6 @@ impl Application for App {
     fn init(mut core: cosmic::app::Core, flags: Flags) -> (Self, Task<Message>) {
         let Opening {
             path,
-            registry,
             active,
             selection,
             size: created,
@@ -1506,7 +1575,7 @@ impl Application for App {
             core,
             active,
             path: path.clone(),
-            registry,
+            loading_since: std::time::Instant::now(),
             viewport: (created.width, created.height),
             room: (created.width, created.height),
             drag: DragTracker::default(),
@@ -1769,6 +1838,7 @@ impl App {
     fn view_viewer(&self) -> Element<'_, Message> {
         match &self.active {
             ActiveViewer::Start => start::view(self.quick_switch.as_ref()),
+            ActiveViewer::Loading(..) => self.view_image_loading(),
             ActiveViewer::Anim { timeline, idx } => self.view_anim(timeline, *idx),
             ActiveViewer::Image(state) => self.view_image(state),
             ActiveViewer::Gcode(state) => self.view_gcode(state),
@@ -1836,7 +1906,9 @@ impl App {
             _ => &[],
         };
         about::FileMenu {
-            there: self.path.as_deref().is_some_and(Path::exists),
+            // Not asked of the disk, which may be slow to answer.
+            there: self.path.is_some()
+                && !matches!(&self.active, ActiveViewer::Info(d) if d.problem == Some(info::NOT_FOUND)),
             apps,
             choosing: self.choosing_app,
             can_copy: copyable(&self.active).is_some(),
@@ -2162,6 +2234,19 @@ impl App {
                     *idx = next;
                 }
                 Task::none()
+            }
+            Message::StillLoading => Task::none(),
+            Message::Chosen(path, load, chosen) => {
+                if !awaits(&self.active, self.path.as_deref(), &path, &load) {
+                    return Task::none();
+                }
+                let Some(active) = chosen.0.lock().ok().and_then(|mut c| c.take()) else {
+                    return Task::none();
+                };
+                self.active = active;
+                self.apply_mute();
+                self.fit.size_again();
+                Task::batch([self.viewer_load_task(), self.svg_render_task()])
             }
             Message::ImageDecoded(path, load, result) => {
                 if !awaits(&self.active, self.path.as_deref(), &path, &load) {
@@ -2864,15 +2949,20 @@ impl App {
     fn show_file(&mut self, path: &Path) {
         crate::quick_preview::toggle::set_shown(Some(path));
         self.path = Some(path.to_path_buf());
-        switch_viewer(&mut self.active, path, &self.registry);
-        #[cfg(feature = "media")]
-        if let ActiveViewer::Media(player) = &mut self.active {
-            player.set_muted(self.muted);
-        }
+        self.loading_since = std::time::Instant::now();
+        replace_viewer(&mut self.active, || choose_within(path, SWITCH_WAIT, false));
+        self.apply_mute();
         self.fit.file_shown();
         // Any in-flight mesh drag died with the old viewer; drop its
         // tracker state so a later gesture doesn't compare against it.
         self.drag.reset();
+    }
+
+    fn apply_mute(&mut self) {
+        #[cfg(feature = "media")]
+        if let ActiveViewer::Media(player) = &mut self.active {
+            player.set_muted(self.muted);
+        }
     }
 
     /// The new file's loads, and its title in the window.
@@ -3229,15 +3319,37 @@ impl App {
     /// Off-thread work the freshly chosen viewer needs before it can show
     /// its file.
     fn viewer_load_task(&self) -> Task<Message> {
-        match &self.active {
+        let task = match &self.active {
+            ActiveViewer::Loading(path, guard, pending) => {
+                let rx = pending.lock().ok().and_then(|mut p| p.take());
+                match rx {
+                    Some(rx) => {
+                        let (path, token) = (path.clone(), guard.token());
+                        off_thread(move || match rx.recv() {
+                            Ok(active) => {
+                                let chosen = Chosen(Arc::new(Mutex::new(Some(active))));
+                                Message::Chosen(path, token, chosen)
+                            }
+                            Err(_) => Message::None,
+                        })
+                    }
+                    None => Task::none(),
+                }
+            }
             ActiveViewer::ImageLoading(p, guard, _) => decode_async(p.clone(), guard.token()),
             ActiveViewer::MeshLoading(p, guard) => parse_async(p.clone(), guard.token()),
             ActiveViewer::ArchiveLoading(p, guard) => list_archive_async(p.clone(), guard.token()),
             #[cfg(feature = "pdf")]
             ActiveViewer::PdfLoading(p, guard) => pdf_parse_async(p.clone(), guard.token()),
             ActiveViewer::Office(state) => office_tasks(state),
-            _ => Task::none(),
-        }
+            _ => return Task::none(),
+        };
+        // The view is drawn again when the spinner is due.
+        let spinner = cosmic::task::future(async {
+            tokio::time::sleep(SPINNER_AFTER).await;
+            Message::StillLoading
+        });
+        Task::batch([task, spinner])
     }
 
     /// dbus `OpenOrReplace`: create the preview window on first open, then
@@ -3321,9 +3433,12 @@ impl App {
     }
 
     fn view_image_loading(&self) -> Element<'_, Message> {
-        widget::container(widget::text("loading…"))
-            .center(Length::Fill)
-            .into()
+        let spinner: Element<'_, Message> = if self.loading_since.elapsed() < SPINNER_AFTER {
+            widget::Space::new().into()
+        } else {
+            widget::indeterminate_circular().size(48.0).into()
+        };
+        widget::container(spinner).center(Length::Fill).into()
     }
 
     #[cfg(feature = "pdf")]
@@ -3395,9 +3510,7 @@ impl App {
                         .into(),
                 }
             }
-            None => widget::container(widget::text("loading…"))
-                .center(Length::Fill)
-                .into(),
+            None => self.view_image_loading(),
         };
         // The wheel reaches this where the page does not scroll, or has
         // been scrolled to its end.
@@ -3900,6 +4013,28 @@ mod tests {
     }
 
     #[test]
+    fn a_slow_file_leaves_a_loading_viewer_that_gets_it_later() {
+        let (go, wait_for_go) = mpsc::channel::<()>();
+        let active = load_within(
+            Path::new("slow.txt"),
+            std::time::Duration::from_millis(1),
+            move || {
+                wait_for_go.recv().unwrap();
+                ActiveViewer::Start
+            },
+        );
+        let ActiveViewer::Loading(path, guard, pending) = &active else {
+            panic!("still loading after the wait");
+        };
+        let shown = Some(Path::new("slow.txt"));
+        assert!(awaits(&active, shown, path, &guard.token()));
+        go.send(()).unwrap();
+        let rx = pending.lock().unwrap().take().unwrap();
+        let loaded = rx.recv_timeout(std::time::Duration::from_secs(10)).unwrap();
+        assert!(matches!(loaded, ActiveViewer::Start));
+    }
+
+    #[test]
     fn a_window_that_keeps_its_size_opens_with_room_for_what_is_not_known_yet() {
         let seen = Some(window_fit::memory::Seen {
             monitor: cosmic::iced::Size::new(1920.0, 1200.0),
@@ -3956,7 +4091,7 @@ mod tests {
                 .join(name)
         };
         app.path = Some(asset("test-audio.ogg"));
-        app.active = choose(&asset("test-audio.ogg"), &app.registry);
+        app.active = choose(&asset("test-audio.ogg"), &build_registry());
         let _ = app.handle(Message::MediaMute);
         app.show_file(&asset("test-audio.ogg"));
         let ActiveViewer::Media(player) = &app.active else {
@@ -4389,11 +4524,12 @@ mod tests {
         let mut active = choose(&media_fixture("test-audio-art.mp3"), &registry);
         let pipeline = media_pipeline(&active).upgrade().expect("pipeline");
         assert_ne!(pipeline.current_state(), gstreamer::State::Null);
-        switch_viewer(
-            &mut active,
-            &Path::new(env!("CARGO_MANIFEST_DIR")).join("README.md"),
-            &registry,
-        );
+        replace_viewer(&mut active, || {
+            choose(
+                &Path::new(env!("CARGO_MANIFEST_DIR")).join("README.md"),
+                &registry,
+            )
+        });
         assert_eq!(pipeline.current_state(), gstreamer::State::Null);
         assert_ne!(active_name(&active), "media");
     }
