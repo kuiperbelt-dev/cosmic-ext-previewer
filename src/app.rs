@@ -202,6 +202,9 @@ fn await_picture(active: &mut ActiveViewer, path: &Path) {
     }
 }
 
+#[cfg(feature = "pdf")]
+const PASSWORD_FIELD: &str = "password";
+
 /// The width at which a file is still worth seeing beside the drawer; in a
 /// narrower room the drawer lies over it.
 const DRAWER_BESIDE_NEEDS: f32 = 360.0;
@@ -354,6 +357,12 @@ pub enum Message {
     /// The picture to copy, ready.
     CopyPicture(Vec<u8>),
     SelectAll,
+    /// What is typed into the password field.
+    #[cfg(feature = "pdf")]
+    Password(String),
+    /// Opens the locked file with it.
+    #[cfg(feature = "pdf")]
+    Unlock,
     /// A selection or a move in the text on show.
     TextAction(cosmic::iced::widget::text_editor::Action),
     OpenUrl(String),
@@ -525,7 +534,13 @@ fn pdf_viewer(path: PathBuf, result: Result<(u32, u32, u32, Vec<u8>), String>) -
                 pending: false,
             }
         }
-        Err(reason) => ActiveViewer::Info(info::load_failed(&path, reason)),
+        Err(reason) => {
+            let mut data = info::load_failed(&path, reason);
+            if data.problem == Some(info::PASSWORD) && pdf::password_for(&path).is_some() {
+                data.problem = Some(info::WRONG_PASSWORD);
+            }
+            ActiveViewer::Info(data)
+        }
     }
 }
 
@@ -815,8 +830,20 @@ fn choose(path: &Path, registry: &Registry) -> ActiveViewer {
     if matches!(path.try_exists(), Ok(false)) {
         return ActiveViewer::Info(info::gather(path));
     }
-    let mime = crate::filetype::detect(path);
-    match registry.select(&mime, path).map(|(id, _)| id) {
+    if let Ok(meta) = path.metadata()
+        && meta.is_file()
+    {
+        if meta.len() == 0 {
+            return ActiveViewer::Info(card(path, info::EMPTY));
+        }
+        if let Err(e) = std::fs::File::open(path) {
+            return ActiveViewer::Info(info::load_failed(path, e.to_string()));
+        }
+    }
+    let (mime, misnamed) = crate::filetype::identify(path);
+    // A wrong name must not pick the viewer.
+    let by = if misnamed { Path::new("") } else { path };
+    match registry.select(&mime, by).map(|(id, _)| id) {
         Some("image") => {
             // HEIC/HEIF: decode via system libheif first (`heic` feature);
             // files are small enough to stay on the static path (no async
@@ -882,7 +909,7 @@ fn choose(path: &Path, registry: &Registry) -> ActiveViewer {
             Ok(text::TextLoad::Loaded(content)) => {
                 ActiveViewer::Table(table::parse(&content, text::exceeds_read_cap(path)))
             }
-            _ => ActiveViewer::Info(info::load(path)),
+            other => no_text(path, other),
         },
         Some("text" | "markdown") => match text::load(path) {
             Ok(text::TextLoad::Loaded(content)) => ActiveViewer::Text(text::State::new(
@@ -890,7 +917,7 @@ fn choose(path: &Path, registry: &Registry) -> ActiveViewer {
                 text::exceeds_read_cap(path),
                 path,
             )),
-            _ => ActiveViewer::Info(info::load(path)),
+            other => no_text(path, other),
         },
         _ => ActiveViewer::Info(info::load(path)),
     }
@@ -943,6 +970,23 @@ fn poll_media(active: &mut ActiveViewer, path: &Path) {
     {
         *active = ActiveViewer::Info(info::load_failed(path, reason));
     }
+}
+
+/// The details card of `path`, saying `problem`.
+fn card(path: &Path, problem: &'static str) -> info::InfoData {
+    info::InfoData {
+        problem: Some(problem),
+        ..info::gather(path)
+    }
+}
+
+/// The card for a file that gave no text, with the reason.
+fn no_text(path: &Path, load: std::io::Result<text::TextLoad>) -> ActiveViewer {
+    ActiveViewer::Info(match load {
+        Ok(text::TextLoad::TooLarge) => card(path, info::TOO_LARGE),
+        Err(e) => info::load_failed(path, e.to_string()),
+        _ => info::gather(path),
+    })
 }
 
 /// Releases the active viewer, so two media files never play at once, then
@@ -1447,6 +1491,9 @@ pub struct App {
     menu_at: Option<cosmic::iced::Point>,
     /// The open menu lists the apps.
     choosing_app: bool,
+    /// The password field's text.
+    #[cfg(feature = "pdf")]
+    password: String,
     /// The apps that open a file, once they were asked for.
     apps: Option<(PathBuf, Vec<actions::App>)>,
     about: cosmic::widget::about::About,
@@ -1616,6 +1663,8 @@ impl Application for App {
             menu_open: false,
             menu_at: None,
             choosing_app: false,
+            #[cfg(feature = "pdf")]
+            password: String::new(),
             apps: None,
             about: about::about(),
             quick_switch: quick_switch::from_env(),
@@ -1631,12 +1680,20 @@ impl Application for App {
             app.set_header_title(title.clone());
             app.set_window_title(title, id)
         };
-        let task = app.viewer_load_task();
+        let task = Task::batch([app.viewer_load_task(), app.card_task()]);
         (app, Task::batch([task, title_task]))
     }
 
     fn update(&mut self, message: Message) -> Task<Message> {
+        let card = matches!(self.active, ActiveViewer::Info(_));
+        let changed = self.path.clone();
         let task = self.handle(message);
+        // A card that has just come up asks for what it shows.
+        let task = if !card || changed != self.path {
+            Task::batch([task, self.card_task()])
+        } else {
+            task
+        };
         let task = Task::batch([task, self.fit_task()]);
         // Whatever changed the page, the zoom or the room for it.
         #[cfg(feature = "pdf")]
@@ -2073,6 +2130,19 @@ impl App {
                 keep_copied("image/png", png.clone());
                 cosmic::iced::clipboard::write_data(actions::Png(png))
             }
+            #[cfg(feature = "pdf")]
+            Message::Password(typed) => {
+                self.password = typed;
+                Task::none()
+            }
+            #[cfg(feature = "pdf")]
+            Message::Unlock => match self.path.clone() {
+                Some(path) if !self.password.is_empty() => {
+                    pdf::unlock(&path, std::mem::take(&mut self.password));
+                    self.activate_path(&path)
+                }
+                _ => Task::none(),
+            },
             Message::SelectAll => {
                 let ActiveViewer::Text(state) = &mut self.active else {
                     return Task::none();
@@ -2949,6 +3019,8 @@ impl App {
     fn show_file(&mut self, path: &Path) {
         crate::quick_preview::toggle::set_shown(Some(path));
         self.path = Some(path.to_path_buf());
+        #[cfg(feature = "pdf")]
+        self.password.clear();
         self.loading_since = std::time::Instant::now();
         replace_viewer(&mut self.active, || choose_within(path, SWITCH_WAIT, false));
         self.apply_mute();
@@ -3759,42 +3831,75 @@ impl App {
         column.width(Length::Fill).height(Length::Fill).into()
     }
 
-    fn view_info(&self, data: &info::InfoData) -> Element<'_, Message> {
-        let unset = || "—".to_string();
-        let mut section = widget::settings::section();
-        if let Some(problem) = data.problem {
-            section = section.add(widget::settings::item_row(vec![
-                widget::text(problem).into(),
-            ]));
-        }
+    /// The details card: what the file is, why it is not shown, and the way
+    /// to the app that can.
+    fn view_info<'a>(&'a self, data: &'a info::InfoData) -> Element<'a, Message> {
+        let spacing = cosmic::theme::spacing();
+        let missing = data.problem == Some(info::NOT_FOUND);
+        let icon = widget::icon::from_name(data.icon())
+            .size(128)
+            .fallback(Some(cosmic::widget::icon::IconFallback::Names(vec![
+                "text-x-generic".into(),
+            ])));
+        let line = |text: String| widget::text::body(text).align_x(Horizontal::Center);
+        let mut column = widget::column::with_capacity(5)
+            .spacing(spacing.space_s)
+            .align_x(cosmic::iced::Alignment::Center)
+            .push(icon)
+            .push(widget::text::title3(data.name.as_str()).align_x(Horizontal::Center));
         // A missing file has nothing more to say.
-        if data.problem == Some(info::NOT_FOUND) {
-            let column = widget::settings::view_column(vec![section.into()]);
-            return widget::container(column).center(Length::Fill).into();
+        if !missing {
+            column = column.push(line(data.summary()));
         }
-        let section = section
-            .add(widget::settings::item(
-                "Name",
-                widget::text(data.name.clone()),
-            ))
-            .add(widget::settings::item(
-                "Type",
-                widget::text(data.mime.clone()),
-            ))
-            .add(widget::settings::item(
-                "Size",
-                widget::text(data.size.map(info::human_size).unwrap_or_else(unset)),
-            ))
-            .add(widget::settings::item(
-                "Modified",
-                widget::text(data.modified.clone().unwrap_or_else(unset)),
-            ))
-            .add(widget::settings::item(
-                "Path",
-                widget::text(data.path.clone()),
-            ));
-        let column = widget::settings::view_column(vec![section.into()]);
-        widget::container(column).center(Length::Fill).into()
+        if let Some(problem) = data.problem {
+            column = column.push(line(problem.to_string()));
+        }
+        #[cfg(feature = "pdf")]
+        if self.locked_pdf() {
+            column = column.push(
+                widget::secure_input("Password", self.password.as_str(), None, true)
+                    .id(cosmic::widget::Id::new(PASSWORD_FIELD))
+                    .on_input(Message::Password)
+                    .on_submit(|_| Message::Unlock)
+                    .width(Length::Fixed(280.0)),
+            );
+        }
+        let file = self.file_menu();
+        if let Some(app) = file.apps.first() {
+            column = column.push(
+                widget::button::standard(format!("Open in {}", app.name))
+                    .on_press(Message::OpenIn(0)),
+            );
+        }
+        widget::container(column)
+            .center(Length::Fill)
+            .padding(spacing.space_m)
+            .into()
+    }
+
+    /// The card on show is a PDF's that asks for a password.
+    #[cfg(feature = "pdf")]
+    fn locked_pdf(&self) -> bool {
+        matches!(&self.active, ActiveViewer::Info(data)
+            if data.mime == "application/pdf"
+                && matches!(data.problem, Some(info::PASSWORD | info::WRONG_PASSWORD)))
+    }
+
+    /// What a details card needs once it is on show: the apps that open the
+    /// file, and the keyboard in its password field.
+    fn card_task(&self) -> Task<Message> {
+        if !matches!(self.active, ActiveViewer::Info(_)) {
+            return Task::none();
+        }
+        #[cfg(feature = "pdf")]
+        if self.locked_pdf() {
+            let field = cosmic::widget::Id::new(PASSWORD_FIELD);
+            return Task::batch([
+                self.apps_task(),
+                cosmic::iced::widget::operation::focus(field),
+            ]);
+        }
+        self.apps_task()
     }
 }
 
@@ -4009,6 +4114,21 @@ mod tests {
                 assert_eq!((state.dims.width, state.dims.height), (70, 46))
             }
             other => panic!("not a still: {}", describe(&other)),
+        }
+    }
+
+    #[test]
+    fn a_picture_named_as_something_else_opens_as_a_picture() {
+        let dir = tempfile::tempdir().unwrap();
+        let img = ::image::RgbaImage::from_pixel(4, 4, ::image::Rgba([1, 2, 3, 255]));
+        for name in ["holiday.pdf", "holiday.txt"] {
+            let path = dir.path().join(name);
+            img.save_with_format(&path, ::image::ImageFormat::Png)
+                .unwrap();
+            assert!(
+                matches!(choose(&path, &build_registry()), ActiveViewer::Image(_)),
+                "{name}"
+            );
         }
     }
 

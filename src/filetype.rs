@@ -11,14 +11,23 @@ const SNIFF_BYTES: usize = 8192;
 /// unknown, or names two different formats (`.ts`): then the first bytes do,
 /// and readable text becomes `text/plain` (`text/x-typescript` for `.ts`).
 pub fn detect(path: &Path) -> Mime {
+    identify(path).0
+}
+
+/// [`detect`], and whether the file's name says something it is not.
+pub fn identify(path: &Path) -> (Mime, bool) {
     let guess = mime_guess::from_path(path).first_or_octet_stream();
     let typescript_or_video = path
         .extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("ts"));
-    if guess != mime::APPLICATION_OCTET_STREAM && !typescript_or_video {
-        return guess;
+    let head = read_head(path);
+    if let Some(named) = head.as_deref().and_then(|h| misnamed(h, &guess)) {
+        return (named, guess != mime::APPLICATION_OCTET_STREAM);
     }
-    match read_head(path) {
+    if guess != mime::APPLICATION_OCTET_STREAM && !typescript_or_video {
+        return (guess, false);
+    }
+    let mime = match head {
         Some(head) if looks_like_text(&head) => {
             if typescript_or_video {
                 "text/x-typescript".parse().expect("valid MIME type")
@@ -27,6 +36,23 @@ pub fn detect(path: &Path) -> Mime {
             }
         }
         _ => guess,
+    };
+    (mime, false)
+}
+
+/// What a picture or a PDF under another kind's ending really is.
+fn misnamed(head: &[u8], guess: &Mime) -> Option<Mime> {
+    if guess.type_() == mime::IMAGE {
+        return None;
+    }
+    if head.starts_with(b"%PDF-") {
+        // Illustrator's files are PDFs by another name, shown as such.
+        return (*guess != mime::APPLICATION_PDF).then_some(mime::APPLICATION_PDF);
+    }
+    match image::guess_format(head) {
+        Ok(image::ImageFormat::Png) => Some(mime::IMAGE_PNG),
+        Ok(image::ImageFormat::Jpeg) => Some(mime::IMAGE_JPEG),
+        _ => None,
     }
 }
 
@@ -59,6 +85,20 @@ mod tests {
         let p = dir.path().join(name);
         std::fs::write(&p, bytes).unwrap();
         p
+    }
+
+    #[test]
+    fn a_picture_or_a_pdf_under_another_ending_is_seen_for_what_it_is() {
+        let d = tempfile::tempdir().unwrap();
+        let png = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR";
+        for name in ["photo.txt", "photo.pdf"] {
+            assert_eq!(detect(&file(&d, name, png)), mime::IMAGE_PNG, "{name}");
+        }
+        let pdf = file(&d, "scan.txt", b"%PDF-1.7\n");
+        assert_eq!(detect(&pdf), mime::APPLICATION_PDF);
+        // A picture's own ending decides between pictures.
+        let raw = file(&d, "shot.jpg", png);
+        assert_eq!(detect(&raw), mime::IMAGE_JPEG);
     }
 
     #[test]

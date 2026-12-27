@@ -20,6 +20,10 @@
 - Text can be selected and copied, and a copy stays after the preview closes.
 - A file that is slow to open shows its name at once and a spinner, and Esc works while it loads.
 - The window without a file offers to turn on Alt+Space, and then says how to use it.
+- A file without a preview shows its icon, what it is, why, and a button that opens it in its app.
+- A PDF with a password asks for it.
+- A picture or PDF with the wrong ending is shown for what it is.
+- Sizes read KB and dates say Today and Yesterday, as in Files.
 
 ## 0.2.6 (2026-12-26)
 

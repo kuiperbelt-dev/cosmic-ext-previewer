@@ -259,15 +259,19 @@ fn list_zip(file: File) -> Result<Listing, String> {
     let mut listing = Listing::default();
     for i in 0..zip.len() {
         let e = zip.by_index_raw(i).map_err(|e| e.to_string())?;
-        let modified = e.last_modified().map(|d| {
-            format!(
-                "{:04}-{:02}-{:02} {:02}:{:02}",
-                d.year(),
-                d.month(),
-                d.day(),
-                d.hour(),
-                d.minute()
-            )
+        // A zip keeps the local time of where it was packed, without a zone.
+        let modified = e.last_modified().and_then(|d| {
+            let local = jiff::civil::DateTime::new(
+                i16::try_from(d.year()).ok()?,
+                i8::try_from(d.month()).ok()?,
+                i8::try_from(d.day()).ok()?,
+                i8::try_from(d.hour()).ok()?,
+                i8::try_from(d.minute()).ok()?,
+                0,
+                0,
+            );
+            let zoned = local.ok()?.to_zoned(jiff::tz::TimeZone::system()).ok()?;
+            Some(fmt_time(SystemTime::from(zoned.timestamp())))
         });
         push(
             &mut listing,
@@ -414,7 +418,9 @@ mod tests {
             assert_eq!(a.size, 5, "{f}");
             assert!(!a.is_dir, "{f}");
             assert!(
-                a.modified.as_deref().is_some_and(|m| m.contains("2024-03")),
+                a.modified
+                    .as_deref()
+                    .is_some_and(|m| m.starts_with("Mar ") && m.contains(", 2024, ")),
                 "{f}: {:?}",
                 a.modified
             );

@@ -155,10 +155,31 @@ impl Viewer for PdfViewer {
     }
 }
 
+/// The passwords typed for locked files, while the program runs.
+static PASSWORDS: std::sync::Mutex<Vec<(std::path::PathBuf, String)>> =
+    std::sync::Mutex::new(Vec::new());
+
+/// Opens `path` with `password` from now on.
+pub fn unlock(path: &Path, password: String) {
+    let mut passwords = PASSWORDS.lock().unwrap_or_else(|e| e.into_inner());
+    passwords.retain(|(p, _)| p != path);
+    passwords.push((path.to_path_buf(), password));
+}
+
+/// The password typed for `path`.
+pub fn password_for(path: &Path) -> Option<String> {
+    let passwords = PASSWORDS.lock().unwrap_or_else(|e| e.into_inner());
+    passwords
+        .iter()
+        .find(|(p, _)| p == path)
+        .map(|(_, w)| w.clone())
+}
+
 pub fn page_count(path: &Path) -> Result<u32, String> {
     let pdfium = pdfium()?;
+    let password = password_for(path);
     let document = pdfium
-        .load_pdf_from_file(path, None)
+        .load_pdf_from_file(path, password.as_deref())
         .map_err(|e| e.to_string())?;
     u32::try_from(document.pages().len()).map_err(|_| "invalid page count".to_string())
 }
@@ -166,8 +187,9 @@ pub fn page_count(path: &Path) -> Result<u32, String> {
 /// Renders the zero-based `page` at the given scale factor into RGBA pixels.
 pub fn render_page(path: &Path, page: u32, scale: f32) -> Result<(u32, u32, Vec<u8>), String> {
     let pdfium = pdfium()?;
+    let password = password_for(path);
     let document = pdfium
-        .load_pdf_from_file(path, None)
+        .load_pdf_from_file(path, password.as_deref())
         .map_err(|e| e.to_string())?;
     let index = PdfPageIndex::try_from(page).map_err(|_| format!("page out of range: {page}"))?;
     let page = document.pages().get(index).map_err(|e| e.to_string())?;
@@ -252,8 +274,9 @@ pub fn render_filling(
 /// The page's size in points.
 fn page_points(path: &Path, page: u32) -> Result<(f32, f32), String> {
     let pdfium = pdfium()?;
+    let password = password_for(path);
     let document = pdfium
-        .load_pdf_from_file(path, None)
+        .load_pdf_from_file(path, password.as_deref())
         .map_err(|e| e.to_string())?;
     let index = PdfPageIndex::try_from(page).map_err(|_| format!("page out of range: {page}"))?;
     let page = document.pages().get(index).map_err(|e| e.to_string())?;
