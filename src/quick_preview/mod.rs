@@ -451,7 +451,7 @@ mod tests {
         assert!(steps.contains(&"toggle".to_string()), "same file closes");
 
         let (out, steps, _) = press(selected(&b));
-        assert_eq!(out, [b.clone()]);
+        assert_eq!(out, std::slice::from_ref(&b));
         assert!(steps.contains(&"toggle".to_string()), "the old one goes");
 
         let in_the_preview = Fake {
