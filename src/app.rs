@@ -3,6 +3,8 @@ use crate::dbus::{self, Cmd, Out};
 use crate::drag_tracker::DragTracker;
 use crate::keys;
 use crate::overlay;
+#[cfg(feature = "pdf")]
+use crate::page_bar;
 use crate::quick_switch::{self, Switch};
 use crate::registry::{self, Registry};
 use crate::shortcuts::{self, Action, SizeKey};
@@ -156,6 +158,11 @@ pub enum Message {
     /// `Action::Drag` wiring in libcosmic's `view_main`.
     WindowDrag(window::Id),
     Navigate(isize),
+    /// Page Up (-1) or Page Down (1).
+    PageKey(isize),
+    /// The wheel over a PDF page that has nowhere left to scroll.
+    #[cfg(feature = "pdf")]
+    PdfWheel(cosmic::iced::mouse::ScrollDelta),
     /// A background image decode finished; the token names which load.
     ImageDecoded(PathBuf, load::CancelToken, Result<Decoded, String>),
     ImageZoom(f32),
@@ -458,7 +465,8 @@ fn content_size(active: &ActiveViewer) -> Option<(ContentSize, Chrome, bool)> {
         },
         _ => ContentSize::Card,
     };
-    let page_footer = below(text_line);
+    #[cfg(feature = "pdf")]
+    let page_footer = below(page_bar::HEIGHT);
     let (content, chrome, known) = match active {
         ActiveViewer::Start => return None,
         ActiveViewer::Image(state) => (
@@ -913,6 +921,18 @@ fn scroll_pdf_to_top() -> Task<Message> {
     )
 }
 
+/// Scrolls the PDF page to this place along its width and height, 0 to 1.
+#[cfg(feature = "pdf")]
+fn scroll_pdf_to(x: f32, y: f32) -> Task<Message> {
+    cosmic::iced::widget::scrollable::snap_to(
+        pdf_scroll_id(),
+        cosmic::iced::widget::scrollable::RelativeOffset {
+            x: Some(x),
+            y: Some(y),
+        },
+    )
+}
+
 /// Renders a page for the window; tagged with what it was made for so stale
 /// results can be discarded (same pattern as ImageDecoded).
 #[cfg(feature = "pdf")]
@@ -1057,6 +1077,7 @@ fn key_message(event: Event, status: Status, _window: window::Id) -> Option<Mess
         Action::Escape => Message::Escape,
         Action::FullScreen => Message::FullScreen,
         Action::Navigate(offset) => Message::Navigate(offset),
+        Action::Page(direction) => Message::PageKey(direction),
         Action::Size(key) => Message::WindowSizeKey(key),
         Action::Viewer(c) => Message::ViewerKey(c),
         #[cfg(feature = "media")]
@@ -1241,6 +1262,13 @@ pub struct App {
     scale_source: window_fit::ScaleSource,
     /// When the wake-up after a user resize's quiet time is due.
     quiet_wake: Option<std::time::Instant>,
+    /// The wheel's travel toward the next PDF page.
+    #[cfg(feature = "pdf")]
+    wheel: page_bar::Wheel,
+    /// Where down a page just turned to is scrolled, once it is rendered:
+    /// 0 its top, 1 its bottom.
+    #[cfg(feature = "pdf")]
+    pdf_land: Option<f32>,
     /// The page the drawer shows, while it is open.
     drawer: Option<Drawer>,
     /// The header bar's menu is open.
@@ -1397,6 +1425,10 @@ impl Application for App {
             user_resize: None,
             scale_source: window_fit::ScaleSource::default(),
             quiet_wake: None,
+            #[cfg(feature = "pdf")]
+            wheel: page_bar::Wheel::default(),
+            #[cfg(feature = "pdf")]
+            pdf_land: None,
             drawer: None,
             menu_open: false,
             about: about::about(),
@@ -1634,7 +1666,6 @@ impl App {
                 fit,
                 dims,
                 loaded,
-                loading,
                 ..
             } => self.view_pdf(
                 *pages,
@@ -1642,7 +1673,6 @@ impl App {
                 ((*scale - 1.0).abs() <= f32::EPSILON).then_some(*fit),
                 logical(*dims, self.px_per_unit()),
                 loaded,
-                *loading,
             ),
             #[cfg(feature = "pdf")]
             ActiveViewer::PdfLoading(..) => self.view_image_loading(),
@@ -1816,6 +1846,18 @@ impl App {
                 Task::none()
             }
             Message::WindowDrag(id) => window::drag(id),
+            Message::PageKey(direction) => {
+                #[cfg(feature = "pdf")]
+                if matches!(self.active, ActiveViewer::Pdf { .. }) {
+                    return self.update(Message::PdfTurn(direction as i32));
+                }
+                self.update(Message::Navigate(5 * direction))
+            }
+            #[cfg(feature = "pdf")]
+            Message::PdfWheel(delta) => match self.wheel.turn(delta) {
+                0 => Task::none(),
+                pages => self.update(Message::PdfTurn(pages)),
+            },
             Message::Navigate(offset) => {
                 // In service mode the caller may step for itself.
                 if self.dbus_service {
@@ -2159,6 +2201,9 @@ impl App {
                     if next != *page {
                         *page = next;
                         *loading = true;
+                        // Read on from where the last page left off.
+                        let y = if delta > 0 { 0.0 } else { 1.0 };
+                        self.pdf_land = Some(y);
                     }
                 }
                 Task::none()
@@ -2231,6 +2276,9 @@ impl App {
                     return Task::none();
                 }
                 let zoomed = (*scale - 1.0).abs() > f32::EPSILON;
+                if let Some(y) = self.pdf_land.take() {
+                    return scroll_pdf_to(if zoomed { 0.5 } else { 0.0 }, y);
+                }
                 if !zoomed && *fit == pdf::Fit::Width {
                     return scroll_pdf_to_top();
                 }
@@ -2450,7 +2498,7 @@ impl App {
         // none.
         let sides = self.side_margins();
         let bottom = sides / 2.0;
-        let footer = window_fit::measure::BODY_LINE_HEIGHT;
+        let footer = page_bar::HEIGHT;
         let k = self.px_per_unit();
         let px = |v: f32| (v * k).round().max(1.0) as u32;
         (
@@ -2973,7 +3021,6 @@ impl App {
         fitted: Option<pdf::Fit>,
         dims: image::Dimensions,
         loaded: &Option<cosmic::widget::image::Handle>,
-        loading: bool,
     ) -> Element<'_, Message> {
         let page_area: Element<'_, Message> = match loaded {
             // Width fit: the page spans the window, whatever size it was
@@ -3038,18 +3085,14 @@ impl App {
                 .center(Length::Fill)
                 .into(),
         };
-        let footer = if loading {
-            widget::text("loading…")
-        } else {
-            widget::text(format!("page {} / {}", page + 1, pages))
-        };
+        // The wheel reaches this where the page does not scroll, or has
+        // been scrolled to its end.
+        let page_area =
+            crate::mouse_area::MouseArea::new(widget::container(page_area).height(Length::Fill))
+                .on_scroll(|delta| Some(Message::PdfWheel(delta)));
         widget::column::with_capacity(2)
-            .push(widget::container(page_area).height(Length::Fill))
-            .push(
-                // Centered horizontally only: a Fill height here would take
-                // half the window from the page above it.
-                widget::container(footer).center_x(Length::Fill),
-            )
+            .push(page_area)
+            .push(page_bar::view(page, pages))
             .width(Length::Fill)
             .height(Length::Fill)
             .into()
@@ -3592,6 +3635,29 @@ mod tests {
             window_fit::OPENING_WINDOW
         );
         assert_eq!(opening_size(&raw, seen, false), window_fit::CARD);
+    }
+
+    #[cfg(feature = "pdf")]
+    #[test]
+    fn page_keys_and_the_wheel_turn_a_documents_pages() {
+        fn page(app: &App) -> u32 {
+            match app.active {
+                ActiveViewer::Pdf { page, .. } => page,
+                _ => panic!("left the document"),
+            }
+        }
+        let mut app = windowless_app();
+        app.path = Some("made-up.pdf".into());
+        app.active = pdf_viewer("made-up.pdf".into(), Ok((3, 2, 2, vec![0; 16])));
+        let down = cosmic::iced::mouse::ScrollDelta::Lines { x: 0.0, y: -1.0 };
+        let _ = app.handle(Message::PageKey(1));
+        assert_eq!(page(&app), 1);
+        let _ = app.handle(Message::PdfWheel(down));
+        assert_eq!(page(&app), 2);
+        let _ = app.handle(Message::PageKey(1));
+        assert_eq!(page(&app), 2, "stays on the last page");
+        let _ = app.handle(Message::PageKey(-1));
+        assert_eq!(page(&app), 1);
     }
 
     #[test]

@@ -165,7 +165,7 @@ The menu in the header bar holds **Open…**, the **Quick preview** switch (COSM
 
 ## Moving through a folder
 
-Up and Down show the previous and next file in the same folder. Page Up and Page Down jump five files, and do nothing when fewer than five are left. Files are in name order, with capital letters before small ones, and hidden files are included. Folders are skipped.
+Up and Down show the previous and next file in the same folder. Page Up and Page Down jump five files (in a PDF or a converted document they turn the page), and do nothing when fewer than five are left. Files are in name order, with capital letters before small ones, and hidden files are included. Folders are skipped.
 
 They work in the floating preview too, unless the program that opened it steps through the files itself.
 
@@ -213,7 +213,7 @@ A RAW file shows the JPEG the camera stored inside it, turned upright. A RAW fil
 
 ## Documents, tables and text
 
-Scroll long files with the mouse or touchpad; Up and Down go to the next file.
+Scroll long files with the mouse or touchpad; Up and Down go to the next file. In a PDF or a converted document, scrolling past the end of a page turns it, and so do Page Up, Page Down and the arrows under the page.
 
 | Format | Extensions | What you see |
 |---|---|---|
@@ -318,7 +318,7 @@ Previewer has no settings. It follows the desktop's theme, and the only choice i
 | Ctrl+? | Keyboard shortcuts (not in the floating preview) |
 | F11 | Fill the screen (floating preview only) |
 | ↑, ↓ | Previous or next file |
-| Page Up, Page Down | Five files back or ahead |
+| Page Up, Page Down | Previous or next PDF page; otherwise five files back or ahead |
 | + and - | Zoom |
 | F | Fit an image to the window; switch a page between whole and full width |
 | R | Reset the view |

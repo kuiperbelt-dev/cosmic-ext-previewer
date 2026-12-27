@@ -41,6 +41,7 @@ pub mod filetype;
 pub mod keys;
 pub mod mouse_area;
 pub mod overlay;
+mod page_bar;
 pub mod quick_preview;
 mod quick_switch;
 pub mod registry;

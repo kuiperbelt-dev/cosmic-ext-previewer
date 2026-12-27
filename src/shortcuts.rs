@@ -23,6 +23,9 @@ pub enum Action {
     FullScreen,
     /// Step this many files through the folder.
     Navigate(isize),
+    /// Page Up (-1) or Page Down (1): a document turns its page, anything
+    /// else steps five files.
+    Page(isize),
     Size(SizeKey),
     /// A key whose meaning depends on the viewer showing.
     Viewer(char),
@@ -104,6 +107,7 @@ const MEDIA: &str = "Audio and video";
 
 const RESIZE: &str = "Make the window bigger or smaller";
 const ZOOM: &str = "Zoom in or out";
+const PAGE_KEYS: &str = "PDF page, or five files back or ahead";
 const PAGES: &str = "Previous or next page, slide or sheet";
 
 const BINDINGS: &[Binding] = &[
@@ -161,18 +165,8 @@ const BINDINGS: &[Binding] = &[
         Named::ArrowDown,
         Action::Navigate(1),
     ),
-    named(
-        FOLDER,
-        "Five files back or ahead",
-        Named::PageUp,
-        Action::Navigate(-5),
-    ),
-    named(
-        FOLDER,
-        "Five files back or ahead",
-        Named::PageDown,
-        Action::Navigate(5),
-    ),
+    named(FOLDER, PAGE_KEYS, Named::PageUp, Action::Page(-1)),
+    named(FOLDER, PAGE_KEYS, Named::PageDown, Action::Page(1)),
     // `=` zooms in too, since `+` needs Shift.
     typed(VIEW, ZOOM, &["+", "="], Action::Viewer('+')),
     typed(VIEW, ZOOM, &["-"], Action::Viewer('-')),
@@ -330,7 +324,10 @@ mod tests {
                 "Folder",
                 rows(&[
                     ("Previous or next file", "↑, ↓"),
-                    ("Five files back or ahead", "Page Up, Page Down"),
+                    (
+                        "PDF page, or five files back or ahead",
+                        "Page Up, Page Down",
+                    ),
                 ]),
             ),
             (
