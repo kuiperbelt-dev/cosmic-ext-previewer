@@ -13,6 +13,33 @@ pub const HEIGHT: f32 = 40.0;
 /// A touchpad's scroll that turns one page, in logical units.
 const PIXELS_A_PAGE: f32 = 100.0;
 
+/// The smallest a button's clickable area gets, and its icon.
+const TARGET: u16 = 32;
+const ICON: u16 = 16;
+
+/// The padding around a button's icon: the desktop's, and never so little
+/// that the button is under `TARGET`, as Compact density's would be.
+fn padding(desktop: u16) -> u16 {
+    desktop.max((TARGET - ICON) / 2)
+}
+
+/// A button in the bar under a document or a video. `None` grays it.
+pub fn button(
+    icon: &'static str,
+    tip: &'static str,
+    press: Option<Message>,
+) -> Element<'static, Message> {
+    let spacing = cosmic::theme::spacing();
+    widget::tooltip(
+        widget::button::icon(widget::icon::from_name(icon).size(ICON))
+            .padding(padding(spacing.space_xxs))
+            .on_press_maybe(press),
+        widget::text::body(tip),
+        widget::tooltip::Position::Top,
+    )
+    .into()
+}
+
 /// The wheel's travel toward the next page.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Wheel(f32);
@@ -40,27 +67,18 @@ impl Wheel {
 #[cfg(feature = "pdf")]
 pub fn view(page: u32, pages: u32) -> Element<'static, Message> {
     let spacing = cosmic::theme::spacing();
-    let button = |icon: &'static str, tip: &'static str, delta: i32, there: bool| {
-        widget::tooltip(
-            widget::button::icon(widget::icon::from_name(icon))
-                .on_press_maybe(there.then_some(Message::PdfTurn(delta))),
-            widget::text::body(tip),
-            widget::tooltip::Position::Top,
-        )
-    };
+    let turn = |delta: i32, there: bool| there.then_some(Message::PdfTurn(delta));
     let row = widget::row::with_capacity(3)
         .push(button(
             "go-previous-symbolic",
             "Previous page (Page Up)",
-            -1,
-            page > 0,
+            turn(-1, page > 0),
         ))
         .push(widget::text::body(format!("Page {} of {pages}", page + 1)))
         .push(button(
             "go-next-symbolic",
             "Next page (Page Down)",
-            1,
-            page + 1 < pages,
+            turn(1, page + 1 < pages),
         ))
         .spacing(spacing.space_s)
         .align_y(Alignment::Center);
@@ -73,6 +91,14 @@ pub fn view(page: u32, pages: u32) -> Element<'static, Message> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_button_is_at_least_32_across_at_every_density() {
+        // Compact, standard and spacious `space_xxs` around a 16 icon.
+        for (desktop, across) in [(4, 32), (8, 32), (12, 40)] {
+            assert_eq!(2 * padding(desktop) + ICON, across);
+        }
+    }
 
     #[test]
     fn a_notch_is_a_page_and_a_touchpad_adds_up() {
