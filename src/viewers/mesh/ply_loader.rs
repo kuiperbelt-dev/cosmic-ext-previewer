@@ -59,7 +59,10 @@ pub struct Limits {
 
 impl Default for Limits {
     fn default() -> Self {
-        Limits { max_tris: MAX_TRIANGLES, max_verts: MAX_VERTICES }
+        Limits {
+            max_tris: MAX_TRIANGLES,
+            max_verts: MAX_VERTICES,
+        }
     }
 }
 
@@ -158,28 +161,55 @@ fn parse_header(data: &[u8]) -> Result<Header, String> {
                     return Err(bad("too many elements"));
                 }
                 let name = t.next().ok_or_else(|| bad("element without a name"))?;
-                let count = t.next().and_then(|c| c.parse().ok()).ok_or_else(|| bad("bad element count"))?;
-                elements.push(Element { name: name.to_string(), count, props: Vec::new() });
+                let count = t
+                    .next()
+                    .and_then(|c| c.parse().ok())
+                    .ok_or_else(|| bad("bad element count"))?;
+                elements.push(Element {
+                    name: name.to_string(),
+                    count,
+                    props: Vec::new(),
+                });
             }
             "property" => {
-                let el = elements.last_mut().ok_or_else(|| bad("property before any element"))?;
+                let el = elements
+                    .last_mut()
+                    .ok_or_else(|| bad("property before any element"))?;
                 if el.props.len() >= MAX_PROPERTIES {
                     return Err(bad("too many properties"));
                 }
                 let kind = t.next().ok_or_else(|| bad("empty property"))?;
                 let prop = if kind == "list" {
-                    let count = t.next().and_then(Ty::parse).ok_or_else(|| bad("bad list type"))?;
-                    let ty = t.next().and_then(Ty::parse).ok_or_else(|| bad("bad list type"))?;
-                    Prop { name: t.next().unwrap_or("").to_string(), ty, count: Some(count) }
+                    let count = t
+                        .next()
+                        .and_then(Ty::parse)
+                        .ok_or_else(|| bad("bad list type"))?;
+                    let ty = t
+                        .next()
+                        .and_then(Ty::parse)
+                        .ok_or_else(|| bad("bad list type"))?;
+                    Prop {
+                        name: t.next().unwrap_or("").to_string(),
+                        ty,
+                        count: Some(count),
+                    }
                 } else {
                     let ty = Ty::parse(kind).ok_or_else(|| bad("unknown property type"))?;
-                    Prop { name: t.next().unwrap_or("").to_string(), ty, count: None }
+                    Prop {
+                        name: t.next().unwrap_or("").to_string(),
+                        ty,
+                        count: None,
+                    }
                 };
                 el.props.push(prop);
             }
             "end_header" => {
                 let encoding = encoding.ok_or_else(|| bad("no format line"))?;
-                return Ok(Header { encoding, elements, body: at });
+                return Ok(Header {
+                    encoding,
+                    elements,
+                    body: at,
+                });
             }
             _ => {}
         }
@@ -239,7 +269,12 @@ struct Ascii<'a> {
 
 impl<'a> Ascii<'a> {
     fn new(data: &'a [u8]) -> Self {
-        Ascii { tokens: Box::new(data.split(|b| b.is_ascii_whitespace()).filter(|t| !t.is_empty())) }
+        Ascii {
+            tokens: Box::new(
+                data.split(|b| b.is_ascii_whitespace())
+                    .filter(|t| !t.is_empty()),
+            ),
+        }
     }
 }
 
@@ -311,7 +346,11 @@ pub fn parse(data: &[u8], limits: &Limits, cancel: &CancelToken) -> Result<Loade
     let body = &data[header.body..];
     let mut src: Box<dyn Source + '_> = match header.encoding {
         Encoding::Ascii => Box::new(Ascii::new(body)),
-        enc => Box::new(Binary { data: body, pos: 0, big: enc == Encoding::Big }),
+        enc => Box::new(Binary {
+            data: body,
+            pos: 0,
+            big: enc == Encoding::Big,
+        }),
     };
     let mut verts: Vec<[f32; 3]> = Vec::new();
     let mut tris: Vec<[[f32; 3]; 3]> = Vec::new();
@@ -380,7 +419,10 @@ pub fn parse(data: &[u8], limits: &Limits, cancel: &CancelToken) -> Result<Loade
         return Err("no faces in this PLY".to_string());
     }
     let note = partial.map(|why| format!("partial: {} triangles ({why})", tris.len()));
-    Ok(Loaded { mesh: Mesh { tris }, note })
+    Ok(Loaded {
+        mesh: Mesh { tris },
+        note,
+    })
 }
 
 /// Appends the triangles of the strips in `corners` (separated by
@@ -391,7 +433,11 @@ fn strip(corners: &[u32], verts: &[[f32; 3]], tris: &mut Vec<[[f32; 3]; 3]>, max
             if w[0] == w[1] || w[1] == w[2] || w[0] == w[2] {
                 continue;
             }
-            let tri = if k % 2 == 0 { [w[0], w[1], w[2]] } else { [w[1], w[0], w[2]] };
+            let tri = if k % 2 == 0 {
+                [w[0], w[1], w[2]]
+            } else {
+                [w[1], w[0], w[2]]
+            };
             if !polygon::fan(&tri, verts, tris, max) {
                 return false;
             }
@@ -405,7 +451,10 @@ mod tests {
     use super::*;
 
     fn lim() -> Limits {
-        Limits { max_tris: 1000, max_verts: 1000 }
+        Limits {
+            max_tris: 1000,
+            max_verts: 1000,
+        }
     }
     fn run(data: &[u8]) -> Result<Loaded, String> {
         parse(data, &lim(), &CancelToken::default())
@@ -416,7 +465,11 @@ mod tests {
     /// A binary PLY: per vertex `x y z` as f32 after a leading `uchar tag`
     /// and followed by `nx` as f64; faces are `uchar n, int*n`.
     fn binary(big: bool, faces: &[&[i32]]) -> Vec<u8> {
-        let fmt = if big { "binary_big_endian" } else { "binary_little_endian" };
+        let fmt = if big {
+            "binary_big_endian"
+        } else {
+            "binary_little_endian"
+        };
         let mut out = format!(
             "ply\nformat {fmt} 1.0\ncomment made by a test\nobj_info anything\n\
              element vertex 3\nproperty uchar tag\nproperty float x\nproperty float y\nproperty float z\nproperty double nx\n\
@@ -424,18 +477,32 @@ mod tests {
             faces.len()
         )
         .into_bytes();
-        let f32b = |v: f32| if big { v.to_be_bytes() } else { v.to_le_bytes() };
+        let f32b = |v: f32| {
+            if big {
+                v.to_be_bytes()
+            } else {
+                v.to_le_bytes()
+            }
+        };
         for v in TRI {
             out.push(7);
             for c in v {
                 out.extend_from_slice(&f32b(c));
             }
-            out.extend_from_slice(&if big { 0.5f64.to_be_bytes() } else { 0.5f64.to_le_bytes() });
+            out.extend_from_slice(&if big {
+                0.5f64.to_be_bytes()
+            } else {
+                0.5f64.to_le_bytes()
+            });
         }
         for f in faces {
             out.push(f.len() as u8);
             for &i in *f {
-                out.extend_from_slice(&if big { i.to_be_bytes() } else { i.to_le_bytes() });
+                out.extend_from_slice(&if big {
+                    i.to_be_bytes()
+                } else {
+                    i.to_le_bytes()
+                });
             }
         }
         out
@@ -450,7 +517,10 @@ mod tests {
 
     #[test]
     fn binary_big_endian() {
-        assert_eq!(run(&binary(true, &[&[0, 1, 2]])).unwrap().mesh.tris, vec![TRI]);
+        assert_eq!(
+            run(&binary(true, &[&[0, 1, 2]])).unwrap().mesh.tris,
+            vec![TRI]
+        );
     }
 
     #[test]
@@ -605,19 +675,47 @@ mod tests {
     fn caps_give_partial_results_or_errors() {
         let faces: Vec<&[i32]> = vec![&[0, 1, 2]; 20];
         let d = binary(false, &faces);
-        let l = parse(&d, &Limits { max_tris: 5, max_verts: 100 }, &CancelToken::default()).unwrap();
+        let l = parse(
+            &d,
+            &Limits {
+                max_tris: 5,
+                max_verts: 100,
+            },
+            &CancelToken::default(),
+        )
+        .unwrap();
         assert_eq!(l.mesh.tris.len(), 5);
         assert!(l.note.unwrap().contains("partial"));
-        assert!(parse(&d, &Limits { max_tris: 5, max_verts: 2 }, &CancelToken::default()).is_err());
+        assert!(
+            parse(
+                &d,
+                &Limits {
+                    max_tris: 5,
+                    max_verts: 2
+                },
+                &CancelToken::default()
+            )
+            .is_err()
+        );
     }
 
     #[test]
     fn a_canceled_parse_stops() {
-        let mut s = String::from("ply\nformat ascii 1.0\nelement vertex 200000\nproperty float x\nproperty float y\nproperty float z\nend_header\n");
+        let mut s = String::from(
+            "ply\nformat ascii 1.0\nelement vertex 200000\nproperty float x\nproperty float y\nproperty float z\nend_header\n",
+        );
         s.push_str(&"1 2 3\n".repeat(200_000));
         let c = CancelToken::default();
         c.cancel();
-        let err = parse(s.as_bytes(), &Limits { max_tris: 10, max_verts: 1_000_000 }, &c).unwrap_err();
+        let err = parse(
+            s.as_bytes(),
+            &Limits {
+                max_tris: 10,
+                max_verts: 1_000_000,
+            },
+            &c,
+        )
+        .unwrap_err();
         assert!(err.contains("canceled"), "{err}");
     }
 

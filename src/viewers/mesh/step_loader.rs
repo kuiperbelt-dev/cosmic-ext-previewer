@@ -124,7 +124,11 @@ fn load_step(
         memory_cap,
     };
     let mut pass = tessellate(path, purpose, &limits, cancel);
-    if purpose == Purpose::View && pass.stop.capped && !cancel.is_canceled() && start.elapsed() < deadline {
+    if purpose == Purpose::View
+        && pass.stop.capped
+        && !cancel.is_canceled()
+        && start.elapsed() < deadline
+    {
         // Let the fine triangles go before the standard ones arrive.
         drop(std::mem::take(&mut pass.tris));
         pass = tessellate(path, Purpose::ViewStandard, &limits, cancel);
@@ -363,7 +367,15 @@ mod tests {
         let rod = fixture("rod.step");
         let fine = raw(&rod).unwrap().mesh.tris.len();
         let cancel = CancelToken::default();
-        let l = load_step(&rod, Purpose::View, STEP_DEADLINE, fine - 1, STEP_MEMORY_CAP, &cancel).unwrap();
+        let l = load_step(
+            &rod,
+            Purpose::View,
+            STEP_DEADLINE,
+            fine - 1,
+            STEP_MEMORY_CAP,
+            &cancel,
+        )
+        .unwrap();
         assert_eq!(l.note, None, "the whole rod, not a partial one");
         assert!(l.mesh.tris.len() < fine);
         let sides = rim_points(&l.mesh);
@@ -374,7 +386,9 @@ mod tests {
     fn a_thumbnail_is_one_coarse_pass() {
         let _serial = helper_lock();
         let rod = fixture("rod.step");
-        let l = StepLoader.load_for_thumbnail(&rod, &CancelToken::default()).unwrap();
+        let l = StepLoader
+            .load_for_thumbnail(&rod, &CancelToken::default())
+            .unwrap();
         let sides = rim_points(&l.mesh);
         // Coarse angular deflection (0.8 rad) gives a circle well under the
         // standard pass's 32 sides.

@@ -5,11 +5,11 @@
 
 use super::gltf_loader::GltfLoader;
 use super::obj_loader::ObjLoader;
-use super::ply_loader::PlyLoader;
-use super::threemf_loader::ThreeMfLoader;
 use super::parse::Mesh;
+use super::ply_loader::PlyLoader;
 #[cfg(feature = "step-occt")]
 use super::step_loader::StepLoader;
+use super::threemf_loader::ThreeMfLoader;
 use crate::viewers::load::CancelToken;
 use std::io::Read;
 use std::panic::{AssertUnwindSafe, catch_unwind};

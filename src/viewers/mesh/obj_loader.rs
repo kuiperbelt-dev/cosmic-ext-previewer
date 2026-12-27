@@ -54,7 +54,10 @@ pub struct Limits {
 
 impl Default for Limits {
     fn default() -> Self {
-        Limits { max_tris: MAX_TRIANGLES, max_verts: MAX_VERTICES }
+        Limits {
+            max_tris: MAX_TRIANGLES,
+            max_verts: MAX_VERTICES,
+        }
     }
 }
 
@@ -84,7 +87,9 @@ pub fn parse(data: &[u8], limits: &Limits, cancel: &CancelToken) -> Result<Loade
         if n.is_multiple_of(CANCEL_STRIDE) && cancel.is_canceled() {
             return Err("canceled".to_string());
         }
-        let mut tokens = line.split(|b| b.is_ascii_whitespace()).filter(|t| !t.is_empty());
+        let mut tokens = line
+            .split(|b| b.is_ascii_whitespace())
+            .filter(|t| !t.is_empty());
         match tokens.next() {
             Some(b"v") => {
                 if verts.len() >= limits.max_verts {
@@ -93,7 +98,11 @@ pub fn parse(data: &[u8], limits: &Limits, cancel: &CancelToken) -> Result<Loade
                 }
                 // An unreadable vertex stays as NaN so later indices still
                 // point at the right vertices; faces using it are dropped.
-                verts.push([coordinate(tokens.next()), coordinate(tokens.next()), coordinate(tokens.next())]);
+                verts.push([
+                    coordinate(tokens.next()),
+                    coordinate(tokens.next()),
+                    coordinate(tokens.next()),
+                ]);
             }
             Some(b"f") => {
                 corners.clear();
@@ -119,7 +128,10 @@ pub fn parse(data: &[u8], limits: &Limits, cancel: &CancelToken) -> Result<Loade
         return Err("no faces in this OBJ".to_string());
     }
     let note = partial.then(|| format!("partial: first {} triangles", tris.len()));
-    Ok(Loaded { mesh: Mesh { tris }, note })
+    Ok(Loaded {
+        mesh: Mesh { tris },
+        note,
+    })
 }
 
 #[cfg(test)]
@@ -127,7 +139,14 @@ mod tests {
     use super::*;
 
     fn p(s: &str) -> Result<Loaded, String> {
-        parse(s.as_bytes(), &Limits { max_tris: 1000, max_verts: 1000 }, &CancelToken::default())
+        parse(
+            s.as_bytes(),
+            &Limits {
+                max_tris: 1000,
+                max_verts: 1000,
+            },
+            &CancelToken::default(),
+        )
     }
     fn tris(s: &str) -> Vec<[[f32; 3]; 3]> {
         p(s).unwrap().mesh.tris
@@ -200,7 +219,15 @@ mod tests {
         for _ in 0..50 {
             s.push_str("f 1 2 3\n");
         }
-        let l = parse(s.as_bytes(), &Limits { max_tris: 10, max_verts: 100 }, &CancelToken::default()).unwrap();
+        let l = parse(
+            s.as_bytes(),
+            &Limits {
+                max_tris: 10,
+                max_verts: 100,
+            },
+            &CancelToken::default(),
+        )
+        .unwrap();
         assert_eq!(l.mesh.tris.len(), 10);
         assert!(l.note.unwrap().contains("partial"));
     }
@@ -212,7 +239,15 @@ mod tests {
             s.push_str(&format!("v {i} 0 0\n"));
         }
         s.push_str("f 1 2 3\nf 1 2 60\nf 48 49 50\n");
-        let l = parse(s.as_bytes(), &Limits { max_tris: 100, max_verts: 10 }, &CancelToken::default()).unwrap();
+        let l = parse(
+            s.as_bytes(),
+            &Limits {
+                max_tris: 100,
+                max_verts: 10,
+            },
+            &CancelToken::default(),
+        )
+        .unwrap();
         assert_eq!(l.mesh.tris.len(), 1);
         assert!(l.note.unwrap().contains("partial"));
     }
@@ -221,12 +256,27 @@ mod tests {
     fn one_enormous_line_is_survived() {
         let mut s = vec![b'v'; 30 << 20];
         s.extend_from_slice(b"\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
-        let l = parse(&s, &Limits { max_tris: 10, max_verts: 10 }, &CancelToken::default()).unwrap();
+        let l = parse(
+            &s,
+            &Limits {
+                max_tris: 10,
+                max_verts: 10,
+            },
+            &CancelToken::default(),
+        )
+        .unwrap();
         assert_eq!(l.mesh.tris.len(), 1);
         let mut f = b"v 0 0 0\nf".to_vec();
         f.extend(std::iter::repeat_n(*b" 1", 5_000_000).flatten());
         f.push(b'\n');
-        let r = parse(&f, &Limits { max_tris: 10, max_verts: 10 }, &CancelToken::default());
+        let r = parse(
+            &f,
+            &Limits {
+                max_tris: 10,
+                max_verts: 10,
+            },
+            &CancelToken::default(),
+        );
         assert!(r.is_err() || r.unwrap().mesh.tris.len() <= 10);
     }
 
@@ -235,7 +285,15 @@ mod tests {
         let c = CancelToken::default();
         c.cancel();
         let s = "v 0 0 0\n".repeat(100_000) + "f 1 1 1\n";
-        let err = parse(s.as_bytes(), &Limits { max_tris: 10, max_verts: 1_000_000 }, &c).unwrap_err();
+        let err = parse(
+            s.as_bytes(),
+            &Limits {
+                max_tris: 10,
+                max_verts: 1_000_000,
+            },
+            &c,
+        )
+        .unwrap_err();
         assert!(err.contains("canceled"), "{err}");
     }
 

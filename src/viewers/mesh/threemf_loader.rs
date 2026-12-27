@@ -61,7 +61,12 @@ impl MeshLoader for ThreeMfLoader {
 }
 
 type Xf = [[f32; 3]; 4];
-const IDENTITY: Xf = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [0.0, 0.0, 0.0]];
+const IDENTITY: Xf = [
+    [1.0, 0.0, 0.0],
+    [0.0, 1.0, 0.0],
+    [0.0, 0.0, 1.0],
+    [0.0, 0.0, 0.0],
+];
 
 /// The 3MF matrix `first` then `second`. 3MF transforms are row-vector:
 /// `p' = p * M`, with the three rows of the linear part followed by the
@@ -91,9 +96,14 @@ fn parse_transform(text: Option<&str>) -> Result<Xf, String> {
         .collect::<Result<_, _>>()
         .map_err(|_| format!("bad transform: {text:?}"))?;
     if n.len() != 12 {
-        return Err(format!("bad transform: expected 12 numbers, found {}", n.len()));
+        return Err(format!(
+            "bad transform: expected 12 numbers, found {}",
+            n.len()
+        ));
     }
-    Ok(std::array::from_fn(|r| std::array::from_fn(|c| n[3 * r + c])))
+    Ok(std::array::from_fn(|r| {
+        std::array::from_fn(|c| n[3 * r + c])
+    }))
 }
 
 fn number(node: roxmltree::Node, attr: &str) -> Result<f32, String> {
@@ -113,7 +123,9 @@ fn index(node: roxmltree::Node, attr: &str) -> Result<u32, String> {
 /// Attribute by local name, so the production extension's `p:path` is found
 /// whichever prefix or namespace revision the writer used.
 fn local_attr<'a>(node: roxmltree::Node<'a, '_>, name: &str) -> Option<&'a str> {
-    node.attributes().find(|a| a.name() == name).map(|a| a.value())
+    node.attributes()
+        .find(|a| a.name() == name)
+        .map(|a| a.value())
 }
 
 struct Mesh3 {
@@ -384,7 +396,8 @@ impl Package {
         if len > MAX_FILE_BYTES {
             return Err(format!("file too large: {len}"));
         }
-        let zip = zip::ZipArchive::new(file).map_err(|e| format!("not a valid 3MF package: {e}"))?;
+        let zip =
+            zip::ZipArchive::new(file).map_err(|e| format!("not a valid 3MF package: {e}"))?;
         Ok(Package {
             zip,
             read: 0,
@@ -401,7 +414,10 @@ impl Package {
             && let Some(target) = doc
                 .descendants()
                 .filter(|n| n.has_tag_name("Relationship"))
-                .find(|n| n.attribute("Type").is_some_and(|t| t.ends_with("/thumbnail")))
+                .find(|n| {
+                    n.attribute("Type")
+                        .is_some_and(|t| t.ends_with("/thumbnail"))
+                })
                 .and_then(|n| n.attribute("Target"))
         {
             let target = normalize(target);
@@ -409,7 +425,11 @@ impl Package {
                 return Ok(Some(target));
             }
         }
-        let names: Vec<String> = self.zip.file_names().filter_map(|n| n.ok().map(|n| n.into_owned())).collect();
+        let names: Vec<String> = self
+            .zip
+            .file_names()
+            .filter_map(|n| n.ok().map(|n| n.into_owned()))
+            .collect();
         let plate = |n: &String| {
             n.strip_prefix("Metadata/plate_")
                 .and_then(|r| r.strip_suffix(".png"))
@@ -419,7 +439,13 @@ impl Package {
             .iter()
             .map(|n| n.to_string())
             .find(|n| names.contains(n))
-            .or_else(|| names.iter().filter(|n| plate(n).is_some()).min_by_key(|n| plate(n)).cloned()))
+            .or_else(|| {
+                names
+                    .iter()
+                    .filter(|n| plate(n).is_some())
+                    .min_by_key(|n| plate(n))
+                    .cloned()
+            }))
     }
 }
 
@@ -578,12 +604,42 @@ mod tests {
         let c = |x: f32, y: f32, z: f32| [x * size, y * size, z * size];
         let quad = |a, b, c2, d| vec![[a, b, c2], [a, c2, d]];
         let mut t = vec![];
-        t.extend(quad(c(0., 0., 0.), c(0., 1., 0.), c(1., 1., 0.), c(1., 0., 0.)));
-        t.extend(quad(c(0., 0., 1.), c(1., 0., 1.), c(1., 1., 1.), c(0., 1., 1.)));
-        t.extend(quad(c(0., 0., 0.), c(1., 0., 0.), c(1., 0., 1.), c(0., 0., 1.)));
-        t.extend(quad(c(1., 0., 0.), c(1., 1., 0.), c(1., 1., 1.), c(1., 0., 1.)));
-        t.extend(quad(c(1., 1., 0.), c(0., 1., 0.), c(0., 1., 1.), c(1., 1., 1.)));
-        t.extend(quad(c(0., 1., 0.), c(0., 0., 0.), c(0., 0., 1.), c(0., 1., 1.)));
+        t.extend(quad(
+            c(0., 0., 0.),
+            c(0., 1., 0.),
+            c(1., 1., 0.),
+            c(1., 0., 0.),
+        ));
+        t.extend(quad(
+            c(0., 0., 1.),
+            c(1., 0., 1.),
+            c(1., 1., 1.),
+            c(0., 1., 1.),
+        ));
+        t.extend(quad(
+            c(0., 0., 0.),
+            c(1., 0., 0.),
+            c(1., 0., 1.),
+            c(0., 0., 1.),
+        ));
+        t.extend(quad(
+            c(1., 0., 0.),
+            c(1., 1., 0.),
+            c(1., 1., 1.),
+            c(1., 0., 1.),
+        ));
+        t.extend(quad(
+            c(1., 1., 0.),
+            c(0., 1., 0.),
+            c(0., 1., 1.),
+            c(1., 1., 1.),
+        ));
+        t.extend(quad(
+            c(0., 1., 0.),
+            c(0., 0., 0.),
+            c(0., 0., 1.),
+            c(0., 1., 1.),
+        ));
         t
     }
 
@@ -615,7 +671,11 @@ mod tests {
     fn fails(bytes: &[u8], needle: &str) {
         let t = Instant::now();
         let err = raw(bytes).expect_err("must not load");
-        assert!(t.elapsed() < Duration::from_secs(20), "slow: {:?}", t.elapsed());
+        assert!(
+            t.elapsed() < Duration::from_secs(20),
+            "slow: {:?}",
+            t.elapsed()
+        );
         assert!(err.contains(needle), "error {err:?} lacks {needle:?}");
     }
 
@@ -657,7 +717,10 @@ mod tests {
         let tris = raw(&package(&root, &[])).unwrap();
         assert_eq!(tris.len(), 24);
         let (lo, hi) = bounds(&tris);
-        assert!(near(lo, [5.0, 0.0, 0.0]) && near(hi, [107.0, 2.0, 2.0]), "{lo:?} {hi:?}");
+        assert!(
+            near(lo, [5.0, 0.0, 0.0]) && near(hi, [107.0, 2.0, 2.0]),
+            "{lo:?} {hi:?}"
+        );
         let first = bounds(&tris[..12]);
         assert!(near(first.0, [5.0, 0.0, 0.0]) && near(first.1, [7.0, 2.0, 2.0]));
         let second = bounds(&tris[12..]);
@@ -673,7 +736,10 @@ mod tests {
         let root = model(&res, r#"<item objectid="3"/>"#);
         let (lo, hi) = bounds(&raw(&package(&root, &[])).unwrap());
         // x: (0..1) + 1 = 1..2, then x2 = 2..4.
-        assert!(near(lo, [2.0, 0.0, 0.0]) && near(hi, [4.0, 2.0, 0.0]), "{lo:?} {hi:?}");
+        assert!(
+            near(lo, [2.0, 0.0, 0.0]) && near(hi, [4.0, 2.0, 0.0]),
+            "{lo:?} {hi:?}"
+        );
     }
 
     #[test]
@@ -683,17 +749,27 @@ mod tests {
             r#"<item objectid="2"/>"#,
         );
         let part = model(&mesh_object(1, &cube(1.0)), "");
-        let tris = raw(&package(&root, &[("3D/Objects/object_1.model", part.as_bytes())])).unwrap();
+        let tris = raw(&package(
+            &root,
+            &[("3D/Objects/object_1.model", part.as_bytes())],
+        ))
+        .unwrap();
         assert_eq!(tris.len(), 12);
         let (lo, hi) = bounds(&tris);
-        assert!(near(lo, [0.0, 0.0, 9.0]) && near(hi, [1.0, 1.0, 10.0]), "{lo:?} {hi:?}");
+        assert!(
+            near(lo, [0.0, 0.0, 9.0]) && near(hi, [1.0, 1.0, 10.0]),
+            "{lo:?} {hi:?}"
+        );
     }
 
     #[test]
     fn root_model_is_found_through_the_relationships() {
         let rels = ROOT_RELS.replace("/3D/3dmodel.model", "/3D/other.model");
         let root = model(&mesh_object(1, &[TRI]), r#"<item objectid="1"/>"#);
-        let bytes = zip_of(&[("_rels/.rels", rels.as_bytes()), ("3D/other.model", root.as_bytes())]);
+        let bytes = zip_of(&[
+            ("_rels/.rels", rels.as_bytes()),
+            ("3D/other.model", root.as_bytes()),
+        ]);
         assert_eq!(raw(&bytes).unwrap().len(), 1);
     }
 
@@ -722,7 +798,10 @@ mod tests {
         let (_d, p) = write("post.3mf", &package(&root, &[]));
         let state = State::new(loader::load(&p).unwrap());
         let (w, h) = ink_size(&state, (400.0, 400.0)).expect("post drawn");
-        assert!(h > 2 * w, "post drawn {w}x{h}: the Z axis must point up on screen");
+        assert!(
+            h > 2 * w,
+            "post drawn {w}x{h}: the Z axis must point up on screen"
+        );
     }
 
     #[test]
@@ -827,7 +906,9 @@ mod tests {
 
     #[test]
     fn too_many_triangles_errors() {
-        let mut v = String::from("<vertex x=\"0\" y=\"0\" z=\"0\"/><vertex x=\"1\" y=\"0\" z=\"0\"/><vertex x=\"0\" y=\"1\" z=\"0\"/>");
+        let mut v = String::from(
+            "<vertex x=\"0\" y=\"0\" z=\"0\"/><vertex x=\"1\" y=\"0\" z=\"0\"/><vertex x=\"0\" y=\"1\" z=\"0\"/>",
+        );
         v.push_str("");
         let tri = r#"<triangle v1="0" v2="1" v3="2"/>"#.repeat(MAX_TRIANGLES + 1);
         let res = format!(
@@ -873,14 +954,20 @@ mod tests {
             r#"<item objectid="1"/>"#,
         );
         fails(&package(&root, &[]), "number");
-        let root = model(&mesh_object(1, &[TRI]), r#"<item objectid="1" transform="1 2 3"/>"#);
+        let root = model(
+            &mesh_object(1, &[TRI]),
+            r#"<item objectid="1" transform="1 2 3"/>"#,
+        );
         fails(&package(&root, &[]), "transform");
     }
 
     #[test]
     fn package_without_mesh_says_so() {
         let root = model("", "");
-        fails(&package(&root, &[("Metadata/plate_1.png", b"x")]), "no mesh in this 3MF");
+        fails(
+            &package(&root, &[("Metadata/plate_1.png", b"x")]),
+            "no mesh in this 3MF",
+        );
     }
 
     fn png(w: u32, h: u32) -> Vec<u8> {
@@ -921,7 +1008,10 @@ mod tests {
     fn a_package_without_a_picture_or_with_a_huge_one_errs() {
         let (_d, p) = write("n.3mf", &zip_of(&[("Metadata/plate_1.gcode", b"G28")]));
         assert!(embedded_picture(&p).is_err());
-        let (_d2, p2) = write("h.3mf", &zip_of(&[("Metadata/plate_1.png", &png(MAX_PICTURE_SIDE + 1, 1))]));
+        let (_d2, p2) = write(
+            "h.3mf",
+            &zip_of(&[("Metadata/plate_1.png", &png(MAX_PICTURE_SIDE + 1, 1))]),
+        );
         assert!(embedded_picture(&p2).is_err());
     }
 
