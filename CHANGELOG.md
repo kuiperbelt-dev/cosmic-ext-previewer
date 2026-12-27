@@ -10,6 +10,8 @@
 - Text and CSV files saved by Windows programs are shown to the end, with their accents.
 - On Wayland the window no longer grows off the screen: it keeps its size, and the next file is fitted into it.
 - Documents turn pages with the mouse wheel, Page Up and Page Down, and buttons under the page.
+- Video and sound have a play button, a progress bar you can click and drag, and a mute button. A click on the picture pauses.
+- F11 fills the screen from every window.
 
 ## 0.2.6 (2026-12-26)
 

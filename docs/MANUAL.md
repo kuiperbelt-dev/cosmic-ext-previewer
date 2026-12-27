@@ -161,7 +161,7 @@ The menu in the header bar holds **Open…**, the **Quick preview** switch (COSM
 
 ![A Markdown file with the Keyboard shortcuts page open beside it](images/shortcuts.png)
 
-**The floating preview.** On COSMIC, a preview opened from Sextant, or by another program over D-Bus, floats in the middle of the screen above other windows. It has no menu and no taskbar entry, and it cannot be moved. F11 fills the screen with it, and Escape goes back.
+**The floating preview.** On COSMIC, a preview opened from Sextant, or by another program over D-Bus, floats in the middle of the screen above other windows. It has no menu and no taskbar entry, and it cannot be moved. It fills the screen with F11 like any window, and Escape goes back.
 
 ## Moving through a folder
 
@@ -249,7 +249,7 @@ Long files are cut short: 256 kB of text, 200 rows and 40 columns of a table or 
 | Audio | `.mp3`, `.ogg`, `.opus`, `.flac`, `.wav`, `.m4a` and others | Cover art and tags, playing |
 | Fonts | `.ttf`, `.otf`, `.ttc`, `.woff`, `.woff2` | Sample text in the font |
 
-Playback starts at once. P pauses, and Left and Right jump 5 seconds. There is no volume control; use the desktop's.
+Playback starts at once. The button, a click on the picture or P pauses, and Left and Right jump 5 seconds. Click or drag the progress bar to go anywhere. The speaker button mutes; for the volume, use the desktop's.
 
 Video and audio are decoded by GStreamer, so what plays depends on the plugins installed. The `.deb` brings the base and good sets. For H.264, H.265 or AAC, install `gstreamer1.0-libav`.
 
@@ -316,7 +316,7 @@ Previewer has no settings. It follows the desktop's theme, and the only choice i
 | Ctrl+0 | Back to the file's own size |
 | Ctrl+O | Open a file |
 | Ctrl+? | Keyboard shortcuts (not in the floating preview) |
-| F11 | Fill the screen (floating preview only) |
+| F11 | Fill the screen, or go back |
 | ↑, ↓ | Previous or next file |
 | Page Up, Page Down | Previous or next PDF page; otherwise five files back or ahead |
 | + and - | Zoom |

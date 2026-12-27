@@ -140,8 +140,10 @@ pub enum Message {
     Close,
     /// Esc: leaves full screen, else closes.
     Escape,
-    /// F11: fills the screen with the preview, or goes back.
+    /// F11: fills the screen with the window, or goes back.
     FullScreen,
+    /// Tab, or Shift+Tab (true): the next or previous control.
+    Focus(bool),
     /// Ctrl+=, Ctrl+- or Ctrl+0: the user's resize keys.
     WindowSizeKey(SizeKey),
     /// The pointer is over an overlay edge, at this point of the overlay.
@@ -233,6 +235,12 @@ pub enum Message {
     /// Seek by this many seconds (negative = backwards).
     #[cfg(feature = "media")]
     MediaSeek(i64),
+    /// The progress bar was clicked or dragged to this many seconds.
+    #[cfg(feature = "media")]
+    MediaSeekTo(f32),
+    /// The mute button.
+    #[cfg(feature = "media")]
+    MediaMute,
     /// Viewer-contextual character key (`+`/`=`/`-`/`f`/`r`/`w`), dispatched
     /// by `update` against the active viewer (key_message is a free fn
     /// without access to app state).
@@ -539,7 +547,7 @@ fn content_size(active: &ActiveViewer) -> Option<(ContentSize, Chrome, bool)> {
         ),
         #[cfg(feature = "media")]
         ActiveViewer::Media(player) => {
-            let transport = text_line + 2.0 * f32::from(spacing.space_s);
+            let transport = page_bar::HEIGHT;
             match &player.frame {
                 Some(frame) => (
                     ContentSize::Pixels {
@@ -1068,10 +1076,18 @@ fn key_message(event: Event, status: Status, _window: window::Id) -> Option<Mess
     else {
         return None;
     };
-    if !matches!(status, Status::Ignored) {
-        return None;
+    if key == keyboard::Key::Named(keyboard::key::Named::Tab)
+        && !modifiers.control()
+        && matches!(status, Status::Ignored)
+    {
+        return Some(Message::Focus(modifiers.shift()));
     }
     let action = shortcuts::lookup(key.as_ref(), physical_key, modifiers)?;
+    // A progress bar under the pointer takes Up and Down for itself; they
+    // step through the folder all the same.
+    if !matches!(status, Status::Ignored) && !matches!(action, Action::Navigate(_)) {
+        return None;
+    }
     Some(match action {
         Action::Close => Message::Close,
         Action::Escape => Message::Escape,
@@ -1262,6 +1278,9 @@ pub struct App {
     scale_source: window_fit::ScaleSource,
     /// When the wake-up after a user resize's quiet time is due.
     quiet_wake: Option<std::time::Instant>,
+    /// Whether videos and sound play muted, from file to file.
+    #[cfg(feature = "media")]
+    muted: bool,
     /// The wheel's travel toward the next PDF page.
     #[cfg(feature = "pdf")]
     wheel: page_bar::Wheel,
@@ -1390,6 +1409,9 @@ impl Application for App {
         // Without a navigation bar, this keeps the content's margin the same on
         // both sides at every width.
         core.nav_bar_set_toggled(false);
+        // libcosmic's own key handling maximizes on F11, which here fills
+        // the screen. Tab is in `key_message`; Esc is in the key table.
+        core.set_keyboard_nav(false);
         let seen = remembered_display();
         let mut app = Self {
             core,
@@ -1425,6 +1447,8 @@ impl Application for App {
             user_resize: None,
             scale_source: window_fit::ScaleSource::default(),
             quiet_wake: None,
+            #[cfg(feature = "media")]
+            muted: false,
             #[cfg(feature = "pdf")]
             wheel: page_bar::Wheel::default(),
             #[cfg(feature = "pdf")]
@@ -1804,6 +1828,13 @@ impl App {
                 }
             }
             Message::FullScreen => self.toggle_full_screen(),
+            Message::Focus(back) => {
+                if back {
+                    cosmic::iced::widget::operation::focus_previous()
+                } else {
+                    cosmic::iced::widget::operation::focus_next()
+                }
+            }
             Message::WindowSizeKey(key) => self.size_key(key),
             Message::EdgeHover(point) => {
                 self.edge_hover = Some(point);
@@ -1835,6 +1866,21 @@ impl App {
             Message::MediaToggle => {
                 if let ActiveViewer::Media(player) = &mut self.active {
                     player.toggle();
+                }
+                Task::none()
+            }
+            #[cfg(feature = "media")]
+            Message::MediaSeekTo(secs) => {
+                if let ActiveViewer::Media(player) = &mut self.active {
+                    player.seek(std::time::Duration::from_secs_f32(secs.max(0.0)));
+                }
+                Task::none()
+            }
+            #[cfg(feature = "media")]
+            Message::MediaMute => {
+                self.muted = !self.muted;
+                if let ActiveViewer::Media(player) = &mut self.active {
+                    player.set_muted(self.muted);
                 }
                 Task::none()
             }
@@ -2403,6 +2449,10 @@ impl App {
                     self.full_screen = None;
                     self.restoring = None;
                     self.full_screen_size = None;
+                    #[cfg(feature = "media")]
+                    {
+                        self.muted = false;
+                    }
                     self.user_resize = None;
                     self.scale_source = window_fit::ScaleSource::default();
                     self.menu_open = false;
@@ -2564,6 +2614,10 @@ impl App {
     fn show_file(&mut self, path: &Path) {
         self.path = Some(path.to_path_buf());
         switch_viewer(&mut self.active, path, &self.registry);
+        #[cfg(feature = "media")]
+        if let ActiveViewer::Media(player) = &mut self.active {
+            player.set_muted(self.muted);
+        }
         self.fit.file_shown();
         // Any in-flight mesh drag died with the old viewer; drop its
         // tracker state so a later gesture doesn't compare against it.
@@ -2868,7 +2922,7 @@ impl App {
         overlay::resize(id, size, self.core.scale_factor())
     }
 
-    /// A size reported while the overlay leaves full screen: the first that
+    /// A size reported while the window leaves full screen: the first that
     /// is not the full-screen size ends it.
     fn restored(&mut self, size: cosmic::iced::Size) {
         let near = |a: cosmic::iced::Size, b: cosmic::iced::Size| {
@@ -2886,15 +2940,13 @@ impl App {
         self.window_size = size;
     }
 
-    /// F11: the overlay covers its whole output; again, and it is back at
-    /// its size. An ordinary window has the compositor's own full screen
-    /// and maximize instead: cosmic-comp brings a window out of full screen
-    /// at a size of its own, which the window then keeps as the layout's.
+    /// F11: the window covers its whole output; again, and it is back at
+    /// its size.
     fn toggle_full_screen(&mut self) -> Task<Message> {
         let Some(id) = self.window_id() else {
             return Task::none();
         };
-        if !self.overlay || !self.window_ready || self.edge_drag.is_some() {
+        if !self.window_ready || self.edge_drag.is_some() {
             return Task::none();
         }
         let app_scale = self.core.scale_factor();
@@ -2902,12 +2954,23 @@ impl App {
             None => {
                 self.full_screen = Some(self.window_size);
                 crate::trace("window", "full screen on");
-                overlay::full_screen(id, true, self.window_size, app_scale)
+                if self.overlay {
+                    overlay::full_screen(id, true, self.window_size, app_scale)
+                } else {
+                    // Full screen is the file alone.
+                    self.core.window.show_headerbar = false;
+                    window::set_mode(id, window::Mode::Fullscreen)
+                }
             }
             Some(back) => {
                 self.restoring = Some(back);
                 crate::trace("window", "full screen off");
-                overlay::full_screen(id, false, back, app_scale)
+                if self.overlay {
+                    overlay::full_screen(id, false, back, app_scale)
+                } else {
+                    self.core.window.show_headerbar = true;
+                    window::set_mode(id, window::Mode::Windowed)
+                }
             }
         }
     }
@@ -3100,45 +3163,25 @@ impl App {
 
     #[cfg(feature = "media")]
     fn view_media(&self, player: &media::Player) -> Element<'_, Message> {
-        let spacing = cosmic::theme::spacing();
         let stage: Element<'_, Message> = if let Some(frame) = &player.frame {
-            widget::container(
+            let picture = widget::container(
                 widget::image(frame.handle.clone())
                     .width(Length::Fill)
                     .height(Length::Fill)
                     .content_fit(cosmic::iced::ContentFit::Contain),
             )
-            .center(Length::Fill)
-            .into()
+            .center(Length::Fill);
+            crate::mouse_area::MouseArea::new(picture)
+                .on_press(|_| Message::MediaToggle)
+                .into()
         } else if player.duration.is_some() {
             self.view_audio_card(player)
         } else {
             self.view_image_loading()
         };
-        let state = match player.state {
-            media::PlayState::Playing => "Playing",
-            media::PlayState::Paused => "Paused",
-            media::PlayState::Ended => "Ended",
-        };
-        let transport = widget::row::with_capacity(3)
-            .push(widget::text(state))
-            .push(
-                cosmic::iced::widget::progress_bar(
-                    0.0..=1.0,
-                    media::progress_fraction(player.position, player.duration),
-                )
-                .length(Length::Fill)
-                .girth(6.0),
-            )
-            .push(widget::text(media::transport_label(
-                player.position,
-                player.duration,
-            )))
-            .spacing(spacing.space_s)
-            .align_y(cosmic::iced::Alignment::Center);
         widget::column::with_capacity(2)
             .push(widget::container(stage).height(Length::Fill))
-            .push(widget::container(transport).padding(spacing.space_s))
+            .push(crate::media_bar::view(player, self.muted))
             .width(Length::Fill)
             .height(Length::Fill)
             .into()
@@ -3658,6 +3701,25 @@ mod tests {
         assert_eq!(page(&app), 2, "stays on the last page");
         let _ = app.handle(Message::PageKey(-1));
         assert_eq!(page(&app), 1);
+    }
+
+    #[cfg(feature = "media")]
+    #[test]
+    fn mute_carries_to_the_next_file() {
+        let mut app = windowless_app();
+        let asset = |name: &str| {
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("assets")
+                .join(name)
+        };
+        app.path = Some(asset("test-audio.ogg"));
+        app.active = choose(&asset("test-audio.ogg"), &app.registry);
+        let _ = app.handle(Message::MediaMute);
+        app.show_file(&asset("test-audio.ogg"));
+        let ActiveViewer::Media(player) = &app.active else {
+            panic!("not playing");
+        };
+        assert!(player.muted());
     }
 
     #[test]

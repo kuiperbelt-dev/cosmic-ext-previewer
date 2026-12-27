@@ -224,6 +224,8 @@ impl Player {
             .map_err(|_| {
                 "GStreamer playbin is missing (install gstreamer1.0-plugins-base)".to_string()
             })?;
+        // The sound server may remember that the last stream was muted.
+        pipeline.set_property("mute", false);
 
         let latest_frame: Arc<Mutex<Option<Frame>>> = Arc::new(Mutex::new(None));
         let store = {
@@ -381,6 +383,23 @@ impl Player {
         self.seek_to(target);
     }
 
+    /// Goes to `target`, or the end if that is past it.
+    pub fn seek(&mut self, target: Duration) {
+        if self.state == PlayState::Ended {
+            self.state = PlayState::Paused;
+        }
+        self.seek_to(self.duration.map_or(target, |d| target.min(d)));
+    }
+
+    pub fn set_muted(&mut self, muted: bool) {
+        self.pipeline.set_property("mute", muted);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn muted(&self) -> bool {
+        self.pipeline.property("mute")
+    }
+
     fn seek_to(&mut self, target: Duration) {
         let nanos = u64::try_from(target.as_nanos()).unwrap_or(u64::MAX);
         let seeked = self.pipeline.seek_simple(
@@ -451,6 +470,17 @@ mod tests {
         assert_eq!(rank("image/png"), Rank::None);
         assert_eq!(rank("text/plain"), Rank::None);
         assert_eq!(rank("application/pdf"), Rank::None);
+    }
+
+    #[test]
+    fn the_progress_bar_seeks_no_further_than_the_end() {
+        let mut p = open_silent("test-audio.ogg");
+        pump(&mut p, "duration", |p| p.duration.is_some());
+        let end = p.duration.unwrap();
+        p.seek(end / 2);
+        assert_eq!(p.position, end / 2);
+        p.seek(end + Duration::from_secs(60));
+        assert_eq!(p.position, end);
     }
 
     #[test]

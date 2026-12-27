@@ -139,12 +139,7 @@ const BINDINGS: &[Binding] = &[
         &[Code::Digit0, Code::Numpad0],
         Action::Size(SizeKey::Reset),
     ),
-    named(
-        WINDOW,
-        "Fill the screen (floating preview)",
-        Named::F11,
-        Action::FullScreen,
-    ),
+    named(WINDOW, "Fill the screen", Named::F11, Action::FullScreen),
     with_ctrl(WINDOW, "Open a file", &["o"], &[Code::KeyO], Action::Open),
     with_ctrl(
         WINDOW,
@@ -315,7 +310,7 @@ mod tests {
                     ("Close", "Space, Esc"),
                     ("Make the window bigger or smaller", "Ctrl+=, Ctrl+-"),
                     ("Back to the file's own size", "Ctrl+0"),
-                    ("Fill the screen (floating preview)", "F11"),
+                    ("Fill the screen", "F11"),
                     ("Open a file", "Ctrl+O"),
                     ("Keyboard shortcuts", "Ctrl+?"),
                 ]),
