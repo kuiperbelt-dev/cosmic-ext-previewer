@@ -1,7 +1,7 @@
 # winit-wayland (vendored patch)
 
-Vendored from pop-os/winit tag `cosmic-0.14`
-(`71ce08c043814514a8fd92d9d0599f115ae854e8`, `winit-wayland`) and wired in
+Vendored from pop-os/winit revision
+(`9567503d34130113e36b0167a2b8829c3756e429`, `winit-wayland`) and wired in
 via `[patch."https://github.com/pop-os/winit.git"]` in the root `Cargo.toml`.
 Everything except `Cargo.toml`, `src/lib.rs` (`USER_SIZED` and
 `user_sized()`) and `src/window/state.rs` (the `sizing` field, set in

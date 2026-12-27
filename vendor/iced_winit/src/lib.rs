@@ -70,6 +70,8 @@ use crate::runtime::user_interface::{self, UserInterface};
 use crate::runtime::{Action, Task};
 
 use program::Program;
+#[cfg(feature = "program")]
+pub use program::Program;
 use window::WindowManager;
 
 use rustc_hash::FxHashMap;
@@ -407,6 +409,7 @@ where
                                     settings.exit_on_close_request;
 
                                 let visible = settings.visible;
+                                let max_size = settings.max_size;
 
                                 #[cfg(target_arch = "wasm32")]
                                 let target =
@@ -521,6 +524,7 @@ where
                                         make_visible: visible,
                                         on_open,
                                         resize_border,
+                                        max_size,
                                     }),
                                 );
                                 #[cfg(feature = "a11y")]
@@ -540,6 +544,7 @@ where
                             Control::Crash(error) => {
                                 self.error = Some(error);
                                 event_loop.exit();
+                                break;
                             }
                             Control::SetAutomaticWindowTabbing(_enabled) => {
                                 #[cfg(target_os = "macos")]
@@ -706,6 +711,7 @@ enum Event<Message: 'static> {
         make_visible: bool,
         on_open: oneshot::Sender<window::Id>,
         resize_border: u32,
+        max_size: Option<Size>,
     },
     Exit,
     Dnd(dnd::DndEvent<dnd::DndSurface>),
@@ -797,7 +803,13 @@ async fn run_instance<P>(
 
     let mut ui_caches = FxHashMap::default();
     let mut user_interfaces = ManuallyDrop::new(FxHashMap::default());
-    let mut clipboard = Clipboard::unconnected();
+    let mut clipboard = Clipboard::connect(
+        display_handle.clone(),
+        crate::clipboard::ControlSender {
+            sender: control_sender.clone(),
+            proxy: proxy.raw.clone(),
+        },
+    );
     let mut cur_dnd_surface: Option<window::Id> = None;
 
     let mut dnd_surface: Option<
@@ -887,6 +899,7 @@ async fn run_instance<P>(
                 make_visible,
                 on_open,
                 resize_border,
+                max_size,
             } => {
                 #[cfg(wayland_platform)]
                 platform_specific_handler.send_wayland(
@@ -944,7 +957,9 @@ async fn run_instance<P>(
                     exit_on_close_request,
                     system_theme,
                     resize_border,
+                    max_size,
                 );
+                window.apply_max_size(compositor.max_surface_dimension());
 
                 window.raw.set_theme(conversion::window_theme(
                     window.state.theme_mode(),
@@ -986,16 +1001,6 @@ async fn run_instance<P>(
                         size: window.logical_size(),
                     }),
                 ));
-
-                if clipboard.window_id().is_none() {
-                    clipboard = Clipboard::connect(
-                        window.raw.clone(),
-                        crate::clipboard::ControlSender {
-                            sender: control_sender.clone(),
-                            proxy: proxy.raw.clone(),
-                        },
-                    );
-                }
 
                 let _ = on_open.send(id);
                 is_window_opening = false;
@@ -1327,10 +1332,25 @@ async fn run_instance<P>(
                 };
                 // Initiates a drag resize window state when found.
                 if let Some(func) = window.drag_resize_window_func.as_mut() {
-                    if func(window.raw.as_ref(), &event) {
+                    if func(
+                        window.raw.as_ref(),
+                        &event,
+                        window.mouse_interaction,
+                    ) {
                         continue;
                     }
                 }
+                // to avoid race with the reported modifier state from the popup of
+                // this window, don't empty the modifiers, on focus loss
+                #[cfg(wayland_platform)]
+                if let winit::event::WindowEvent::ModifiersChanged(modifiers) =
+                    &event
+                    && modifiers.state().is_empty()
+                    && platform_specific_handler.has_popup(id)
+                {
+                    continue;
+                }
+
                 match event {
                     winit::event::WindowEvent::SurfaceResized(_) => {
                         window.raw.request_redraw();
@@ -1357,6 +1377,15 @@ async fn run_instance<P>(
                     ));
                 } else {
                     window.state.update(&program, window.raw.as_ref(), &event);
+
+                    if let winit::event::WindowEvent::ScaleFactorChanged {
+                        ..
+                    } = event
+                        && let Some(compositor) = &compositor
+                    {
+                        window
+                            .apply_max_size(compositor.max_surface_dimension());
+                    }
 
                     if let Some(event) = conversion::window_event(
                         event,
@@ -1402,7 +1431,8 @@ async fn run_instance<P>(
                             core::event::wayland::Event::RequestResize,
                         ),
                     ));
-
+                    
+                    let message_count = messages.len();
                     let (ui_state, statuses) = user_interfaces
                         .get_mut(&id)
                         .expect("Get user interface")
@@ -1413,7 +1443,7 @@ async fn run_instance<P>(
                             &mut clipboard,
                             &mut messages,
                         );
-                    let mut needs_redraw = !messages.is_empty();
+                    let mut needs_redraw = messages.len() > message_count;
                     if let Some(requested_size) =
                         clipboard.requested_logical_size.lock().unwrap().take()
                     {
@@ -2139,7 +2169,6 @@ where
                 {
                     _ = control_sender.start_send(Control::Cleanup(id)).ok();
                 }
-                let proxy = clipboard.proxy();
                 #[cfg(wayland_platform)]
                 platform_specific
                     .send_wayland(platform_specific::Action::RemoveWindow(id));
@@ -2148,22 +2177,6 @@ where
                         DndSurface(Arc::new(Box::new(window.raw.clone()))),
                         Vec::new(),
                     );
-                    if clipboard.window_id() == Some(window.raw.id()) {
-                        *clipboard = window_manager
-                            .first()
-                            .map(|window| window.raw.clone())
-                            .zip(proxy.clone())
-                            .map(|(w, proxy)| {
-                                Clipboard::connect(
-                                    w,
-                                    crate::clipboard::ControlSender {
-                                        sender: control_sender.clone(),
-                                        proxy,
-                                    },
-                                )
-                            })
-                            .unwrap_or_else(Clipboard::unconnected);
-                    }
 
                     events.push((
                         Some(id),
@@ -2272,13 +2285,12 @@ where
             }
             window::Action::SetMaxSize(id, size) => {
                 if let Some(window) = window_manager.get_mut(id) {
-                    window.raw.set_max_surface_size(size.map(|size| {
-                        winit::dpi::LogicalSize {
-                            width: size.width,
-                            height: size.height,
-                        }
-                        .into()
-                    }));
+                    window.max_size = size;
+                    window.apply_max_size(
+                        compositor
+                            .as_ref()
+                            .and_then(Compositor::max_surface_dimension),
+                    );
                 }
             }
             window::Action::SetResizeIncrements(id, increments) => {
@@ -2573,6 +2585,8 @@ where
             while let Some(mut operation) = current_operation.take() {
                 for (id, ui) in interfaces.iter_mut() {
                     if let Some(window) = window_manager.get_mut(*id) {
+                        operation.as_mut().set_window_id(*id);
+
                         ui.operate(&window.renderer, operation.as_mut());
                     }
                 }
@@ -2691,10 +2705,10 @@ where
             .and_then(|window| theme::Base::palette(window.state.theme()))
     });
 
-    cached_user_interfaces
-        .drain()
-        .filter_map(|(id, cache)| {
-            let window = window_manager.get_mut(id)?;
+    window_manager
+        .iter_mut()
+        .filter_map(|(id, window)| {
+            let cache = cached_user_interfaces.remove(&id)?;
 
             Some((
                 id,
@@ -2767,7 +2781,5 @@ fn system_information(
         graphics_backend: graphics.backend,
     }
 }
-#[cfg(feature = "program")]
-pub use program::Program;
 
 pub use platform_specific::*;

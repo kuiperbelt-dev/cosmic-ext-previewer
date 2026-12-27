@@ -1,6 +1,6 @@
 # iced_tiny_skia (vendored patch)
 
-Vendored from the pinned libcosmic revision `1f8d8786940cc6db59d412153c5a03f69a20375c`
+Vendored from the pinned libcosmic revision `b713738bb8d950d951d95b7b4b56da9839bffd73`
 (`iced/tiny_skia`, iced fork 0.14.0) and wired in via
 `[patch."https://github.com/pop-os/libcosmic.git"]` in the root `Cargo.toml`.
 Everything except `src/window/compositor.rs` is byte-identical to upstream.

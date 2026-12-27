@@ -21,7 +21,8 @@ use iced_futures::{
         event::{
             PlatformSpecific,
             wayland::{
-                LayerEvent, OverlapNotifyEvent, PopupEvent, SessionLockEvent,
+                LayerEvent, OverlapNotifyEvent, PanelAppletSettings,
+                PopupEvent, SessionLockEvent,
             },
         },
     },
@@ -155,9 +156,13 @@ pub enum SctkEvent {
         parent_id: WlSurface,
         /// the id of this popup
         id: WlSurface,
+        /// Window id of the parent surface, as passed in the popup settings. Needed to route
+        /// `Done` to the parent's widgets.
+        parent_window: SurfaceId,
     },
 
     SubsurfaceEvent(SubsurfaceEventVariant),
+    PanelApplet(PanelAppletSettings),
     NewOutput {
         id: WlOutput,
         info: Option<OutputInfo>,
@@ -195,6 +200,10 @@ pub enum SctkEvent {
     SessionUnlocked,
     SurfaceScaleFactorChanged(f64, WlSurface, window::Id),
     Winit(WindowId, WindowEvent),
+    PopupModifiers {
+        toplevel: window::Id,
+        modifiers: cctk::sctk::seat::keyboard::Modifiers,
+    },
     Subcompositor(SubsurfaceState),
     ShortcutsInhibited(bool),
 }
@@ -620,7 +629,12 @@ impl SctkEvent {
                             keyboard::Event::KeyPressed {
                                 key: key.clone(),
                                 location: location,
-                                text: ke.utf8.map(|s| s.into()),
+                                // sctk reports keys without a text representation (e.g. arrows, Home) as
+                                // Some("") but winit reports None. Widgets are written against winit's contract.
+                                text: ke
+                                    .utf8
+                                    .filter(|s| !s.is_empty())
+                                    .map(|s| s.into()),
                                 modifiers: modifiers_to_native(*modifiers),
                                 physical_key,
                                 repeat: false,
@@ -646,7 +660,9 @@ impl SctkEvent {
                             keyboard::Event::KeyPressed {
                                 key: key.clone(),
                                 location: location,
-                                text: utf8.map(|s| s.into()),
+                                text: utf8
+                                    .filter(|s| !s.is_empty())
+                                    .map(|s| s.into()),
                                 modifiers: modifiers_to_native(*modifiers),
                                 physical_key,
                                 repeat: true,
@@ -719,12 +735,6 @@ impl SctkEvent {
                                 DndSurface(Arc::new(Box::new(w.raw.clone()))),
                                 Vec::new(),
                             );
-                            if clipboard
-                                .window_id()
-                                .is_some_and(|id| w.raw.id() == id)
-                            {
-                                *clipboard = Clipboard::unconnected();
-                            }
                         }
                         events.push((
                             Some(id.inner()),
@@ -795,19 +805,10 @@ impl SctkEvent {
                         false, // TODO do we want to get this value here?
                         theme::Mode::None, // TODO do we really need to track the system theme here?
                         0,
+                        None,
                     );
                     _ = surface_ids.insert(object_id, wrapper.clone());
                     let logical_size = window.logical_size();
-
-                    if clipboard.window_id().is_none() {
-                        *clipboard = Clipboard::connect(
-                            window.raw.clone(),
-                            crate::clipboard::ControlSender {
-                                sender: control_sender.clone(),
-                                proxy: proxy.clone(),
-                            },
-                        );
-                    }
 
                     let mut ui = crate::build_user_interface(
                         program,
@@ -920,6 +921,7 @@ impl SctkEvent {
             SctkEvent::PopupEvent {
                 variant,
                 id: surface,
+                parent_window,
                 ..
             } => {
                 match variant {
@@ -935,12 +937,6 @@ impl SctkEvent {
                                         ))),
                                         Vec::new(),
                                     );
-                                    if clipboard
-                                        .window_id()
-                                        .is_some_and(|id| w.raw.id() == id)
-                                    {
-                                        *clipboard = Clipboard::unconnected();
-                                    }
                                 }
                                 _ = user_interfaces.remove(&id.inner());
 
@@ -958,6 +954,8 @@ impl SctkEvent {
                                 )
                             })
                         {
+                            // tell the parent's widgets so menus can reset when the compositor dismisses them.
+                            events.push((Some(parent_window), e.1.clone()));
                             events.push(e)
                         }
                     }
@@ -988,15 +986,6 @@ impl SctkEvent {
                             ))
                             .expect("Send control message");
 
-                        if clipboard.window_id().is_none() {
-                            *clipboard = Clipboard::connect(
-                                sctk_winit.clone(),
-                                crate::clipboard::ControlSender {
-                                    sender: control_sender.clone(),
-                                    proxy: proxy.clone(),
-                                },
-                            );
-                        }
                         let Some(compositor) = compositor.as_mut() else {
                             log::error!("compositor missing");
                             return;
@@ -1010,6 +999,7 @@ impl SctkEvent {
                             false, // TODO do we want to get this value here?
                             theme::Mode::None, // TODO do we really need to track the system theme here?
                             0,
+                            None,
                         );
                         window.state.set_ready(false);
                         let logical_size = window.logical_size();
@@ -1227,15 +1217,6 @@ impl SctkEvent {
                     proxy.wake_up();
                 }
 
-                if clipboard.window_id().is_none() {
-                    *clipboard = Clipboard::connect(
-                        sctk_winit.clone(),
-                        crate::clipboard::ControlSender {
-                            sender: control_sender.clone(),
-                            proxy: proxy.clone(),
-                        },
-                    );
-                }
                 if compositor.is_none() {
                     match create_compositor(
                         sctk_winit.clone(),
@@ -1264,6 +1245,7 @@ impl SctkEvent {
                     false, // TODO do we want to get this value here?
                     theme::Mode::None, // TODO do we really need to track the system theme here?
                     0,
+                    None,
                 );
                 _ = surface_ids.insert(object_id, wrapper.clone());
                 let logical_size = window.logical_size();
@@ -1394,6 +1376,19 @@ impl SctkEvent {
                 ),
             )),
             SctkEvent::Winit(_, _) => {}
+            SctkEvent::PopupModifiers {
+                toplevel,
+                modifiers,
+            } => {
+                events.push((
+                    Some(toplevel),
+                    iced_runtime::core::Event::Keyboard(
+                        keyboard::Event::ModifiersChanged(modifiers_to_native(
+                            modifiers,
+                        )),
+                    ),
+                ));
+            }
             SctkEvent::SurfaceScaleFactorChanged(scale, _, id) => {
                 if let Some(w) = window_manager.get_mut(id) {
                     w.state.update_scale_factor(scale);
@@ -1542,15 +1537,6 @@ impl SctkEvent {
                         ))
                         .expect("Send control message");
 
-                    if clipboard.window_id().is_none() {
-                        *clipboard = Clipboard::connect(
-                            sctk_winit.clone(),
-                            crate::clipboard::ControlSender {
-                                sender: control_sender.clone(),
-                                proxy: proxy.clone(),
-                            },
-                        );
-                    }
                     if compositor.is_none() {
                         match create_compositor(
                             sctk_winit.clone(),
@@ -1579,6 +1565,7 @@ impl SctkEvent {
                         false, // TODO do we want to get this value here?
                         theme::Mode::None,
                         0,
+                        None,
                     );
                     let logical_size = window.logical_size();
 
@@ -1666,12 +1653,6 @@ impl SctkEvent {
                                 DndSurface(Arc::new(Box::new(w.raw.clone()))),
                                 Vec::new(),
                             );
-                            if clipboard
-                                .window_id()
-                                .is_some_and(|id| w.raw.id() == id)
-                            {
-                                *clipboard = Clipboard::unconnected();
-                            }
                         }
                         events.push((
                             Some(id_wrapper.inner()),
@@ -1727,6 +1708,14 @@ impl SctkEvent {
                 None,
                 iced_runtime::core::Event::PlatformSpecific(
                     PlatformSpecific::Wayland(wayland::Event::BlurEnabled),
+                ),
+            )),
+            SctkEvent::PanelApplet(event) => events.push((
+                None,
+                iced_runtime::core::Event::PlatformSpecific(
+                    PlatformSpecific::Wayland(wayland::Event::PanelApplet(
+                        event,
+                    )),
                 ),
             )),
         }

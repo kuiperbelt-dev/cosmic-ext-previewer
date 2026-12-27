@@ -16,13 +16,13 @@ use crate::viewers::{
     text,
 };
 use crate::window_fit::{self, Chrome, ContentSize};
-use cosmic::app::context_drawer::ContextDrawer;
 use cosmic::app::{ApplicationExt, Task};
 use cosmic::iced::alignment::{Horizontal, Vertical};
 use cosmic::iced::event::{self, Event, Status};
 use cosmic::iced::keyboard;
 use cosmic::iced::{Length, Rectangle, window};
 use cosmic::{Application, Element, executor, widget};
+use cosmic_ext_parts::drawer;
 use std::path::{Path, PathBuf};
 use zbus::object_server::SignalEmitter;
 
@@ -94,6 +94,10 @@ fn opening_size(
         window_fit::fitted_window(content, display, chrome)
     })
 }
+
+/// The width at which a file is still worth seeing beside the drawer; in a
+/// narrower room the drawer lies over it.
+const DRAWER_BESIDE_NEEDS: f32 = 360.0;
 
 /// How often, and how many times, a window asks for a monitor the backend
 /// cannot name yet (on Wayland, until the surface has entered an output).
@@ -1143,9 +1147,12 @@ pub struct App {
     active: ActiveViewer,
     path: Option<PathBuf>,
     registry: Registry,
-    /// Logical window size, updated via on_window_resize; sized to the
-    /// default window until the first resize event arrives.
+    /// The logical window size the viewer has to draw into: the window's,
+    /// less the drawer while that is beside the content.
     viewport: (f32, f32),
+    /// The logical window size, sized to the default window until the first
+    /// resize event arrives.
+    room: (f32, f32),
     /// Orbit-drag cursor tracker for the active mesh gesture; reset on drag
     /// end and whenever the active viewer is switched away mid-gesture.
     drag: DragTracker,
@@ -1207,7 +1214,7 @@ pub struct App {
     scale_source: window_fit::ScaleSource,
     /// When the wake-up after a user resize's quiet time is due.
     quiet_wake: Option<std::time::Instant>,
-    /// The page the context drawer shows, while it is open.
+    /// The page the drawer shows, while it is open.
     drawer: Option<Drawer>,
     /// The header bar's menu is open.
     menu_open: bool,
@@ -1318,13 +1325,16 @@ impl Application for App {
         &mut self.core
     }
 
-    fn init(core: cosmic::app::Core, flags: Flags) -> (Self, Task<Message>) {
+    fn init(mut core: cosmic::app::Core, flags: Flags) -> (Self, Task<Message>) {
         let Opening {
             path,
             registry,
             active,
             size: created,
         } = flags.opening;
+        // Without a navigation bar, this keeps the content's margin the same on
+        // both sides at every width.
+        core.nav_bar_set_toggled(false);
         let seen = remembered_display();
         let mut app = Self {
             core,
@@ -1332,6 +1342,7 @@ impl Application for App {
             path: path.clone(),
             registry,
             viewport: (created.width, created.height),
+            room: (created.width, created.height),
             drag: DragTracker::default(),
             quick_preview: flags.quick_preview,
             dbus_service: flags.dbus_service,
@@ -1394,17 +1405,6 @@ impl Application for App {
             !self.dbus_service,
             self.quick_switch.as_ref(),
         )]
-    }
-
-    fn context_drawer(&self) -> Option<ContextDrawer<'_, Message>> {
-        let drawer = self.drawer?;
-        Some(
-            cosmic::app::context_drawer::context_drawer(
-                about::page(drawer, &self.about),
-                Message::ToggleDrawer(drawer),
-            )
-            .title(drawer.title()),
-        )
     }
 
     fn subscription(&self) -> cosmic::iced::Subscription<Self::Message> {
@@ -1495,46 +1495,17 @@ impl Application for App {
         );
     }
 
+    /// The viewer, with the drawer that is open beside or over it.
     fn view(&self) -> Element<'_, Message> {
-        match &self.active {
-            ActiveViewer::Start => start::view(self.quick_switch.as_ref()),
-            ActiveViewer::Anim { timeline, idx } => self.view_anim(timeline, *idx),
-            ActiveViewer::Image(state) => self.view_image(state),
-            ActiveViewer::Gcode(state) => self.view_gcode(state),
-            ActiveViewer::Svg(state) => self.view_svg(state),
-            ActiveViewer::ImageLoading(..) => self.view_image_loading(),
-            ActiveViewer::Mesh(state) => self.view_mesh(state),
-            ActiveViewer::MeshLoading(..) => self.view_image_loading(),
-            ActiveViewer::Font(data) => self.view_font(data),
-            #[cfg(feature = "pdf")]
-            ActiveViewer::Pdf {
-                pages,
-                page,
-                scale,
-                fit,
-                dims,
-                loaded,
-                loading,
-                ..
-            } => self.view_pdf(
-                *pages,
-                *page,
-                ((*scale - 1.0).abs() <= f32::EPSILON).then_some(*fit),
-                logical(*dims, self.px_per_unit()),
-                loaded,
-                *loading,
-            ),
-            #[cfg(feature = "pdf")]
-            ActiveViewer::PdfLoading(..) => self.view_image_loading(),
-            #[cfg(feature = "media")]
-            ActiveViewer::Media(player) => self.view_media(player),
-            ActiveViewer::Info(data) => self.view_info(data),
-            ActiveViewer::Text(state) => self.view_text(state),
-            ActiveViewer::Office(state) => office::view::view(state, Message::OfficeSheet),
-            ActiveViewer::Table(t) => table::view(t, content_scroll_id()),
-            ActiveViewer::Archive(l) => archive::view(l, content_scroll_id()),
-            ActiveViewer::ArchiveLoading(..) => self.view_image_loading(),
-        }
+        let open = self.drawer.map(|page| {
+            let body = about::page(page, &self.about);
+            let open = drawer::drawer(body, "Close", Message::ToggleDrawer(page));
+            match page.title() {
+                Some(title) => open.title(title),
+                None => open,
+            }
+        });
+        drawer::with(self.view_viewer(), open, self.drawer_place())
     }
 
     /// The on-demand service window is not the main window, so it does not
@@ -1577,25 +1548,10 @@ impl Application for App {
                     self.quick_switch.as_ref(),
                 ))
         };
-        // This window has no template to hang the drawer on.
-        let content = match self.context_drawer() {
-            Some(drawer) if !self.overlay => cosmic::widget::context_drawer(
-                drawer.title,
-                drawer.actions,
-                drawer.header,
-                drawer.footer,
-                drawer.on_close,
-                self.view(),
-                drawer.content,
-                about::drawer_width(self.window_size.width),
-            )
-            .into(),
-            _ => self.view(),
-        };
         let window = widget::container(
             widget::column::with_capacity(2)
                 .push(header)
-                .push(widget::container(content).height(Length::Fill))
+                .push(widget::container(self.view()).height(Length::Fill))
                 .width(Length::Fill)
                 .height(Length::Fill),
         )
@@ -1623,9 +1579,76 @@ impl Application for App {
 }
 
 impl App {
-    fn set_drawer(&mut self, drawer: Option<Drawer>) {
+    /// Opens or closes the drawer. A file beside it has less room, so what
+    /// was rendered for the old room is made again.
+    fn set_drawer(&mut self, drawer: Option<Drawer>) -> Task<Message> {
         self.drawer = drawer;
-        self.core.set_show_context(drawer.is_some());
+        self.lay_out();
+        self.svg_render_task()
+    }
+
+    /// The viewer showing, without the drawer.
+    fn view_viewer(&self) -> Element<'_, Message> {
+        match &self.active {
+            ActiveViewer::Start => start::view(self.quick_switch.as_ref()),
+            ActiveViewer::Anim { timeline, idx } => self.view_anim(timeline, *idx),
+            ActiveViewer::Image(state) => self.view_image(state),
+            ActiveViewer::Gcode(state) => self.view_gcode(state),
+            ActiveViewer::Svg(state) => self.view_svg(state),
+            ActiveViewer::ImageLoading(..) => self.view_image_loading(),
+            ActiveViewer::Mesh(state) => self.view_mesh(state),
+            ActiveViewer::MeshLoading(..) => self.view_image_loading(),
+            ActiveViewer::Font(data) => self.view_font(data),
+            #[cfg(feature = "pdf")]
+            ActiveViewer::Pdf {
+                pages,
+                page,
+                scale,
+                fit,
+                dims,
+                loaded,
+                loading,
+                ..
+            } => self.view_pdf(
+                *pages,
+                *page,
+                ((*scale - 1.0).abs() <= f32::EPSILON).then_some(*fit),
+                logical(*dims, self.px_per_unit()),
+                loaded,
+                *loading,
+            ),
+            #[cfg(feature = "pdf")]
+            ActiveViewer::PdfLoading(..) => self.view_image_loading(),
+            #[cfg(feature = "media")]
+            ActiveViewer::Media(player) => self.view_media(player),
+            ActiveViewer::Info(data) => self.view_info(data),
+            ActiveViewer::Text(state) => self.view_text(state),
+            ActiveViewer::Office(state) => office::view::view(state, Message::OfficeSheet),
+            ActiveViewer::Table(t) => table::view(t, content_scroll_id()),
+            ActiveViewer::Archive(l) => archive::view(l, content_scroll_id()),
+            ActiveViewer::ArchiveLoading(..) => self.view_image_loading(),
+        }
+    }
+
+    /// The margins libcosmic's main window puts left and right of the view.
+    fn side_margins(&self) -> f32 {
+        if self.dbus_service {
+            0.0
+        } else {
+            2.0 * window_fit::TEMPLATE_PADDING
+        }
+    }
+
+    fn drawer_place(&self) -> drawer::Place {
+        drawer::place(self.room.0 - self.side_margins(), DRAWER_BESIDE_NEEDS)
+    }
+
+    /// The viewport for the window as it is, with or without the drawer.
+    fn lay_out(&mut self) {
+        let sides = self.side_margins();
+        let open = self.drawer.is_some();
+        let width = drawer::content_room(self.room.0 - sides, DRAWER_BESIDE_NEEDS, open);
+        self.viewport = (width + sides, self.room.1);
     }
 
     /// One message's effect on the app, before the window is fitted to it.
@@ -1648,10 +1671,10 @@ impl App {
             Message::ToggleDrawer(drawer) => {
                 self.menu_open = false;
                 // The floating preview has no drawer.
-                if !self.overlay {
-                    self.set_drawer((self.drawer != Some(drawer)).then_some(drawer));
+                if self.overlay {
+                    return Task::none();
                 }
-                Task::none()
+                self.set_drawer((self.drawer != Some(drawer)).then_some(drawer))
             }
             Message::ToggleMenu => {
                 self.menu_open = !self.menu_open;
@@ -1716,8 +1739,7 @@ impl App {
                     self.menu_open = false;
                     Task::none()
                 } else if self.drawer.is_some() {
-                    self.set_drawer(None);
-                    Task::none()
+                    self.set_drawer(None)
                 } else if self.full_screen.is_some() {
                     self.handle(Message::FullScreen)
                 } else {
@@ -2303,7 +2325,8 @@ impl App {
                     self.user_resize = None;
                     self.scale_source = window_fit::ScaleSource::default();
                     self.menu_open = false;
-                    self.set_drawer(None);
+                    self.drawer = None;
+                    self.lay_out();
                 }
                 if let Cmd::ShowFile { parent_handle, .. } = &cmd {
                     // parent_handle is reserved for window parenting (v1:
@@ -2392,14 +2415,8 @@ impl App {
     fn pdf_area(&self) -> (u32, u32) {
         // A main window's template pads its content; the service window has
         // none.
-        let (sides, bottom) = if self.dbus_service {
-            (0.0, 0.0)
-        } else {
-            (
-                2.0 * window_fit::TEMPLATE_PADDING,
-                window_fit::TEMPLATE_PADDING,
-            )
-        };
+        let sides = self.side_margins();
+        let bottom = sides / 2.0;
         let footer = window_fit::measure::BODY_LINE_HEIGHT;
         let k = self.px_per_unit();
         let px = |v: f32| (v * k).round().max(1.0) as u32;
@@ -2499,11 +2516,12 @@ impl App {
         Task::batch([self.viewer_load_task(), title_task, monitor])
     }
 
-    /// Records the window's size, in iced logical units, as the viewport.
+    /// Records the window's size, in iced logical units.
     fn set_viewport(&mut self, size: cosmic::iced::Size) {
         let scale = self.core.scale_factor();
         if scale > 0.0 {
-            self.viewport = (size.width / scale, size.height / scale);
+            self.room = (size.width / scale, size.height / scale);
+            self.lay_out();
         }
     }
 
@@ -4051,15 +4069,13 @@ mod tests {
     fn a_drawer_entry_opens_its_page_and_closes_it_again() {
         let mut app = windowless_app();
         for page in [Drawer::About, Drawer::Shortcuts] {
-            assert!(app.context_drawer().is_none());
+            assert_eq!(app.drawer, None);
             let _ = app.update(Message::ToggleMenu);
             let _ = app.update(Message::ToggleDrawer(page));
             assert!(!app.menu_open);
             assert_eq!(app.drawer, Some(page));
-            assert!(app.context_drawer().is_some());
             let _ = app.update(Message::ToggleDrawer(page));
-            assert!(app.context_drawer().is_none());
-            assert!(!app.core.window.show_context);
+            assert_eq!(app.drawer, None);
         }
         let _ = app.update(Message::ToggleDrawer(Drawer::About));
         let _ = app.update(Message::ToggleDrawer(Drawer::Shortcuts));
@@ -4079,10 +4095,31 @@ mod tests {
     }
 
     #[test]
+    fn a_drawer_beside_the_file_leaves_it_less_room() {
+        let mut app = windowless_app();
+        let _ = app.update(Message::WindowResized(
+            window::Id::unique(),
+            cosmic::iced::Size::new(1100.0, 700.0),
+        ));
+        let _ = app.update(Message::ToggleDrawer(Drawer::About));
+        // 1100, less the widest drawer (480) and the gap (8).
+        assert_eq!(app.viewport, (612.0, 700.0));
+        let _ = app.update(Message::Escape);
+        assert_eq!(app.viewport, (1100.0, 700.0));
+        // Too narrow for both: the drawer lies over the file.
+        let _ = app.update(Message::WindowResized(
+            window::Id::unique(),
+            cosmic::iced::Size::new(600.0, 700.0),
+        ));
+        let _ = app.update(Message::ToggleDrawer(Drawer::About));
+        assert_eq!(app.viewport, (600.0, 700.0));
+    }
+
+    #[test]
     fn the_floating_preview_has_no_drawer() {
         let mut app = windowless_app();
         app.overlay = true;
         let _ = app.update(Message::ToggleDrawer(Drawer::Shortcuts));
-        assert!(app.context_drawer().is_none());
+        assert_eq!(app.drawer, None);
     }
 }

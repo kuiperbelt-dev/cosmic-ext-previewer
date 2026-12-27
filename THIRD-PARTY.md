@@ -11,9 +11,10 @@ in `THIRD-PARTY-LICENSES.md` (regenerate with `scripts/gen-third-party.py`).
 | pdfium (`libpdfium.so`) | BSD-3-Clause, plus the licenses of the libraries inside it (below) | Prebuilt, pinned and sha256-checked, from [bblanchon/pdfium-binaries](https://github.com/bblanchon/pdfium-binaries) (MIT), downloaded by `build.rs` | Embedded in the executable, unpacked to the user cache directory, bound at run time |
 | OpenCASCADE Technology 7.8 | LGPL-2.1 with the Open CASCADE exception | Built from the `occt-sys` crate source, `step-occt` feature | Linked statically into the STEP helper, which is embedded in the executable and runs as a separate process |
 | tridi-step 3.2.0 (`vendor/tridi-step`) | MIT OR Apache-2.0 | Vendored with local changes (see `vendor/tridi-step/README-VENDORED.md`) | STEP helper protocol and C++ helper source |
+| cosmic-ext-parts (`vendor/cosmic-ext-parts`) | GPL-3.0-or-later | Copy of the interface parts shared by this family of apps (see its `SOURCE`) | Drawer and empty page |
 | iced_tiny_skia 0.14.0 (`vendor/iced_tiny_skia`) | MIT | Vendored from libcosmic's iced fork with one changed file | Software renderer |
 | iced_winit 0.14.0 (`vendor/iced_winit`) | MIT | Vendored from libcosmic's iced fork with one changed function (see its `README.md`) | Windowing runtime |
-| winit-wayland 0.31.0-beta.2 (`vendor/winit-wayland`) | Apache-2.0 | Vendored from pop-os/winit `cosmic-0.14` with its window sizing changed (see its `README.md`) | Wayland windowing backend |
+| winit-wayland 0.31.0-beta.2 (`vendor/winit-wayland`) | Apache-2.0 | Vendored from pop-os/winit `9567503` with its window sizing changed (see its `README.md`) | Wayland windowing backend |
 | woff2 (Google) | MIT | Vendored inside the `woofwoof` crate | WOFF2 font decoding, with Rust `brotli` |
 | syntect grammars and themes (`two-face`) | MIT or Apache-2.0 for the crates; the bundled Sublime Text syntax definitions and color schemes carry their own permissive licenses (see `THIRD-PARTY-LICENSES.md`) | crates.io | Syntax highlighting of source and config files |
 | libcosmic, iced, cosmic-text, ab_glyph and the other Rust crates | Per crate, mostly MIT or Apache-2.0 | crates.io and git | Linked statically; see `THIRD-PARTY-LICENSES.md` |

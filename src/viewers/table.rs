@@ -274,6 +274,7 @@ fn dim(theme: &cosmic::Theme) -> cosmic::iced::widget::text::Style {
             ..on.into()
         }),
         selected_fill: theme.cosmic().accent.base.into(),
+        selected_text_color: None,
     }
 }
 

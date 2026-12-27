@@ -1,9 +1,9 @@
-//! The header bar's menu and the two pages it opens in the context drawer:
+//! The header bar's menu and the two pages it opens in the drawer:
 //! the keyboard shortcuts and About.
 
 use crate::app::Message;
 use crate::quick_switch::Switch;
-use crate::shortcuts;
+use crate::shortcuts::{self, Action};
 use cosmic::Element;
 use cosmic::iced::Length;
 use cosmic::iced::widget::text::Wrapping;
@@ -12,7 +12,6 @@ use cosmic::widget::{self, about::About, settings};
 pub const NAME: &str = "Previewer";
 const REPOSITORY: &str = env!("CARGO_PKG_REPOSITORY");
 const MENU_WIDTH: f32 = 240.0;
-const DRAWER_MAX_WIDTH: f32 = 480.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Drawer {
@@ -21,11 +20,11 @@ pub enum Drawer {
 }
 
 impl Drawer {
-    pub fn title(self) -> &'static str {
+    pub fn title(self) -> Option<&'static str> {
         match self {
-            Self::Shortcuts => "Keyboard shortcuts",
+            Self::Shortcuts => Some("Keyboard shortcuts"),
             // The page shows the app's name itself.
-            Self::About => "",
+            Self::About => None,
         }
     }
 }
@@ -45,11 +44,6 @@ pub fn about() -> About {
         ])
 }
 
-/// How wide the drawer may be in a window this wide.
-pub fn drawer_width(window: f32) -> f32 {
-    window.min(DRAWER_MAX_WIDTH)
-}
-
 /// The header bar's button and, while open, the menu under it. `open_file`
 /// lists Open…; `switch` is the quick preview switch, where there is one.
 pub fn menu_button(
@@ -63,8 +57,14 @@ pub fn menu_button(
     if !open {
         return popover.into();
     }
-    let item = |label: String, message: Message| {
-        widget::button::custom(widget::text::body(label))
+    let item = |label: String, key: Option<Action>, message: Message| {
+        let mut entry = widget::row::with_capacity(2)
+            .spacing(cosmic::theme::spacing().space_xs)
+            .push(widget::text::body(label).width(Length::Fill));
+        if let Some(keys) = key.map(shortcuts::keys_of) {
+            entry = entry.push(widget::text::body(keys));
+        }
+        widget::button::custom(entry)
             .class(cosmic::theme::Button::MenuItem)
             .width(Length::Fill)
             .padding([8, 16])
@@ -72,7 +72,8 @@ pub fn menu_button(
     };
     let mut items: Vec<Element<'static, Message>> = Vec::new();
     if open_file {
-        items.push(item("Open…".to_owned(), Message::OpenDialog).into());
+        let key = Some(Action::Open);
+        items.push(item("Open…".to_owned(), key, Message::OpenDialog).into());
     }
     if let Some(switch) = switch {
         items.push(crate::start::menu_switch(switch));
@@ -83,12 +84,14 @@ pub fn menu_button(
     items.extend([
         item(
             "Keyboard shortcuts…".to_owned(),
+            Some(Action::Shortcuts),
             Message::ToggleDrawer(Drawer::Shortcuts),
         )
         .into(),
         widget::divider::horizontal::light().into(),
         item(
             format!("About {NAME}…"),
+            None,
             Message::ToggleDrawer(Drawer::About),
         )
         .into(),

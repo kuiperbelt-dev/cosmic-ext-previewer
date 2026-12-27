@@ -115,18 +115,17 @@ tag = "sctk-0.20"
 
 [dependencies.winit]
 git = "https://github.com/pop-os/winit.git"
-tag = "cosmic-0.14"
+rev = "9567503"
 
 [dependencies.winit-core]
 git = "https://github.com/pop-os/winit.git"
-tag = "cosmic-0.14"
+rev = "9567503"
 
 [build-dependencies.build_helpers]
 git = "https://github.com/pop-os/libcosmic.git"
 
 [target.'cfg(all(unix, not(any(target_os = "redox", target_family = "wasm", target_os = "android", target_vendor = "apple"))))'.dependencies.cctk]
 git = "https://github.com/pop-os/cosmic-protocols"
-rev = "32283d7"
 optional = true
 package = "cosmic-client-toolkit"
 

@@ -247,12 +247,12 @@ fn key_name(b: &Binding) -> String {
     let name = match b.named {
         Some(Named::Escape) => "Esc",
         Some(Named::F11) => "F11",
-        Some(Named::ArrowUp) => "Up",
-        Some(Named::ArrowDown) => "Down",
-        Some(Named::ArrowLeft) => "Left",
-        Some(Named::ArrowRight) => "Right",
-        Some(Named::PageUp) => "PgUp",
-        Some(Named::PageDown) => "PgDn",
+        Some(Named::ArrowUp) => "↑",
+        Some(Named::ArrowDown) => "↓",
+        Some(Named::ArrowLeft) => "←",
+        Some(Named::ArrowRight) => "→",
+        Some(Named::PageUp) => "Page Up",
+        Some(Named::PageDown) => "Page Down",
         _ => match b.chars.first() {
             Some(&" ") => "Space",
             Some(&",") => "Comma",
@@ -271,6 +271,15 @@ fn with_modifier(ctrl: bool, name: &str) -> String {
     } else {
         name.to_string()
     }
+}
+
+/// The key a menu entry shows for `action`: the first one bound to it.
+pub fn keys_of(action: Action) -> String {
+    BINDINGS
+        .iter()
+        .find(|b| b.action == action)
+        .map(key_name)
+        .unwrap_or_default()
 }
 
 /// A listed group: its title and its rows of (what it does, keys).
@@ -320,8 +329,8 @@ mod tests {
             (
                 "Folder",
                 rows(&[
-                    ("Previous or next file", "Up, Down"),
-                    ("Five files back or ahead", "PgUp, PgDn"),
+                    ("Previous or next file", "↑, ↓"),
+                    ("Five files back or ahead", "Page Up, Page Down"),
                 ]),
             ),
             (
@@ -339,13 +348,16 @@ mod tests {
         if cfg!(feature = "media") {
             expected.push((
                 "Audio and video",
-                rows(&[
-                    ("Play or pause", "P"),
-                    ("Seek back or forward 5 s", "Left, Right"),
-                ]),
+                rows(&[("Play or pause", "P"), ("Seek back or forward 5 s", "←, →")]),
             ));
         }
         assert_eq!(groups(), expected);
+    }
+
+    #[test]
+    fn a_menu_entry_shows_the_key_of_its_action() {
+        assert_eq!(keys_of(Action::Open), "Ctrl+O");
+        assert_eq!(keys_of(Action::Shortcuts), "Ctrl+?");
     }
 
     #[test]
