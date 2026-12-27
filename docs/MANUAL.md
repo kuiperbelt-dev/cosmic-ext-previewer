@@ -315,7 +315,7 @@ Previewer has no settings. It follows the desktop's theme, and the only choice i
 | Ctrl+O | Open a file |
 | Ctrl+? | Keyboard shortcuts (not in the floating preview) |
 | F11 | Fill the screen (floating preview only) |
-| Up, Down | Previous or next file |
+| ↑, ↓ | Previous or next file |
 | Page Up, Page Down | Five files back or ahead |
 | + and - | Zoom |
 | F | Fit an image to the window; switch a page between whole and full width |
@@ -324,7 +324,7 @@ Previewer has no settings. It follows the desktop's theme, and the only choice i
 | M | Markdown formatted or as source |
 | , and . | Previous or next page, slide or sheet |
 | P | Play or pause |
-| Left, Right | Back or ahead 5 seconds |
+| ←, → | Back or ahead 5 seconds |
 
 ## Command line
 

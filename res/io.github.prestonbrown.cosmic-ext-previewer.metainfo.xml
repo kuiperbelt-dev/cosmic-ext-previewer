@@ -148,6 +148,15 @@
   </provides>
 
   <releases>
+    <release version="0.2.7" date="2026-12-26">
+      <description>
+        <ul>
+          <li>Keyboard shortcuts and About open beside the file when the window has room</li>
+          <li>The menu shows the keys for Open… and Keyboard shortcuts…</li>
+          <li>The window without a file has a new layout</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2.6" date="2026-12-26">
       <description>
         <ul>

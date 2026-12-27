@@ -1,5 +1,11 @@
 # Previewer changelog
 
+## 0.2.7 (not released yet)
+
+- Keyboard shortcuts and About open beside the file when the window has room, and over it when not.
+- The menu shows the keys for Open… and Keyboard shortcuts….
+- The window without a file has a new layout.
+
 ## 0.2.6 (2026-12-26)
 
 - Opening Previewer from the app library shows a window: open a file, or drop one on it.
