@@ -1,6 +1,7 @@
 //! The header bar's menu and the two pages it opens in the drawer:
 //! the keyboard shortcuts and About.
 
+use crate::actions::App;
 use crate::app::Message;
 use crate::quick_switch::Switch;
 use crate::shortcuts::{self, Action};
@@ -48,12 +49,91 @@ pub fn about() -> About {
         ])
 }
 
+/// What the menus offer for the file on show.
+#[derive(Clone, Copy, Debug)]
+pub struct FileMenu<'a> {
+    /// There is a file.
+    pub there: bool,
+    /// The apps that open it, the default one first.
+    pub apps: &'a [App],
+    /// The menu lists `apps` to choose from.
+    pub choosing: bool,
+    pub can_copy: bool,
+}
+
+/// A menu entry; without a message it is gray.
+fn item(label: String, key: Option<Action>, message: Option<Message>) -> Element<'static, Message> {
+    let mut entry = widget::row::with_capacity(2)
+        .spacing(cosmic::theme::spacing().space_xs)
+        .push(widget::text::body(label).width(Length::Fill));
+    if let Some(keys) = key.map(shortcuts::keys_of) {
+        entry = entry.push(widget::text::body(keys));
+    }
+    widget::button::custom(entry)
+        .class(cosmic::theme::Button::MenuItem)
+        .width(Length::Fill)
+        .padding([8, 16])
+        .on_press_maybe(message)
+        .into()
+}
+
+/// The entries that act on the file, or the apps to choose from.
+fn file_items(file: FileMenu<'_>) -> Vec<Element<'static, Message>> {
+    if file.choosing {
+        return file
+            .apps
+            .iter()
+            .enumerate()
+            .map(|(at, app)| item(app.name.clone(), None, Some(Message::OpenIn(at))))
+            .collect();
+    }
+    let default = file.apps.first();
+    let open = default.map_or_else(
+        || "Open in app".to_owned(),
+        |app| format!("Open in {}", app.name),
+    );
+    vec![
+        item(open, None, default.map(|_| Message::OpenIn(0))),
+        item(
+            "Open with…".to_owned(),
+            None,
+            default.map(|_| Message::ChooseApp),
+        ),
+        item(
+            "Show in Files".to_owned(),
+            None,
+            file.there.then_some(Message::ShowInFiles),
+        ),
+        item(
+            "Copy".to_owned(),
+            Some(Action::Copy),
+            file.can_copy.then_some(Message::Copy),
+        ),
+    ]
+}
+
+fn menu_box(items: Vec<Element<'static, Message>>) -> Element<'static, Message> {
+    let menu = widget::column::with_children(items)
+        .padding([8, 0])
+        .spacing(4)
+        .width(Length::Fixed(MENU_WIDTH));
+    widget::container(menu)
+        .class(cosmic::theme::Container::Dropdown)
+        .into()
+}
+
+/// The menu of a right press on the file.
+pub fn context_menu(file: FileMenu<'_>) -> Element<'static, Message> {
+    menu_box(file_items(file))
+}
+
 /// The header bar's button and, while open, the menu under it. `open_file`
 /// lists Open…; `switch` is the quick preview switch, where there is one.
 pub fn menu_button(
     open: bool,
     open_file: bool,
     switch: Option<&Switch>,
+    file: FileMenu<'_>,
 ) -> Element<'static, Message> {
     let button = widget::button::icon(widget::icon::from_name("view-more-symbolic"))
         .on_press(Message::ToggleMenu);
@@ -61,51 +141,35 @@ pub fn menu_button(
     if !open {
         return popover.into();
     }
-    let item = |label: String, key: Option<Action>, message: Message| {
-        let mut entry = widget::row::with_capacity(2)
-            .spacing(cosmic::theme::spacing().space_xs)
-            .push(widget::text::body(label).width(Length::Fill));
-        if let Some(keys) = key.map(shortcuts::keys_of) {
-            entry = entry.push(widget::text::body(keys));
-        }
-        widget::button::custom(entry)
-            .class(cosmic::theme::Button::MenuItem)
-            .width(Length::Fill)
-            .padding([8, 16])
-            .on_press(message)
-    };
-    let mut items: Vec<Element<'static, Message>> = Vec::new();
-    if open_file {
-        let key = Some(Action::Open);
-        items.push(item("Open…".to_owned(), key, Message::OpenDialog).into());
-    }
-    if let Some(switch) = switch {
-        items.push(crate::start::menu_switch(switch));
-    }
-    if !items.is_empty() {
+    let mut items = file_items(file);
+    if !file.choosing {
         items.push(widget::divider::horizontal::light().into());
+        if open_file {
+            let key = Some(Action::Open);
+            items.push(item("Open…".to_owned(), key, Some(Message::OpenDialog)));
+        }
+        if let Some(switch) = switch {
+            items.push(crate::start::menu_switch(switch));
+        }
+        if open_file || switch.is_some() {
+            items.push(widget::divider::horizontal::light().into());
+        }
+        items.extend([
+            item(
+                "Keyboard shortcuts…".to_owned(),
+                Some(Action::Shortcuts),
+                Some(Message::ToggleDrawer(Drawer::Shortcuts)),
+            ),
+            widget::divider::horizontal::light().into(),
+            item(
+                format!("About {NAME}…"),
+                None,
+                Some(Message::ToggleDrawer(Drawer::About)),
+            ),
+        ]);
     }
-    items.extend([
-        item(
-            "Keyboard shortcuts…".to_owned(),
-            Some(Action::Shortcuts),
-            Message::ToggleDrawer(Drawer::Shortcuts),
-        )
-        .into(),
-        widget::divider::horizontal::light().into(),
-        item(
-            format!("About {NAME}…"),
-            None,
-            Message::ToggleDrawer(Drawer::About),
-        )
-        .into(),
-    ]);
-    let menu = widget::column::with_children(items)
-        .padding([8, 0])
-        .spacing(4)
-        .width(Length::Fixed(MENU_WIDTH));
     popover
-        .popup(widget::container(menu).class(cosmic::theme::Container::Dropdown))
+        .popup(menu_box(items))
         .position(widget::popover::Position::Bottom)
         .on_close(Message::CloseMenu)
         .into()

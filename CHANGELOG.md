@@ -15,6 +15,9 @@
 - Photos zoom with the wheel at the pointer and move when dragged; a double click shows full size. + and - count from the size you see.
 - The arrows follow the order of COSMIC Files, skip hidden files, and stay within several selected files.
 - Alt+Space on another file shows that file; it closes the preview only on the file shown or in the preview itself.
+- The play, mute and page buttons are easy to hit with Compact density too.
+- The menu and a right click offer Open in the file's app, Open with…, Show in Files and Copy.
+- Text can be selected and copied, and a copy stays after the preview closes.
 
 ## 0.2.6 (2026-12-26)
 

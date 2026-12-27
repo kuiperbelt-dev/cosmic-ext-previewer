@@ -35,6 +35,7 @@ pub struct MouseArea<'a, Message> {
     on_resize: Option<Box<dyn OnResize<'a, Message>>>,
     on_right_press: Option<Box<dyn OnMouseButton<'a, Message>>>,
     on_right_press_no_capture: bool,
+    on_right_press_first: bool,
     on_right_press_window_position: bool,
     on_right_release: Option<Box<dyn OnMouseButton<'a, Message>>>,
     on_middle_press: Option<Box<dyn OnMouseButton<'a, Message>>>,
@@ -103,6 +104,14 @@ impl<'a, Message> MouseArea<'a, Message> {
     #[must_use]
     pub fn on_right_press(mut self, message: impl OnMouseButton<'a, Message>) -> Self {
         self.on_right_press = Some(Box::new(message));
+        self
+    }
+
+    /// A right press is this area's alone: the content does not see it, so a
+    /// text in it opens no menu of its own.
+    #[must_use]
+    pub fn on_right_press_first(mut self) -> Self {
+        self.on_right_press_first = true;
         self
     }
 
@@ -309,6 +318,7 @@ impl<'a, Message> MouseArea<'a, Message> {
             on_resize: None,
             on_right_press: None,
             on_right_press_no_capture: false,
+            on_right_press_first: false,
             on_right_press_window_position: false,
             on_right_release: None,
             on_middle_press: None,
@@ -383,16 +393,25 @@ where
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
-        self.content.as_widget_mut().update(
-            &mut tree.children[0],
-            event,
-            layout,
-            cursor,
-            renderer,
-            clipboard,
-            shell,
-            viewport,
-        );
+        let taken = self.on_right_press_first
+            && self.on_right_press.is_some()
+            && matches!(
+                event,
+                Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Right))
+            )
+            && cursor.is_over(layout.bounds());
+        if !taken {
+            self.content.as_widget_mut().update(
+                &mut tree.children[0],
+                event,
+                layout,
+                cursor,
+                renderer,
+                clipboard,
+                shell,
+                viewport,
+            );
+        }
 
         if shell.is_event_captured() {
             return;

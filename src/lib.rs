@@ -34,6 +34,7 @@ pub const BIN_NAME: &str = bin_name!();
 pub const DBUS_ID: &str = dbus_id!();
 
 mod about;
+mod actions;
 pub mod app;
 pub mod dbus;
 mod drag_tracker;

@@ -36,6 +36,8 @@ pub enum Action {
     Shortcuts,
     /// The file chooser.
     Open,
+    Copy,
+    SelectAll,
 }
 
 struct Binding {
@@ -141,6 +143,14 @@ const BINDINGS: &[Binding] = &[
     ),
     named(WINDOW, "Fill the screen", Named::F11, Action::FullScreen),
     with_ctrl(WINDOW, "Open a file", &["o"], &[Code::KeyO], Action::Open),
+    with_ctrl(WINDOW, "Copy", &["c"], &[Code::KeyC], Action::Copy),
+    with_ctrl(
+        WINDOW,
+        "Select all text",
+        &["a"],
+        &[Code::KeyA],
+        Action::SelectAll,
+    ),
     with_ctrl(
         WINDOW,
         "Keyboard shortcuts",
@@ -312,6 +322,8 @@ mod tests {
                     ("Back to the file's own size", "Ctrl+0"),
                     ("Fill the screen", "F11"),
                     ("Open a file", "Ctrl+O"),
+                    ("Copy", "Ctrl+C"),
+                    ("Select all text", "Ctrl+A"),
                     ("Keyboard shortcuts", "Ctrl+?"),
                 ]),
             ),

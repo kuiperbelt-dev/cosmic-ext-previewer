@@ -1,6 +1,8 @@
 use super::highlight::{self, Highlighted};
 use super::markdown;
+use super::text_view::LineColors;
 use crate::registry::{Rank, Viewer};
+use cosmic::iced::widget::text_editor;
 use mime::Mime;
 use std::io::{self, Read};
 use std::path::Path;
@@ -59,12 +61,20 @@ pub struct State {
     pub show_source: bool,
     /// Why the rendering is missing or replaced, shown above the text.
     pub note: Option<String>,
+    /// The text as it is selected and copied from; never edited.
+    pub editor: text_editor::Content,
+    /// `highlight` by line, as the text on screen takes it.
+    pub colors: LineColors,
 }
 
 impl State {
     pub fn new(content: String, truncated: bool, path: &Path) -> Self {
         let highlight = highlight::highlight(&content, path);
+        let editor = text_editor::Content::with_text(&content);
+        let colors = LineColors::new(&content, highlight.as_ref());
         let mut state = Self {
+            editor,
+            colors,
             content,
             truncated,
             highlight,
@@ -88,6 +98,20 @@ impl State {
         self.markdown.is_some() && !self.show_source
     }
 
+    /// The text selected on screen, if any, else all of it.
+    pub fn copyable(&self) -> String {
+        self.editor
+            .selection()
+            .unwrap_or_else(|| self.content.clone())
+    }
+
+    /// A move or a selection in the text; an edit is ignored.
+    pub fn act(&mut self, action: text_editor::Action) {
+        if !action.is_edit() {
+            self.editor.perform(action);
+        }
+    }
+
     /// Flip between rendered Markdown and its text. Returns whether there
     /// was anything to flip.
     pub fn toggle_source(&mut self) -> bool {
@@ -104,32 +128,6 @@ pub enum TextLoad {
     TooLarge,
     Loaded(String),
     NotText,
-}
-
-/// The file's text: colored monospace when a highlighter covered it, plain
-/// body text otherwise.
-pub fn source_view<'a, M: 'a>(state: &'a State, dark: bool) -> cosmic::Element<'a, M> {
-    use cosmic::iced::widget::{rich_text, span};
-    let Some(h) = &state.highlight else {
-        return cosmic::widget::text::body(state.content.as_str()).into();
-    };
-    let mut spans: Vec<cosmic::iced::widget::text::Span<'a, (), cosmic::iced::Font>> = h
-        .spans(dark)
-        .into_iter()
-        .map(|(range, color)| {
-            let s = span(&state.content[range]);
-            match color {
-                Some([r, g, b]) => s.color(cosmic::iced::Color::from_rgb8(r, g, b)),
-                None => s,
-            }
-        })
-        .collect();
-    if h.covered < state.content.len() {
-        spans.push(span(&state.content[h.covered..]));
-    }
-    rich_text::<(), M, _, _>(spans)
-        .font(cosmic::font::mono())
-        .into()
 }
 
 /// Lines `content` takes on screen `columns` wide: each line, wrapped.
@@ -218,6 +216,17 @@ mod tests {
 
     fn state(name: &str, content: &str) -> State {
         State::new(content.to_string(), false, Path::new(name))
+    }
+
+    #[test]
+    fn the_text_can_be_selected_and_copied_but_not_changed() {
+        let mut s = state("a.txt", "one two\nthree\n");
+        assert_eq!(s.copyable(), "one two\nthree\n", "nothing selected: all");
+        s.act(text_editor::Action::Edit(text_editor::Edit::Insert('x')));
+        s.act(text_editor::Action::SelectLine);
+        assert_eq!(s.copyable(), "one two");
+        s.act(text_editor::Action::SelectAll);
+        assert_eq!(s.copyable().trim_end(), "one two\nthree");
     }
 
     #[test]

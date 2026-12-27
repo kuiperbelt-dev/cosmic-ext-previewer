@@ -1,4 +1,5 @@
 use crate::about::{self, Drawer};
+use crate::actions;
 use crate::dbus::{self, Cmd, Out};
 use crate::drag_tracker::DragTracker;
 use crate::keys;
@@ -15,7 +16,7 @@ use crate::viewers::media;
 use crate::viewers::pdf;
 use crate::viewers::{
     anim, archive, font, gcode, image, info, jxl, load, markdown, mesh, office, raw, svg, table,
-    text,
+    text, text_view,
 };
 use crate::window_fit::{self, Chrome, ContentSize};
 use crate::zoom_view;
@@ -267,6 +268,24 @@ pub enum Message {
     /// The header bar's menu button, or a press outside its menu.
     ToggleMenu,
     CloseMenu,
+    /// A right press on the file, here: the menu opens at the pointer.
+    MenuAt(cosmic::iced::Point),
+    /// The apps that open this file.
+    Apps(PathBuf, Vec<actions::App>),
+    /// The open menu turns into the list of those apps.
+    ChooseApp,
+    /// Open the file in the app at this place in the list.
+    OpenIn(usize),
+    /// The app took the file, or could not be started.
+    Opened(bool),
+    ShowInFiles,
+    /// The text selected, the text, or the picture.
+    Copy,
+    /// The picture to copy, ready.
+    CopyPicture(Vec<u8>),
+    SelectAll,
+    /// A selection or a move in the text on show.
+    TextAction(cosmic::iced::widget::text_editor::Action),
     OpenUrl(String),
     /// Ctrl+O, Open… or the start window's button: the file chooser.
     OpenDialog,
@@ -804,6 +823,32 @@ fn choose(path: &Path, registry: &Registry) -> ActiveViewer {
     }
 }
 
+/// What Copy takes from a viewer.
+enum Copyable<'a> {
+    Text(&'a text::State),
+    Picture(&'a cosmic::widget::image::Handle),
+}
+
+fn copyable(active: &ActiveViewer) -> Option<Copyable<'_>> {
+    Some(match active {
+        ActiveViewer::Text(state) => Copyable::Text(state),
+        ActiveViewer::Image(state) => Copyable::Picture(&state.handle),
+        ActiveViewer::Anim { timeline, idx } => Copyable::Picture(timeline.frames.get(*idx)?),
+        ActiveViewer::Svg(state) => Copyable::Picture(state.frame.as_ref()?),
+        ActiveViewer::Gcode(state) => Copyable::Picture(&state.handle),
+        _ => return None,
+    })
+}
+
+/// Has what was copied stay on the clipboard after the preview closes.
+fn keep_copied(mime: &str, bytes: Vec<u8>) {
+    if crate::wayland_session()
+        && let Err(e) = crate::quick_preview::wayland::spawn_holder(&[(mime.to_string(), bytes)])
+    {
+        say!("{}: cannot keep the clipboard: {e}", crate::BIN_NAME);
+    }
+}
+
 /// Replaces the active viewer with a blank card, dropping it first: a media
 /// player stops its pipeline on drop, so nothing keeps playing.
 fn release_viewer(active: &mut ActiveViewer) {
@@ -1133,6 +1178,8 @@ fn key_message(event: Event, status: Status, _window: window::Id) -> Option<Mess
         Action::MediaSeek(secs) => Message::MediaSeek(secs),
         Action::Shortcuts => Message::ToggleDrawer(Drawer::Shortcuts),
         Action::Open => Message::OpenDialog,
+        Action::Copy => Message::Copy,
+        Action::SelectAll => Message::SelectAll,
     })
 }
 
@@ -1326,6 +1373,12 @@ pub struct App {
     drawer: Option<Drawer>,
     /// The header bar's menu is open.
     menu_open: bool,
+    /// Where the menu of a right press is open.
+    menu_at: Option<cosmic::iced::Point>,
+    /// The open menu lists the apps.
+    choosing_app: bool,
+    /// The apps that open a file, once they were asked for.
+    apps: Option<(PathBuf, Vec<actions::App>)>,
     about: cosmic::widget::about::About,
     /// The quick preview switch, on COSMIC with an install that can have one.
     quick_switch: Option<Switch>,
@@ -1492,6 +1545,9 @@ impl Application for App {
             selection,
             drawer: None,
             menu_open: false,
+            menu_at: None,
+            choosing_app: false,
+            apps: None,
             about: about::about(),
             quick_switch: quick_switch::from_env(),
         };
@@ -1524,6 +1580,7 @@ impl Application for App {
             self.menu_open,
             !self.dbus_service,
             self.quick_switch.as_ref(),
+            self.file_menu(),
         )]
     }
 
@@ -1625,7 +1682,7 @@ impl Application for App {
                 None => open,
             }
         });
-        drawer::with(self.view_viewer(), open, self.drawer_place())
+        drawer::with(self.with_context_menu(), open, self.drawer_place())
     }
 
     /// The on-demand service window is not the main window, so it does not
@@ -1666,6 +1723,7 @@ impl Application for App {
                     self.menu_open,
                     false,
                     self.quick_switch.as_ref(),
+                    self.file_menu(),
                 ))
         };
         let window = widget::container(
@@ -1748,6 +1806,81 @@ impl App {
         }
     }
 
+    /// The viewer, which opens the file's menu on a right press.
+    fn with_context_menu(&self) -> Element<'_, Message> {
+        if self.path.is_none() {
+            return self.view_viewer();
+        }
+        let area = crate::mouse_area::MouseArea::new(
+            widget::container(self.view_viewer())
+                .width(Length::Fill)
+                .height(Length::Fill),
+        )
+        .on_right_press_first()
+        .on_right_press(|at| Message::MenuAt(at.unwrap_or_default()));
+        let popover = widget::popover(area);
+        let Some(at) = self.menu_at else {
+            return popover.into();
+        };
+        popover
+            .popup(about::context_menu(self.file_menu()))
+            .position(widget::popover::Position::Point(at))
+            .on_close(Message::CloseMenu)
+            .into()
+    }
+
+    /// What the menus offer for the file on show.
+    fn file_menu(&self) -> about::FileMenu<'_> {
+        let apps = match (&self.apps, &self.path) {
+            (Some((of, apps)), Some(path)) if of == path => apps.as_slice(),
+            _ => &[],
+        };
+        about::FileMenu {
+            there: self.path.as_deref().is_some_and(Path::exists),
+            apps,
+            choosing: self.choosing_app,
+            can_copy: copyable(&self.active).is_some(),
+        }
+    }
+
+    /// Asks which apps open the file on show, unless that is known.
+    fn apps_task(&self) -> Task<Message> {
+        let Some(path) = self.path.clone() else {
+            return Task::none();
+        };
+        if self.apps.as_ref().is_some_and(|(of, _)| *of == path) {
+            return Task::none();
+        }
+        off_thread(move || {
+            let apps = actions::apps(&path);
+            Message::Apps(path, apps)
+        })
+    }
+
+    fn close_menus(&mut self) {
+        self.menu_open = false;
+        self.menu_at = None;
+        self.choosing_app = false;
+    }
+
+    fn copy(&mut self) -> Task<Message> {
+        match copyable(&self.active) {
+            Some(Copyable::Text(state)) => {
+                let text = state.copyable();
+                keep_copied("text/plain;charset=utf-8", text.clone().into_bytes());
+                cosmic::iced::clipboard::write(text)
+            }
+            Some(Copyable::Picture(handle)) => {
+                let handle = handle.clone();
+                off_thread(move || match actions::png(&handle) {
+                    Some(actions::Png(bytes)) => Message::CopyPicture(bytes),
+                    None => Message::None,
+                })
+            }
+            None => Task::none(),
+        }
+    }
+
     /// The margins libcosmic's main window puts left and right of the view.
     fn side_margins(&self) -> f32 {
         if self.dbus_service {
@@ -1795,16 +1928,90 @@ impl App {
                 self.set_drawer((self.drawer != Some(drawer)).then_some(drawer))
             }
             Message::ToggleMenu => {
+                self.menu_at = None;
+                self.choosing_app = false;
                 self.menu_open = !self.menu_open;
                 if self.menu_open
                     && let Some(switch) = &mut self.quick_switch
                 {
                     switch.refresh();
                 }
-                Task::none()
+                if self.menu_open {
+                    self.apps_task()
+                } else {
+                    Task::none()
+                }
             }
             Message::CloseMenu => {
-                self.menu_open = false;
+                self.close_menus();
+                Task::none()
+            }
+            Message::MenuAt(at) => {
+                self.close_menus();
+                self.menu_at = Some(at);
+                self.apps_task()
+            }
+            Message::Apps(path, apps) => {
+                if self.path.as_deref() == Some(path.as_path()) {
+                    self.apps = Some((path, apps));
+                }
+                Task::none()
+            }
+            Message::ChooseApp => {
+                self.choosing_app = true;
+                Task::none()
+            }
+            Message::OpenIn(at) => {
+                self.close_menus();
+                let (Some((of, apps)), Some(path)) = (&self.apps, &self.path) else {
+                    return Task::none();
+                };
+                match apps.get(at) {
+                    Some(app) if of == path => {
+                        let (app, path) = (app.clone(), path.clone());
+                        off_thread(move || Message::Opened(actions::open_in(&app, &path)))
+                    }
+                    _ => Task::none(),
+                }
+            }
+            // A preview has done its work once the app has the file.
+            Message::Opened(true) if self.quick_preview || self.dbus_service => {
+                self.handle(Message::Close)
+            }
+            Message::Opened(true) => Task::none(),
+            Message::Opened(false) => {
+                say!("{}: could not start the app", crate::BIN_NAME);
+                Task::none()
+            }
+            Message::ShowInFiles => {
+                self.close_menus();
+                match self.path.clone() {
+                    Some(path) => cosmic::task::future(async move {
+                        actions::show_in_files(path).await;
+                        Message::None
+                    }),
+                    None => Task::none(),
+                }
+            }
+            Message::Copy => {
+                self.close_menus();
+                self.copy()
+            }
+            Message::CopyPicture(png) => {
+                keep_copied("image/png", png.clone());
+                cosmic::iced::clipboard::write_data(actions::Png(png))
+            }
+            Message::SelectAll => {
+                let ActiveViewer::Text(state) = &mut self.active else {
+                    return Task::none();
+                };
+                state.act(cosmic::iced::widget::text_editor::Action::SelectAll);
+                cosmic::iced::widget::operation::focus(cosmic::widget::Id::new(text_view::ID))
+            }
+            Message::TextAction(action) => {
+                if let ActiveViewer::Text(state) = &mut self.active {
+                    state.act(action);
+                }
                 Task::none()
             }
             Message::OpenUrl(url) => cosmic::task::future(async move {
@@ -1854,8 +2061,8 @@ impl App {
                 Task::none()
             }
             Message::Escape => {
-                if self.menu_open {
-                    self.menu_open = false;
+                if self.menu_open || self.menu_at.is_some() {
+                    self.close_menus();
                     Task::none()
                 } else if self.drawer.is_some() {
                     self.set_drawer(None)
@@ -3078,7 +3285,7 @@ impl App {
                     .padding(cosmic::iced::Padding::ZERO.right(spacing.space_s))
                     .into()
             }
-            _ => text::source_view(state, cosmic::theme::is_dark()),
+            _ => text_view::view(state, &cosmic::theme::active(), Message::TextAction),
         };
         let mut column = widget::column::with_capacity(3).spacing(spacing.space_xxs);
         if let Some(note) = &state.note {

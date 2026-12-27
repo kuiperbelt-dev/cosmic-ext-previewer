@@ -19,4 +19,5 @@ pub mod specimen;
 pub mod svg;
 pub mod table;
 pub mod text;
+pub mod text_view;
 pub mod webfont;

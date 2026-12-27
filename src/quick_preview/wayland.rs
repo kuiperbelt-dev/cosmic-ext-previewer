@@ -458,7 +458,7 @@ impl Desktop for WaylandDesktop {
 
 /// Start `cosmic-ext-previewer --hold-clipboard` in its own process group (so
 /// it outlives the preview) and hand it the saved types on stdin.
-fn spawn_holder(types: &[clipboard::Held]) -> Result<(), String> {
+pub fn spawn_holder(types: &[clipboard::Held]) -> Result<(), String> {
     use std::io::Write;
     use std::os::unix::process::CommandExt;
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
