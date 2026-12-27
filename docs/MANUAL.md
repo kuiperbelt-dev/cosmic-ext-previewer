@@ -39,9 +39,9 @@ Previewer shows a file in a window sized to fit it, and closes with one key. It 
 
 This needs the `.deb` and the COSMIC desktop. It is experimental.
 
-Open Previewer from the app library and switch on Quick preview. The same switch is in the menu at the top of the window.
+Open Previewer from the app library and switch on Quick preview. The same switch is in the menu at the top of Previewer's own window.
 
-Then select a file in COSMIC Files and press Alt+Space. Press it again on the same file or in the preview, or press Space or Escape there, to close the preview. Press it on another file to show that one. With several files selected, the first one is shown.
+Then select a file in COSMIC Files and press Alt+Space. It opens as the [floating preview](#the-window). Press it again on the same file or in the preview, or press Space or Escape there, to close the preview. Press it on another file to show that one. With several files selected, the first one is shown.
 
 If Alt+Space already does something, the window says what, and offers Super+Shift+Space or Ctrl+Alt+Space instead.
 
@@ -161,7 +161,7 @@ The menu in the header bar holds **Open…**, the **Quick preview** switch (COSM
 
 ![A Markdown file with the Keyboard shortcuts page open beside it](images/shortcuts.png)
 
-**The floating preview.** On COSMIC, a preview opened from Sextant, or by another program over D-Bus, floats in the middle of the screen above other windows. It has no menu and no taskbar entry, and it cannot be moved. It fills the screen with F11 like any window, and Escape goes back.
+**The floating preview.** On COSMIC, a preview opened with Alt+Space, from Sextant, or by another program over D-Bus, floats in the middle of the screen above other windows. It has no menu button and no taskbar entry, and it cannot be moved. A right click on the file still opens its menu. It fills the screen with F11 like any window, and Escape goes back.
 
 ## Moving through a folder
 
@@ -314,7 +314,7 @@ Previewer has no settings. It follows the desktop's theme, and the only choice i
 | Space, Escape | Close. Escape first closes an open menu or side page, or leaves full screen |
 | Ctrl+=, Ctrl+- | Make the window bigger or smaller |
 | Ctrl+0 | Back to the file's own size |
-| Ctrl+O | Open a file |
+| Ctrl+O | Open a file (not in the floating preview) |
 | Ctrl+? | Keyboard shortcuts (not in the floating preview) |
 | F11 | Fill the screen, or go back |
 | ↑, ↓ | Previous or next file |

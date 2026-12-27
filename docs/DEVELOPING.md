@@ -151,7 +151,7 @@ opens as text (its first 256 KiB). The toolpath is not drawn. The viewer is
 - On Wayland, resizing at run time needs the vendored `iced_winit` and `winit-wayland` (see their `README.md`): cosmic-comp marks floating windows tiled (`clip_floating_windows`), which stock winit treats as a reason to ignore size requests. The patched winit still refuses while the layout sizes the window, which it reads from changes in the configured size.
 - On Wayland the monitor and scale are kept in `~/.cache/cosmic-ext-previewer/display`, so the first window opens at its file's size instead of resizing in view. Until the backend reports the window's monitor the app keeps asking; a different monitor or scale resizes the file and rewrites the file.
 - The monitor size ignores output rotation: winit reports the panel's native mode, with no transform.
-- On COSMIC (`XDG_CURRENT_DESKTOP` names it) when the compositor offers layer-shell (it does to unsandboxed clients), the D-Bus preview is a layer-shell overlay (`src/overlay.rs`): no anchor, top layer, keyboard on demand. cosmic-comp centers an unanchored layer surface on its output's free area and centers it again on every `set_size` (smithay's `LayerMap::arrange`). Before sizing it, the app measures the free area with an invisible background surface anchored to every edge, once per overlay: both open on the active output, and later files keep that room. If the compositor closes the measuring surface first, the app fits to the monitor last seen and measures again. The free area is never stored as the monitor in the display memory file.
+- On COSMIC (`XDG_CURRENT_DESKTOP` names it) when the compositor offers layer-shell (it does to unsandboxed clients), the D-Bus preview and the quick preview are layer-shell overlays (`src/overlay.rs`): no anchor, top layer, keyboard on demand. cosmic-comp centers an unanchored layer surface on its output's free area and centers it again on every `set_size` (smithay's `LayerMap::arrange`). Before sizing it, the app measures the free area with an invisible background surface anchored to every edge, once per overlay: both open on the active output, and later files keep that room. If the compositor closes the measuring surface first, the app fits to the monitor last seen and measures again. The free area is never stored as the monitor in the display memory file.
   - The overlay has no compositor edges, so the app draws grab bands 6 px wide (12 px at the corners). For a drag it spreads the overlay over the free area and draws the window inside it, centered, so the surface stays put under the pointer; on release the overlay takes the dragged size. `window_fit::Drag` turns the pointer into a size: the window changes by twice the pointer's movement, because both edges move.
   - `F11` anchors the overlay to every edge with no exclusive zone (the whole output); an ordinary window asks the compositor for full screen and hides its header bar. `Esc` or `F11` goes back. libcosmic's keyboard handling is off (`set_keyboard_nav`), because it maximizes on `F11`; `key_message` moves the focus on Tab.
   - No taskbar or Alt+Tab entry, no moving it, and it opens on the output the user is working on. Flatpak on COSMIC gets no layer-shell (cosmic-comp hides it from sandboxed clients), so there, on other desktops (KDE, sway and Hyprland have layer-shell too) and on X11 the preview is an ordinary window. `COSMIC_EXT_PREVIEWER_OVERLAY=0` forces the ordinary window.
@@ -408,7 +408,9 @@ has no API for its selection, so the mode borrows the clipboard. All of it lives
 1. **Toggle.** Ask `io.github.prestonbrown.cosmic-ext-previewer.QuickPreview`
    (interface `io.github.prestonbrown.cosmic_ext_previewer.QuickPreview1`, path
    `/io/github/prestonbrown/cosmic_ext_previewer/QuickPreview`) for `Shown`, the file in the open
-   quick preview window. If there is an answer, the window is closed only when it has the keyboard
+   quick preview window, and `HasKeyboard`. The floating preview is no toplevel, so Files still
+   looks focused while the keyboard is in it: `HasKeyboard` true closes it at once, before any
+   Ctrl+C. Otherwise, if there is an answer, the window is closed only when it is the focused app
    or Files has that file selected (steps 3 to 6 read the selection); another selected file
    replaces it, and otherwise it stays. With no answer, call `Close` on the name, else on the
    service's own `Close` without starting the service, which covers a preview opened by Sextant or
@@ -424,8 +426,10 @@ has no API for its selection, so the mode borrows the clipboard. All of it lives
    which owns the clipboard until something else is copied. An empty clipboard, a
    password-manager secret (`x-kde-passwordManagerHint`) or over 32 MB is cleared instead.
    If Files never answered Ctrl+C, nothing changed and nothing is restored.
-7. **Preview.** The standalone window, showing the first path (`Up` / `Down` stay within several), which owns the
-   QuickPreview bus name for its lifetime.
+7. **Preview.** The first path (`Up` / `Down` stay within several), in the overlay where
+   `overlay::available()`, else the standalone window. The app opens the overlay itself, as
+   the D-Bus service does, with no main window. Either way the process owns the QuickPreview
+   bus name for its lifetime.
 
 Protocols, all offered by cosmic-comp to any unsandboxed client since epoch 1.0:
 
