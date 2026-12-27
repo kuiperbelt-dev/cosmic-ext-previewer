@@ -1268,6 +1268,7 @@ dependencies = [
  "cosmic-ext-parts",
  "cosmic-protocols",
  "csv",
+ "encoding_rs",
  "flate2",
  "futures-util",
  "gltf",

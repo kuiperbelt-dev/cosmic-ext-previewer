@@ -72,9 +72,8 @@ impl State {
             show_source: false,
             note: None,
         };
-        let is_markdown = markdown::MarkdownViewer
-            .supports(&crate::filetype::detect(path), path)
-            != Rank::None;
+        let is_markdown =
+            markdown::MarkdownViewer.supports(&crate::filetype::detect(path), path) != Rank::None;
         if is_markdown {
             state.markdown = markdown::parse(&state.content);
             if state.markdown.is_none() {
@@ -149,6 +148,42 @@ pub fn exceeds_read_cap(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
+/// The text in `bytes`, whichever common encoding it was saved in; empty when they are not text.
+/// `cut`: the file goes on after `bytes`, which may end in the middle of a character.
+fn decode(bytes: &[u8], cut: bool) -> String {
+    if let Some((encoding, _)) = encoding_rs::Encoding::for_bom(bytes) {
+        return encoding.decode(bytes).0.into_owned();
+    }
+    // Pieces of UTF-8, and between them the bytes that are not.
+    let (mut accented, mut broken, mut last_cut) = (0usize, 0usize, 0usize);
+    let mut chunks = bytes.utf8_chunks().peekable();
+    while let Some(chunk) = chunks.next() {
+        accented += chunk.valid().chars().filter(|c| !c.is_ascii()).count();
+        let invalid = chunk.invalid();
+        let cut_off = cut
+            && chunks.peek().is_none()
+            && std::str::from_utf8(invalid).is_err_and(|e| e.error_len().is_none());
+        if cut_off {
+            last_cut = invalid.len();
+        } else if !invalid.is_empty() {
+            broken += 1;
+        }
+    }
+    if broken == 0 {
+        // A file cut at the read limit loses the part of a character it ends in.
+        return String::from_utf8_lossy(&bytes[..bytes.len() - last_cut]).into_owned();
+    }
+    if bytes.contains(&0) {
+        return String::new();
+    }
+    // A few bad bytes among UTF-8 accents are damage; otherwise it is an older Windows file.
+    if accented > broken {
+        String::from_utf8_lossy(bytes).into_owned()
+    } else {
+        encoding_rs::WINDOWS_1252.decode(bytes).0.into_owned()
+    }
+}
+
 pub fn load(path: &Path) -> io::Result<TextLoad> {
     let file = std::fs::File::open(path)?;
     let size = file.metadata()?.len();
@@ -162,12 +197,7 @@ pub fn load(path: &Path) -> io::Result<TextLoad> {
     let mut buf = vec![0u8; cap];
     let mut take = file.take(cap as u64);
     take.read_exact(&mut buf)?;
-    let text = match std::str::from_utf8(&buf) {
-        Ok(s) => s.to_string(),
-        Err(e) => std::str::from_utf8(&buf[..e.valid_up_to()])
-            .unwrap_or("")
-            .to_string(),
-    };
+    let text = decode(&buf, size > cap as u64);
     Ok(if text.is_empty() {
         TextLoad::NotText
     } else {
@@ -253,11 +283,63 @@ mod tests {
         assert!(matches!(load(&p), Ok(TextLoad::NotText)));
     }
 
+    fn loaded(bytes: &[u8]) -> Option<String> {
+        let (_dir, p) = tmp("a.txt");
+        std::fs::write(&p, bytes).unwrap();
+        match load(&p).unwrap() {
+            TextLoad::Loaded(s) => Some(s),
+            _ => None,
+        }
+    }
+
     #[test]
-    fn invalid_utf8_truncates_at_valid_prefix() {
-        let (_dir, p) = tmp("bin.txt");
-        std::fs::write(&p, b"abc\xFF\xFE").unwrap();
-        assert!(matches!(load(&p), Ok(TextLoad::Loaded(s)) if s == "abc"));
+    fn a_text_from_windows_is_shown_to_its_end() {
+        assert_eq!(
+            loaded(b"The caf\xe9 costs 5 \x80.\r\nCancel the order.\r\n").as_deref(),
+            Some("The café costs 5 €.\r\nCancel the order.\r\n")
+        );
+        assert_eq!(loaded(b"un caf\xe9").as_deref(), Some("un café"));
+    }
+
+    #[test]
+    fn utf16_with_its_mark_is_text() {
+        let le: Vec<u8> = "\u{feff}café\n"
+            .encode_utf16()
+            .flat_map(u16::to_le_bytes)
+            .collect();
+        let be: Vec<u8> = "\u{feff}café\n"
+            .encode_utf16()
+            .flat_map(u16::to_be_bytes)
+            .collect();
+        assert_eq!(loaded(&le).as_deref(), Some("café\n"));
+        assert_eq!(loaded(&be).as_deref(), Some("café\n"));
+    }
+
+    #[test]
+    fn a_damaged_utf8_file_keeps_its_accents() {
+        assert_eq!(
+            loaded(
+                "é ü ñ"
+                    .as_bytes()
+                    .iter()
+                    .copied()
+                    .chain(*b"\xff end")
+                    .collect::<Vec<_>>()
+                    .as_slice()
+            )
+            .as_deref(),
+            Some("é ü ñ\u{fffd} end")
+        );
+    }
+
+    #[test]
+    fn a_character_cut_at_the_read_limit_is_dropped() {
+        assert_eq!(decode(b"na\xc3\xafve caf\xc3", true), "naïve caf");
+    }
+
+    #[test]
+    fn bytes_that_are_no_text_are_not_shown_as_text() {
+        assert_eq!(loaded(b"\x7fELF\x02\x01\0\0\xff\xfe"), None);
     }
 
     #[test]

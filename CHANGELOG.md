@@ -7,6 +7,7 @@
 - The window without a file has a new layout.
 - Keyboard shortcuts and About no longer stay on screen after you close them.
 - About has a link to send feedback.
+- Text and CSV files saved by Windows programs are shown to the end, with their accents.
 
 ## 0.2.6 (2026-12-26)
 

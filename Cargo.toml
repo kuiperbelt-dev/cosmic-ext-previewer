@@ -37,6 +37,8 @@ tridi-step = { version = "3.2", optional = true }
 libheif-rs = { version = "2", default-features = false, features = ["v1_17"], optional = true }
 woofwoof = "1.0.2"
 flate2 = "1.1.11"
+# Text files in other encodings than UTF-8.
+encoding_rs = "0.8"
 
 # System GStreamer (playbin + appsink); only the Rust bindings are linked,
 # codecs come from whichever plugins the host has installed.
