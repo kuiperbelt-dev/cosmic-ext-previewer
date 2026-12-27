@@ -43,18 +43,11 @@ pub const DECODE_ASYNC_ABOVE: u64 = 1024 * 1024;
 
 #[derive(Clone, Copy, Debug)]
 pub enum Zoom {
+    /// The whole picture, never larger than it is.
     Fit,
-    Factor(f32),
-}
-
-pub fn clamp_factor(f: f32) -> f32 {
-    f.clamp(0.05, 20.0)
-}
-
-pub fn fitted_factor(img: Dimensions, viewport: (f32, f32)) -> f32 {
-    let sx = viewport.0 / img.width as f32;
-    let sy = viewport.1 / img.height as f32;
-    clamp_factor(sx.min(sy).min(1.0))
+    /// `scale` logical units a pixel, with the point `center` of the picture
+    /// (0 to 1 each way) in the middle of the view.
+    At { scale: f32, center: (f32, f32) },
 }
 
 /// Layout decision for a zoomed image: content smaller than the viewport in
@@ -185,27 +178,6 @@ mod tests {
         let (decoded, dims) = decode(&p).unwrap();
         assert_eq!((dims.width, dims.height), (3, 2));
         assert_eq!(decoded.width(), 3);
-    }
-
-    #[test]
-    fn clamp_factor_bounds() {
-        assert_eq!(clamp_factor(0.001), 0.05);
-        assert_eq!(clamp_factor(99.0), 20.0);
-        assert_eq!(clamp_factor(1.0), 1.0);
-    }
-
-    #[test]
-    fn fitted_factor_scales_down() {
-        let img = Dimensions {
-            width: 2000,
-            height: 1000,
-        };
-        assert!((fitted_factor(img, (1000.0, 1000.0)) - 0.5).abs() < 1e-6);
-        let small = Dimensions {
-            width: 10,
-            height: 10,
-        };
-        assert!((fitted_factor(small, (1000.0, 1000.0)) - 1.0).abs() < 1e-6);
     }
 
     #[test]

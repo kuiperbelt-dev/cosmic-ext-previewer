@@ -205,7 +205,7 @@ Limits:
 | Camera RAW | `.cr2`, `.cr3`, `.nef`, `.nrw`, `.arw`, `.sr2`, `.srf`, `.orf`, `.rw2`, `.raf`, `.dng`, `.pef`, `.srw` |
 | HDR and Netpbm | `.hdr`, `.pbm`, `.pgm`, `.ppm` |
 
-Use + and - to zoom and F to fit the window. Animations play with their own timing and cannot be zoomed.
+Scroll or press + and - to zoom, drag to move a zoomed picture, and double-click to switch between the whole picture and full size. F shows the whole picture. Animations play with their own timing and cannot be zoomed.
 
 An SVG is redrawn sharp at every zoom. Pictures it links to on disk or on the web are not loaded.
 

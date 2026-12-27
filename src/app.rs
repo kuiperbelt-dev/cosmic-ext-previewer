@@ -18,6 +18,7 @@ use crate::viewers::{
     text,
 };
 use crate::window_fit::{self, Chrome, ContentSize};
+use crate::zoom_view;
 use cosmic::app::{ApplicationExt, Task};
 use cosmic::iced::alignment::{Horizontal, Vertical};
 use cosmic::iced::event::{self, Event, Status};
@@ -168,6 +169,12 @@ pub enum Message {
     /// A background image decode finished; the token names which load.
     ImageDecoded(PathBuf, load::CancelToken, Result<Decoded, String>),
     ImageZoom(f32),
+    /// The wheel over a picture: the factor, where, and the view's size.
+    ImageZoomAt(f32, cosmic::iced::Point, cosmic::iced::Size),
+    /// A drag over a picture, from this zoom and by this much.
+    ImagePan(image::Zoom, cosmic::iced::Vector, cosmic::iced::Size),
+    /// A double click on a picture, and the view's size.
+    ImageToggle(cosmic::iced::Point, cosmic::iced::Size),
     ImageFit,
     /// Zoom a drawing by this factor; it is re-rendered sharp.
     SvgZoom(f32),
@@ -2042,26 +2049,26 @@ impl App {
                 Task::batch([next, recentre])
             }
             Message::ImageZoom(f) => {
+                let view = cosmic::iced::Size::new(self.viewport.0, self.viewport.1);
+                let middle = cosmic::iced::Point::new(view.width / 2.0, view.height / 2.0);
+                self.handle(Message::ImageZoomAt(f, middle, view))
+            }
+            Message::ImageZoomAt(f, at, view) => {
                 if let ActiveViewer::Image(state) = &mut self.active {
-                    let current = match state.zoom {
-                        image::Zoom::Fit => 1.0,
-                        image::Zoom::Factor(x) => x,
-                    };
-                    state.zoom = image::Zoom::Factor(image::clamp_factor(current * f));
-                    // Keep the view centered across zoom steps: without a
-                    // stable Id + snap, the scrollable resets to its origin
-                    // and the image visually jumps toward the top-left.
-                    if image::zoom_layout(state.dims, current * f, self.viewport)
-                        == image::ZoomLayout::Scrollable
-                    {
-                        return cosmic::iced::widget::scrollable::snap_to(
-                            image_scroll_id(),
-                            cosmic::iced::widget::scrollable::RelativeOffset {
-                                x: Some(0.5),
-                                y: Some(0.5),
-                            },
-                        );
-                    }
+                    state.zoom = zoom_view::zoomed(state.dims, view, state.zoom, f, at);
+                }
+                Task::none()
+            }
+            Message::ImagePan(from, by, view) => {
+                if let ActiveViewer::Image(state) = &mut self.active {
+                    state.zoom = zoom_view::panned(state.dims, view, from, by);
+                }
+                Task::none()
+            }
+            Message::ImageToggle(at, view) => {
+                let full = 1.0 / self.px_per_unit();
+                if let ActiveViewer::Image(state) = &mut self.active {
+                    state.zoom = zoom_view::toggled(state.dims, view, state.zoom, full, at);
                 }
                 Task::none()
             }
@@ -3335,55 +3342,47 @@ impl App {
         let Some(frame) = &state.frame else {
             return self.view_image_loading();
         };
+        if state.is_fit() {
+            return widget::container(
+                widget::image(frame).content_fit(cosmic::iced::ContentFit::Contain),
+            )
+            .center(Length::Fill)
+            .into();
+        }
+        // One render pixel to one screen pixel.
         let k = self.px_per_unit();
-        let shown = image::State {
-            handle: frame.clone(),
-            dims: image::Dimensions {
-                width: state.frame_px.0,
-                height: state.frame_px.1,
-            },
-            zoom: if state.is_fit() {
-                image::Zoom::Fit
-            } else {
-                image::Zoom::Factor(1.0 / k)
-            },
+        let dims = image::Dimensions {
+            width: state.frame_px.0,
+            height: state.frame_px.1,
         };
-        self.view_image(&shown)
+        let img = widget::image(frame)
+            .width(Length::Fixed(dims.width as f32 / k))
+            .height(Length::Fixed(dims.height as f32 / k));
+        // Undersized content anchors top-left inside a scrollable — center it
+        // directly instead; only scroll when it overflows.
+        match image::zoom_layout(dims, 1.0 / k, self.viewport) {
+            image::ZoomLayout::Centered => widget::container(img).center(Length::Fill).into(),
+            image::ZoomLayout::Scrollable => widget::scrollable(img)
+                .id(image_scroll_id())
+                // Default direction is vertical-only, which clamps the
+                // child's width to the viewport.
+                .direction(cosmic::iced::widget::scrollable::Direction::Both {
+                    vertical: Default::default(),
+                    horizontal: Default::default(),
+                })
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .into(),
+        }
     }
 
     fn view_image(&self, state: &image::State) -> Element<'_, Message> {
-        match state.zoom {
-            image::Zoom::Fit => widget::container(
-                widget::image(&state.handle).content_fit(cosmic::iced::ContentFit::Contain),
-            )
-            .center(Length::Fill)
-            .into(),
-            image::Zoom::Factor(f) => {
-                let img = widget::image(&state.handle)
-                    .width(Length::Fixed(state.dims.width as f32 * f))
-                    .height(Length::Fixed(state.dims.height as f32 * f));
-                // Undersized content anchors top-left inside a scrollable —
-                // center it directly instead; only scroll when it overflows.
-                match image::zoom_layout(state.dims, f, self.viewport) {
-                    image::ZoomLayout::Centered => {
-                        widget::container(img).center(Length::Fill).into()
-                    }
-                    image::ZoomLayout::Scrollable => widget::scrollable(img)
-                        .id(image_scroll_id())
-                        // Default direction is vertical-only, which clamps
-                        // the child's width to the viewport — the image could
-                        // never grow past the window width. Both axes must
-                        // scroll for zoom-and-clip behavior.
-                        .direction(cosmic::iced::widget::scrollable::Direction::Both {
-                            vertical: Default::default(),
-                            horizontal: Default::default(),
-                        })
-                        .width(Length::Fill)
-                        .height(Length::Fill)
-                        .into(),
-                }
-            }
+        zoom_view::ZoomView {
+            handle: state.handle.clone(),
+            picture: state.dims,
+            zoom: state.zoom,
         }
+        .into()
     }
 
     fn view_gcode(&self, state: &gcode::State) -> Element<'_, Message> {

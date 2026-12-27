@@ -42,6 +42,7 @@ pub mod keys;
 pub mod mouse_area;
 pub mod overlay;
 mod page_bar;
+mod zoom_view;
 #[cfg(feature = "media")]
 mod media_bar;
 pub mod quick_preview;

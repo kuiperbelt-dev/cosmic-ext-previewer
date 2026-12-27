@@ -12,6 +12,7 @@
 - Documents turn pages with the mouse wheel, Page Up and Page Down, and buttons under the page.
 - Video and sound have a play button, a progress bar you can click and drag, and a mute button. A click on the picture pauses.
 - F11 fills the screen from every window.
+- Photos zoom with the wheel at the pointer and move when dragged; a double click shows full size. + and - count from the size you see.
 
 ## 0.2.6 (2026-12-26)
 
