@@ -24,6 +24,7 @@
 - A PDF with a password asks for it.
 - A picture or PDF with the wrong ending is shown for what it is.
 - Sizes read KB and dates say Today and Yesterday, as in Files.
+- Long lines wrap inside words, and see-through pictures get a gray behind them.
 
 ## 0.2.6 (2026-12-26)
 

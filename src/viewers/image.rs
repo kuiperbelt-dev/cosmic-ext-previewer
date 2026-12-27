@@ -110,6 +110,28 @@ pub fn header_promises_shown_size(viewer: &str) -> bool {
     viewer == "image"
 }
 
+/// The most pixels [`backing`] looks at, so that it can run with every draw.
+const BACKING_SAMPLES: usize = 20_000;
+
+/// The gray to lay behind a picture with transparent parts, so that it shows
+/// in either theme: light behind dark ink, dark behind light.
+pub fn backing(handle: &cosmic::widget::image::Handle) -> Option<cosmic::iced::Color> {
+    let cosmic::widget::image::Handle::Rgba { pixels, .. } = handle else {
+        return None;
+    };
+    let step = (pixels.len() / 4 / BACKING_SAMPLES).max(1) | 1;
+    let (mut light, mut ink, mut clear) = (0.0f32, 0.0f32, false);
+    for p in pixels.chunks_exact(4).step_by(step) {
+        let alpha = f32::from(p[3]) / 255.0;
+        clear |= p[3] < 250;
+        light += alpha
+            * (0.2126 * f32::from(p[0]) + 0.7152 * f32::from(p[1]) + 0.0722 * f32::from(p[2]));
+        ink += alpha;
+    }
+    let gray = if light < 128.0 * ink { 0xD0 } else { 0x30 };
+    clear.then(|| cosmic::iced::Color::from_rgb8(gray, gray, gray))
+}
+
 pub fn to_handle(img: &DynamicImage) -> cosmic::widget::image::Handle {
     let rgba = img.to_rgba8();
     cosmic::widget::image::Handle::from_rgba(rgba.width(), rgba.height(), rgba.into_raw())
@@ -160,6 +182,23 @@ pub fn decode_heic(path: &Path) -> Result<(DynamicImage, Dimensions), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_see_through_picture_gets_the_gray_that_shows_it() {
+        let handle = |pixels: Vec<u8>| cosmic::widget::image::Handle::from_rgba(2, 1, pixels);
+        let light = cosmic::iced::Color::from_rgb8(0xD0, 0xD0, 0xD0);
+        let dark = cosmic::iced::Color::from_rgb8(0x30, 0x30, 0x30);
+        // Dark ink, then light ink, each beside a clear pixel; then none clear.
+        assert_eq!(
+            backing(&handle(vec![10, 10, 10, 255, 0, 0, 0, 0])),
+            Some(light)
+        );
+        assert_eq!(
+            backing(&handle(vec![240, 240, 240, 255, 0, 0, 0, 0])),
+            Some(dark)
+        );
+        assert_eq!(backing(&handle(vec![10, 10, 10, 255, 9, 9, 9, 255])), None);
+    }
 
     #[test]
     fn only_an_images_header_gives_the_size_shown() {

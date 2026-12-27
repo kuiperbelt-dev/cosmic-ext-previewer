@@ -972,6 +972,32 @@ fn poll_media(active: &mut ActiveViewer, path: &Path) {
     }
 }
 
+/// A picture as large as fits, on the gray it needs.
+fn picture_fitted(handle: &cosmic::widget::image::Handle) -> Element<'static, Message> {
+    backed(
+        handle,
+        widget::image(handle.clone()).content_fit(cosmic::iced::ContentFit::Contain),
+    )
+}
+
+/// `picture` of `handle`, with a gray behind it where it is see-through.
+fn backed(
+    handle: &cosmic::widget::image::Handle,
+    picture: impl Into<Element<'static, Message>>,
+) -> Element<'static, Message> {
+    let Some(gray) = image::backing(handle) else {
+        return picture.into();
+    };
+    widget::container(picture)
+        .class(cosmic::theme::Container::custom(move |_| {
+            cosmic::iced::widget::container::Style {
+                background: Some(cosmic::iced::Background::Color(gray)),
+                ..Default::default()
+            }
+        }))
+        .into()
+}
+
 /// The details card of `path`, saying `problem`.
 fn card(path: &Path, problem: &'static str) -> info::InfoData {
     info::InfoData {
@@ -3497,11 +3523,9 @@ impl App {
     }
 
     fn view_anim(&self, timeline: &anim::FrameTimeline, idx: usize) -> Element<'_, Message> {
-        widget::container(
-            widget::image(&timeline.frames[idx]).content_fit(cosmic::iced::ContentFit::Contain),
-        )
-        .center(Length::Fill)
-        .into()
+        widget::container(picture_fitted(&timeline.frames[idx]))
+            .center(Length::Fill)
+            .into()
     }
 
     fn view_image_loading(&self) -> Element<'_, Message> {
@@ -3772,11 +3796,9 @@ impl App {
             return self.view_image_loading();
         };
         if state.is_fit() {
-            return widget::container(
-                widget::image(frame).content_fit(cosmic::iced::ContentFit::Contain),
-            )
-            .center(Length::Fill)
-            .into();
+            return widget::container(picture_fitted(frame))
+                .center(Length::Fill)
+                .into();
         }
         // One render pixel to one screen pixel.
         let k = self.px_per_unit();
@@ -3784,9 +3806,12 @@ impl App {
             width: state.frame_px.0,
             height: state.frame_px.1,
         };
-        let img = widget::image(frame)
-            .width(Length::Fixed(dims.width as f32 / k))
-            .height(Length::Fixed(dims.height as f32 / k));
+        let img = backed(
+            frame,
+            widget::image(frame.clone())
+                .width(Length::Fixed(dims.width as f32 / k))
+                .height(Length::Fixed(dims.height as f32 / k)),
+        );
         // Undersized content anchors top-left inside a scrollable — center it
         // directly instead; only scroll when it overflows.
         match image::zoom_layout(dims, 1.0 / k, self.viewport) {

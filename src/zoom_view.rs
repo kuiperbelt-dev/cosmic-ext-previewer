@@ -153,6 +153,18 @@ impl Widget<Message, cosmic::Theme, cosmic::Renderer> for ZoomView {
         // Its own layer: the image's clip alone lets a zoomed picture run
         // over the header.
         renderer.with_layer(bounds, |renderer| {
+            let drawn = at + Vector::new(bounds.x, bounds.y);
+            if let Some(gray) = crate::viewers::image::backing(&self.handle)
+                && let Some(behind) = drawn.intersection(&bounds)
+            {
+                renderer.fill_quad(
+                    renderer::Quad {
+                        bounds: behind,
+                        ..Default::default()
+                    },
+                    gray,
+                );
+            }
             renderer.draw_image(
                 cosmic::iced::core::image::Image::new(self.handle.clone()),
                 at + Vector::new(bounds.x, bounds.y),
