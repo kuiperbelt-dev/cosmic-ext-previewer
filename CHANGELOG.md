@@ -6,6 +6,7 @@
 - On COSMIC, Alt+Space in Files opens the preview floating in the middle of the screen.
 - The switch for it is called Alt+Space in Files, and the start window says what it does. It was named Quick preview.
 - Keyboard shortcuts and About open beside the file when the window has room, and over it when not.
+- Pressing the preview key twice quickly no longer leaves the preview open.
 - The menu shows the keys for Open… and Keyboard shortcuts….
 - The window without a file has a new layout.
 - Keyboard shortcuts and About no longer stay on screen after you close them.

@@ -1474,6 +1474,8 @@ pub struct App {
     fit: window_fit::Tracker,
     /// The window exists and takes size requests.
     window_ready: bool,
+    /// Close the own window as soon as it exists.
+    close_when_open: bool,
     /// No file has sized the window yet, so a loading file may give it its
     /// kind's stand-in size rather than leave it at the opening size.
     fresh_window: bool,
@@ -1708,6 +1710,7 @@ impl Application for App {
             own_window: None,
             fit: window_fit::Tracker::default(),
             window_ready: false,
+            close_when_open: false,
             fresh_window: true,
             screen: window_fit::Screen::new(seen),
             monitor_asks_left: 0,
@@ -2655,6 +2658,9 @@ impl App {
             Message::WindowOpened(id, _) => {
                 crate::trace("window", "opened");
                 self.window_ready = true;
+                if std::mem::take(&mut self.close_when_open) {
+                    return self.close_window(id);
+                }
                 self.fresh_window = true;
                 self.fit
                     .window_opened(self.created, std::time::Instant::now());
@@ -2958,6 +2964,7 @@ impl App {
                 if matches!(cmd, Cmd::WindowClosed) {
                     self.own_window = None;
                     self.window_ready = false;
+                    self.close_when_open = false;
                     release_viewer(&mut self.active);
                     if let Some(id) = self.measuring.take() {
                         close_measuring = overlay::close(id);
@@ -3330,7 +3337,13 @@ impl App {
         }
     }
 
-    fn close_window(&self, id: window::Id) -> Task<Message> {
+    /// The toolkit drops a close for a window it is still creating, so that
+    /// one waits for `WindowOpened`.
+    fn close_window(&mut self, id: window::Id) -> Task<Message> {
+        if self.own_window == Some(id) && !self.window_ready {
+            self.close_when_open = true;
+            return Task::none();
+        }
         if self.overlay {
             overlay::close(id)
         } else {
@@ -3559,6 +3572,7 @@ impl App {
             let open = self.shown_file_tasks(&path);
             return Task::batch([spawn, open]);
         }
+        self.close_when_open = false;
         self.activate_path(&path)
     }
 
