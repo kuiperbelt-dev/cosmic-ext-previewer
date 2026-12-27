@@ -5,7 +5,7 @@ Previewer shows a file in a window sized to fit it, and closes with one key. It 
 ## Contents
 
 - [Opening a preview](#opening-a-preview)
-- [Quick preview with Alt+Space](#quick-preview-with-altspace)
+- [Alt+Space in COSMIC Files](#altspace-in-cosmic-files)
 - [A preview key on other desktops](#a-preview-key-on-other-desktops)
 - [The window](#the-window)
 - [Moving through a folder](#moving-through-a-folder)
@@ -29,19 +29,28 @@ Previewer shows a file in a window sized to fit it, and closes with one key. It 
 
 **A terminal.** Run `cosmic-ext-previewer <file>`.
 
-**Alt+Space in COSMIC Files**, once you have [turned it on](#quick-preview-with-altspace).
+**Alt+Space in COSMIC Files**, once you have [turned it on](#altspace-in-cosmic-files).
 
 **A key on GNOME, KDE Plasma, Cinnamon or Xfce**, once you have [set it up](#a-preview-key-on-other-desktops).
 
 **From Sextant.** With the [Sextant](https://github.com/prestonbrown/cosmic-ext-sextant) launcher, select a file in its results and press the same key.
 
-## Quick preview with Alt+Space
+## Alt+Space in COSMIC Files
 
-This needs the `.deb` and the COSMIC desktop. It is experimental.
+This is for a quick look while you go through a folder. You stay in Files, and nothing is left open afterward.
 
-Open Previewer from the app library and switch on Quick preview. The same switch is in the menu at the top of Previewer's own window.
+| | Alt+Space in Files | Opening a file in Previewer |
+|---|---|---|
+| Shows | The file selected in Files | The file you open |
+| Where | Floating in the middle of the screen, above Files | In a window of its own, with a menu, that you can move and keep |
+| Closes with | Alt+Space, Space or Escape | Space, Escape or its close button |
+| After that | You are back in Files, on the same file | Whatever was behind it |
 
-Then select a file in COSMIC Files and press Alt+Space. It opens as the [floating preview](#the-window). Press it again on the same file or in the preview, or press Space or Escape there, to close the preview. Press it on another file to show that one. With several files selected, the first one is shown.
+It needs the COSMIC desktop and the `.deb`, and it is off until you turn it on. It is experimental.
+
+To turn it on, open Previewer from the app library and click **Turn on Alt+Space**. The menu at the top of that window has the same thing as a switch, **Alt+Space in Files**.
+
+Press Alt+Space on another file to show that one instead. With several files selected, the first one is shown.
 
 If Alt+Space already does something, the window says what, and offers Super+Shift+Space or Ctrl+Alt+Space instead.
 
@@ -157,7 +166,7 @@ Drag an edge, or press Ctrl+= or Ctrl+-, to make it bigger or smaller. Ctrl+0 go
 
 On Wayland the window keeps its size while you step to other files or open one, and each file is fitted into it. The floating preview, and every window on X11, takes each file's shape, bigger or smaller by as much as you made it.
 
-The menu in the header bar holds **Open…**, the **Quick preview** switch (COSMIC only), **Keyboard shortcuts…** and **About Previewer…**.
+The menu in the header bar holds **Open…**, the **Alt+Space in Files** switch (COSMIC only), **Keyboard shortcuts…** and **About Previewer…**.
 
 ![A Markdown file with the Keyboard shortcuts page open beside it](images/shortcuts.png)
 

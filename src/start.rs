@@ -60,7 +60,11 @@ fn words(switch: Option<Option<&str>>) -> Words {
         },
         Some(None) => Words {
             title,
-            line: None,
+            line: Some(
+                "Select a file there and press Alt+Space for a quick look. \
+                 Press it again and the preview is gone."
+                    .to_owned(),
+            ),
             buttons: vec![
                 ("Turn on Alt+Space".to_owned(), Message::QuickSwitch(true)),
                 open,
@@ -68,7 +72,10 @@ fn words(switch: Option<Option<&str>>) -> Words {
         },
         Some(Some(key)) => Words {
             title,
-            line: Some(format!("Select a file in COSMIC Files and press {key}")),
+            line: Some(format!(
+                "Select a file there and press {key} for a quick look. \
+                 Press it again and the preview is gone."
+            )),
             buttons: vec![open],
         },
     }
@@ -101,13 +108,15 @@ pub fn view(switch: Option<&Switch>) -> Element<'static, Message> {
 /// The switch as a menu entry, with what kept it from turning under it.
 pub fn menu_switch(switch: &Switch) -> Element<'static, Message> {
     let spacing = cosmic::theme::spacing();
+    let key = switch.key.as_deref().unwrap_or("Alt+Space");
     let row = widget::row::with_capacity(2)
-        .push(widget::text::body("Quick preview").width(Length::Fill))
+        .push(widget::text::body(format!("{key} in Files")).width(Length::Fill))
         .push(widget::toggler(switch.key.is_some()).on_toggle(Message::QuickSwitch))
         .align_y(Alignment::Center)
         .spacing(spacing.space_xs);
-    let mut column = widget::column::with_capacity(2)
+    let mut column = widget::column::with_capacity(3)
         .push(row)
+        .push(widget::text::caption("Previews the file selected there"))
         .spacing(spacing.space_xxs);
     if let Some(problem) = &switch.problem {
         column = column.push(problem_view(problem));
@@ -146,13 +155,10 @@ mod tests {
         let off = words(Some(None));
         assert_eq!(labels(&off), ["Turn on Alt+Space", "Open a file…"]);
         assert!(matches!(off.buttons[0].1, Message::QuickSwitch(true)));
-        assert_eq!(off.line, None);
+        assert!(off.line.unwrap().contains("Alt+Space"));
         let on = words(Some(Some("Super+Space")));
         assert_eq!(labels(&on), ["Open a file…"]);
-        assert_eq!(
-            on.line.unwrap(),
-            "Select a file in COSMIC Files and press Super+Space"
-        );
+        assert!(on.line.unwrap().contains("press Super+Space"));
         assert_eq!(words(None).line.as_deref(), Some("Drop a file here"));
     }
 

@@ -11,7 +11,7 @@
 use std::path::{Path, PathBuf};
 
 pub const SHORTCUTS_ID: &str = "com.system76.CosmicSettings.Shortcuts";
-pub const DESCRIPTION: &str = concat!("Quick preview (", crate::bin_name!(), ")");
+pub const DESCRIPTION: &str = "Preview the file selected in Files";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Edit {

@@ -113,10 +113,10 @@ pub const USAGE: &str = concat!(
     " --remove-shortcut\n",
     "\n",
     "  FILE                      preview a file; without one, open the start window\n",
-    "  --install-shortcut [KEY]  bind KEY to quick preview in COSMIC Files (default Alt+Space)\n",
+    "  --install-shortcut [KEY]  preview the file selected in COSMIC Files with KEY (default Alt+Space)\n",
     "                            KEY is modifiers plus a key: Super+Shift+Space, Ctrl+Alt+Space\n",
     "                            Refuses a key already bound, or one with no Super, Ctrl or Alt\n",
-    "  --remove-shortcut         remove the quick preview shortcut, whatever its key\n",
+    "  --remove-shortcut         remove that shortcut, whatever its key\n",
     "  --quick-preview           preview the file selected in COSMIC Files\n",
     "  --dbus-service            run as the preview service\n",
     "  --thumbnail IN OUT SIZE   draw one thumbnail\n",
@@ -315,9 +315,9 @@ fn edit_shortcut(install: Option<Option<&str>>) -> i32 {
             let name = key.as_ref().map_or("Alt+Space".into(), |k| k.display());
             answer!("{name} now previews the selected file in COSMIC™ Files.")
         }
-        (true, Ok(false)) => answer!("The quick preview shortcut is already installed."),
-        (false, Ok(true)) => answer!("Removed the quick preview shortcut."),
-        (false, Ok(false)) => answer!("No quick preview shortcut to remove."),
+        (true, Ok(false)) => answer!("The shortcut is already there."),
+        (false, Ok(true)) => answer!("Removed the shortcut."),
+        (false, Ok(false)) => answer!("There is no shortcut to remove."),
     }
     answer!("Shortcuts file: {}", path.display());
     0
