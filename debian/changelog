@@ -3,6 +3,8 @@ cosmic-ext-previewer (0.2.7) unstable; urgency=medium
   * Keyboard shortcuts and About open beside the file when the window has room.
   * The menu shows the keys for Open... and Keyboard shortcuts.
   * The window without a file has a new layout.
+  * Keyboard shortcuts and About no longer stay on screen after you close them.
+  * About has a link to send feedback.
 
  -- Preston Brown <7024735+prestonbrown@users.noreply.github.com>  Sat, 26 Dec 2026 23:35:00 -0500
 

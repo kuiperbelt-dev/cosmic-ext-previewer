@@ -5,6 +5,8 @@
 - Keyboard shortcuts and About open beside the file when the window has room, and over it when not.
 - The menu shows the keys for Open… and Keyboard shortcuts….
 - The window without a file has a new layout.
+- Keyboard shortcuts and About no longer stay on screen after you close them.
+- About has a link to send feedback.
 
 ## 0.2.6 (2026-12-26)
 

@@ -46,7 +46,7 @@ fn dropped_paths(data: &[u8]) -> Vec<PathBuf> {
 pub fn view(switch: Option<&Switch>) -> Element<'static, Message> {
     let spacing = cosmic::theme::spacing();
     let page = empty::page("text-x-generic-symbolic", "No file open")
-        .line("Or drop one here")
+        .line("Drop one here, or open one")
         .buttons([("Open a file…".to_owned(), Message::OpenDialog)])
         .view();
     let mut column = widget::column::with_capacity(2)

@@ -8,6 +8,7 @@ use cosmic::Element;
 use cosmic::iced::Length;
 use cosmic::iced::widget::text::Wrapping;
 use cosmic::widget::{self, about::About, settings};
+use cosmic_ext_parts::feedback::feedback_link;
 
 pub const NAME: &str = "Previewer";
 const REPOSITORY: &str = env!("CARGO_PKG_REPOSITORY");
@@ -40,7 +41,10 @@ pub fn about() -> About {
         .license_url("https://spdx.org/licenses/GPL-3.0-only")
         .links([
             ("Source code", REPOSITORY.to_owned()),
-            ("Support", format!("{REPOSITORY}/issues")),
+            (
+                "Send feedback",
+                feedback_link("previewer", env!("CARGO_PKG_VERSION")),
+            ),
         ])
 }
 

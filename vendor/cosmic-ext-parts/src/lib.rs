@@ -5,6 +5,7 @@
 
 pub mod drawer;
 pub mod empty;
+pub mod feedback;
 pub mod menus;
 pub mod named;
 pub mod search;
