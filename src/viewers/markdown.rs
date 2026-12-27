@@ -103,7 +103,52 @@ pub fn view<'a, M: 'a>(
         cosmic::iced::theme::Palette::LIGHT
     });
     style.link_color = cosmic::iced::Color::from(cosmic::theme::active().cosmic().accent_color());
-    markdown::view(items, markdown::Settings::with_text_size(15, style)).map(on_link)
+    let settings = markdown::Settings::with_text_size(15, style);
+    cosmic::Element::from(markdown::view_with(items, settings, &Code { dark })).map(on_link)
+}
+
+/// Markdown with code blocks colored for the theme.
+struct Code {
+    dark: bool,
+}
+
+impl<'a> markdown::Viewer<'a, Uri, cosmic::Theme, cosmic::Renderer> for Code {
+    fn on_link_click(url: Uri) -> Uri {
+        url
+    }
+
+    fn code_block(
+        &self,
+        settings: markdown::Settings,
+        language: Option<&'a str>,
+        code: &'a str,
+        _lines: &'a [markdown::Text],
+    ) -> cosmic::Element<'a, Uri> {
+        use cosmic::iced::widget::{rich_text, span};
+        // The highlighter knows languages by file name.
+        let name = format!("code.{}", language.unwrap_or_default());
+        let colored = super::highlight::highlight(code, Path::new(&name)).unwrap_or_default();
+        let mut spans: Vec<cosmic::iced::widget::text::Span<'a, (), cosmic::iced::Font>> = colored
+            .spans(self.dark)
+            .into_iter()
+            .map(|(range, color)| {
+                let s = span(&code[range]);
+                match color {
+                    Some([r, g, b]) => s.color(cosmic::iced::Color::from_rgb8(r, g, b)),
+                    None => s,
+                }
+            })
+            .collect();
+        spans.push(span(code[colored.covered..].trim_end_matches('\n')));
+        let text = rich_text::<(), Uri, _, _>(spans)
+            .font(cosmic::font::mono())
+            .size(settings.code_size);
+        cosmic::widget::container(text)
+            .width(cosmic::iced::Length::Fill)
+            .padding(settings.code_size)
+            .class(cosmic::theme::Container::Card)
+            .into()
+    }
 }
 
 #[cfg(test)]

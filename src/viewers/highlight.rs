@@ -89,11 +89,48 @@ fn syntax_for(content: &str, path: &Path) -> Option<&'static SyntaxReference> {
         .filter(|s| s.name != "Plain Text")
 }
 
+/// The window's backgrounds the colors are read on.
+const DARK_PAPER: Rgb = [27, 27, 27];
+const LIGHT_PAPER: Rgb = [215, 215, 215];
+/// The least contrast text is read with.
+const CONTRAST: f32 = 4.5;
+
+/// How bright a color looks, 0 black to 1 white.
+fn luminance(color: Rgb) -> f32 {
+    let linear = |c: u8| {
+        let c = f32::from(c) / 255.0;
+        if c <= 0.040_45 {
+            c / 12.92
+        } else {
+            ((c + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * linear(color[0]) + 0.7152 * linear(color[1]) + 0.0722 * linear(color[2])
+}
+
+fn contrast(a: Rgb, b: Rgb) -> f32 {
+    let (a, b) = (luminance(a), luminance(b));
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+
+/// `color`, moved toward black or white only as far as it takes to read it
+/// on `paper`.
+fn readable(color: Rgb, paper: Rgb) -> Rgb {
+    let toward = if luminance(paper) > 0.18 { 0.0 } else { 255.0 };
+    (0..=20)
+        .map(|step| {
+            let t = step as f32 / 20.0;
+            color.map(|c| (f32::from(c) + (toward - f32::from(c)) * t).round() as u8)
+        })
+        .find(|c| contrast(*c, paper) >= CONTRAST)
+        .unwrap_or(color)
+}
+
 /// The color a style asks for, or `None` when it is the theme's own text
 /// color (the viewer's normal color then follows the desktop theme).
-fn color_of(style: Style, default: Color) -> Option<Rgb> {
+fn color_of(style: Style, default: Color, paper: Rgb) -> Option<Rgb> {
     let c = style.foreground;
-    (c != default).then_some([c.r, c.g, c.b])
+    (c != default).then(|| readable([c.r, c.g, c.b], paper))
 }
 
 fn push_run(runs: &mut Vec<Run>, run: Run) {
@@ -161,8 +198,8 @@ pub fn highlight_within(content: &str, path: &Path, budget: Duration) -> Option<
                 &mut out.runs,
                 Run {
                     len: text.len(),
-                    dark: color_of(ds, dark_default),
-                    light: color_of(ls, light_default),
+                    dark: color_of(ds, dark_default, DARK_PAPER),
+                    light: color_of(ls, light_default, LIGHT_PAPER),
                 },
             );
         }
@@ -176,6 +213,16 @@ mod tests {
     use super::*;
 
     const RUST: &str = "fn main() {\n    let x = 1; // note\n}\n";
+
+    #[test]
+    fn a_faint_color_is_made_readable_and_a_strong_one_is_left_alone() {
+        let comment = [160, 161, 167];
+        assert!(contrast(comment, LIGHT_PAPER) < 2.0);
+        assert!(contrast(readable(comment, LIGHT_PAPER), LIGHT_PAPER) >= 4.5);
+        let faint = [92, 99, 112];
+        assert!(contrast(readable(faint, DARK_PAPER), DARK_PAPER) >= 4.5);
+        assert_eq!(readable([20, 20, 20], LIGHT_PAPER), [20, 20, 20]);
+    }
 
     #[test]
     fn scripts_and_build_files_get_a_grammar() {

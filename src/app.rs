@@ -1078,6 +1078,7 @@ fn mesh_frame(
     size: cosmic::iced::Size,
     scale: f32,
 ) -> cosmic::widget::image::Handle {
+    state.light.set(!cosmic::theme::is_dark());
     state.render((size.width.max(1.0), size.height.max(1.0)), scale)
 }
 
@@ -3503,8 +3504,8 @@ impl App {
         }
         if state.truncated {
             column = column.push(widget::text(format!(
-                "Preview truncated: showing first {}",
-                info::human_size(text::MAX_READ_BYTES as u64)
+                "Showing the first {} KB",
+                text::MAX_READ_BYTES / 1000
             )));
         }
         // Fill the window so the wheel works anywhere and the scrollbar

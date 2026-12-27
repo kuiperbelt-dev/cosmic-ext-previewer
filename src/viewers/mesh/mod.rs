@@ -3,15 +3,15 @@
 pub mod camera;
 pub mod gltf_loader;
 pub mod loader;
+pub mod normals;
 pub mod obj_loader;
+pub mod parse;
 pub mod ply_loader;
 pub mod polygon;
-pub mod normals;
-pub mod parse;
-pub mod threemf_loader;
 pub mod raster;
 #[cfg(feature = "step-occt")]
 pub mod step_loader;
+pub mod threemf_loader;
 
 use crate::registry::{Rank, Viewer};
 use mime::Mime;
@@ -147,6 +147,8 @@ pub struct State {
     pub note: Option<String>,
     pub wireframe: bool,
     pub dragging: bool,
+    /// Frames are drawn for a light theme.
+    pub light: std::cell::Cell<bool>,
     /// The last rasterized frame and what it was drawn with. `view()` runs
     /// after every event, most of which leave the camera alone; re-drawing
     /// a large mesh each time starves the drag of frames.
@@ -167,6 +169,7 @@ struct FrameKey {
     wireframe: bool,
     /// Drag and resting frames of one size differ in mesh and sampling.
     dragging: bool,
+    light: bool,
 }
 
 /// A frame's measured cost (`raster::Rendered`) and its samples per pixel
@@ -222,6 +225,7 @@ impl State {
             drag_mesh: std::cell::OnceCell::new(),
             normals,
             rest_cost: std::cell::Cell::new(None),
+            light: Default::default(),
         }
     }
 
@@ -265,6 +269,7 @@ impl State {
             viewport: vp,
             wireframe: self.wireframe,
             dragging: self.dragging,
+            light: self.light.get(),
         };
         if let Some((last, handle)) = self.last_frame.borrow().as_ref()
             && *last == key
@@ -290,7 +295,15 @@ impl State {
         } else {
             (&self.norm, Some(self.normals.as_slice()))
         };
-        raster::render_shaded(mesh, normals, &self.camera, vp, self.wireframe).frame
+        raster::render_shaded(
+            mesh,
+            normals,
+            &self.camera,
+            vp,
+            self.wireframe,
+            self.light.get(),
+        )
+        .frame
     }
 
     /// A resting frame of `vp` pixels, supersampled as far as the last
@@ -321,6 +334,7 @@ impl State {
             &self.camera,
             big,
             self.wireframe,
+            self.light.get(),
         );
         self.rest_cost.set(Some(FrameCost {
             setup: r.setup,
@@ -864,6 +878,21 @@ mod tests {
             samples: 2.0,
         };
         assert_eq!(affordable_samples(&measured_fine, ms(0)), 1.5);
+    }
+
+    #[test]
+    fn a_light_theme_gets_a_light_background() {
+        let st = state_with(1);
+        let corner = |st: &State| {
+            let cosmic::widget::image::Handle::Rgba { pixels, .. } = st.render((64.0, 64.0), 1.0)
+            else {
+                panic!("not pixels");
+            };
+            pixels[0..4].to_vec()
+        };
+        assert_eq!(corner(&st), raster::BG);
+        st.light.set(true);
+        assert_eq!(corner(&st), raster::LIGHT_BG);
     }
 
     #[test]

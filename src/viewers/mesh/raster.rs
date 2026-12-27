@@ -9,8 +9,11 @@ use super::parse::Mesh;
 
 /// Opaque background (previewer dark chrome).
 pub const BG: [u8; 4] = [36, 38, 44, 255];
+/// The background in a light theme.
+pub const LIGHT_BG: [u8; 4] = [228, 228, 232, 255];
 /// Wireframe edge color.
 const WIRE: [u8; 4] = [220, 220, 230, 255];
+const DARK_WIRE: [u8; 4] = [50, 52, 60, 255];
 /// Wireframe edges are approximate bands: pixels inside the triangle whose
 /// smallest barycentric coordinate is within this fraction of an edge.
 const EDGE_TOL: f32 = 0.03;
@@ -76,7 +79,7 @@ pub fn render_mesh(
     viewport: (f32, f32),
     wireframe: bool,
 ) -> (u32, u32, Vec<u8>) {
-    render_shaded(mesh, None, camera, viewport, wireframe).frame
+    render_shaded(mesh, None, camera, viewport, wireframe, false).frame
 }
 
 /// A rasterized frame and what it cost.
@@ -117,13 +120,14 @@ pub fn render_shaded(
     camera: &Camera,
     viewport: (f32, f32),
     wireframe: bool,
+    light_theme: bool,
 ) -> Rendered {
     let start = std::time::Instant::now();
     let viewport = affordable_viewport(mesh, camera, viewport);
     let (w, h) = (viewport.0.max(1.0) as u32, viewport.1.max(1.0) as u32);
     let mut buffer = vec![0u8; w as usize * h as usize * 4];
     for px in buffer.chunks_exact_mut(4) {
-        px.copy_from_slice(&BG);
+        px.copy_from_slice(if light_theme { &LIGHT_BG } else { &BG });
     }
 
     // 1. project all vertices once
@@ -149,7 +153,7 @@ pub fn render_shaded(
             continue;
         };
         let paint = if wireframe {
-            Paint::Flat(WIRE)
+            Paint::Flat(if light_theme { DARK_WIRE } else { WIRE })
         } else {
             // model-space normal keeps shading stable under camera orbits
             let face = lambert(normalize(cross(sub(v[1], v[0]), sub(v[2], v[0]))));
@@ -433,7 +437,7 @@ mod tests {
         .normalized();
         let cam = Camera::default();
         let shades = |normals: Option<&[[PackedNormal; 3]]>| {
-            let r = render_shaded(&mesh, normals, &cam, (200.0, 200.0), false);
+            let r = render_shaded(&mesh, normals, &cam, (200.0, 200.0), false, false);
             r.frame
                 .2
                 .chunks_exact(4)
