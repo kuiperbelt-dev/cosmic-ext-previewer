@@ -85,6 +85,24 @@ pub struct Chrome {
     pub height: f32,
 }
 
+impl Chrome {
+    pub const NONE: Self = Self {
+        width: 0.0,
+        height: 0.0,
+    };
+}
+
+impl std::ops::Add for Chrome {
+    type Output = Self;
+
+    fn add(self, more: Self) -> Self {
+        Self {
+            width: self.width + more.width,
+            height: self.height + more.height,
+        }
+    }
+}
+
 /// The screen the window is on.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Display {

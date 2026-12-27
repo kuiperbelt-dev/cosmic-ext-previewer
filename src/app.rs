@@ -88,7 +88,12 @@ impl Opening {
             }
             None => ActiveViewer::Start,
         };
-        let size = opening_size(&active, remembered_display(), crate::wayland_session());
+        let size = opening_size(
+            &active,
+            remembered_display(),
+            crate::wayland_session(),
+            Chrome::NONE,
+        );
         Self {
             path,
             active,
@@ -114,12 +119,13 @@ fn opening_size(
     active: &ActiveViewer,
     seen: Option<window_fit::memory::Seen>,
     keeps: bool,
+    margin: Chrome,
 ) -> cosmic::iced::Size {
     let display = window_fit::Display {
         monitor: seen.map(|s| s.monitor),
         scale: seen.map_or(1.0, |s| s.scale),
     };
-    match content_size(active) {
+    match content_size(active).map(|(content, chrome, known)| (content, chrome + margin, known)) {
         None if keeps => window_fit::start_window(display),
         None => window_fit::OPENING_WINDOW,
         Some((ContentSize::Card, chrome, false)) if keeps => {
@@ -1609,6 +1615,31 @@ fn service_window_backing() -> cosmic::theme::Container<'static> {
     })
 }
 
+/// [`service_window_backing`] with every corner rounded and a line around
+/// it: the compositor gives an overlay neither.
+fn overlay_backing() -> cosmic::theme::Container<'static> {
+    cosmic::theme::Container::custom(|theme: &cosmic::theme::Theme| {
+        let cosmic = theme.cosmic();
+        cosmic::iced::widget::container::Style {
+            icon_color: Some(cosmic::iced::Color::from(cosmic.background(false).on)),
+            text_color: Some(cosmic::iced::Color::from(cosmic.background(false).on)),
+            background: Some(cosmic::iced::Background::Color(
+                cosmic.background(false).base.into(),
+            )),
+            border: cosmic::iced::Border {
+                radius: cosmic
+                    .radius_s()
+                    .map(|x| if x < 4.0 { x } else { x + 4.0 })
+                    .into(),
+                width: 1.0,
+                color: cosmic.background(false).component.divider.into(),
+            },
+            shadow: cosmic::iced::Shadow::default(),
+            snap: true,
+        }
+    })
+}
+
 /// Settings for the on-demand service window; mirrors the standalone
 /// window (size/limits, CSD decorations) from `main`. Transparency is
 /// off: on X11 it forces a depth-32 visual that the CPU renderer's
@@ -1903,16 +1934,30 @@ impl Application for App {
                     self.file_menu(),
                 ))
         };
+        let margin = self.margin();
         let window = widget::container(
             widget::column::with_capacity(2)
                 .push(header)
-                .push(widget::container(self.view()).height(Length::Fill))
+                .push(
+                    widget::container(self.view())
+                        .padding(cosmic::iced::Padding {
+                            top: 0.0,
+                            right: margin.width / 2.0,
+                            bottom: margin.height,
+                            left: margin.width / 2.0,
+                        })
+                        .height(Length::Fill),
+                )
                 .width(Length::Fill)
                 .height(Length::Fill),
         )
         .width(Length::Fill)
         .height(Length::Fill)
-        .class(service_window_backing());
+        .class(if self.overlay && self.full_screen.is_none() {
+            overlay_backing()
+        } else {
+            service_window_backing()
+        });
         if !self.overlay {
             return window.into();
         }
@@ -2067,10 +2112,23 @@ impl App {
         self.dbus_service || self.floating
     }
 
-    /// The margins libcosmic's main window puts left and right of the view.
+    /// The margin the overlay leaves beside and below the file, as an
+    /// ordinary window does; full screen has none.
+    fn margin(&self) -> Chrome {
+        if self.overlay && self.full_screen.is_none() {
+            Chrome {
+                width: 2.0 * window_fit::TEMPLATE_PADDING,
+                height: window_fit::TEMPLATE_PADDING,
+            }
+        } else {
+            Chrome::NONE
+        }
+    }
+
+    /// The margins left and right of the view.
     fn side_margins(&self) -> f32 {
         if self.has_own_window() {
-            0.0
+            self.margin().width
         } else {
             2.0 * window_fit::TEMPLATE_PADDING
         }
@@ -3234,7 +3292,7 @@ impl App {
             monitor: self.screen.monitor,
             scale: self.px_per_unit(),
         };
-        let fitted = window_fit::fitted_window(content, display, chrome);
+        let fitted = window_fit::fitted_window(content, display, chrome + self.margin());
         self.fitted = Some(fitted);
         let size = window_fit::scaled(fitted, self.user_scale, self.room());
         let send = self.fit.ask(size, known, now);
@@ -3516,6 +3574,7 @@ impl App {
                 scale: self.px_per_unit(),
             }),
             !self.overlay && crate::wayland_session(),
+            self.margin(),
         );
         self.window_size = self.created;
         if self.overlay {
@@ -4230,19 +4289,19 @@ mod tests {
         let start = ActiveViewer::Start;
         let raw = ActiveViewer::ImageLoading("photo.nef".into(), Default::default(), None);
         assert_eq!(
-            opening_size(&start, seen, true),
+            opening_size(&start, seen, true, Chrome::NONE),
             cosmic::iced::Size::new(1100.0, 720.0)
         );
         assert_eq!(
-            opening_size(&raw, seen, true),
+            opening_size(&raw, seen, true, Chrome::NONE),
             cosmic::iced::Size::new(960.0, 720.0)
         );
         // A window that is sized again later keeps the small stand-ins.
         assert_eq!(
-            opening_size(&start, seen, false),
+            opening_size(&start, seen, false, Chrome::NONE),
             window_fit::OPENING_WINDOW
         );
-        assert_eq!(opening_size(&raw, seen, false), window_fit::CARD);
+        assert_eq!(opening_size(&raw, seen, false, Chrome::NONE), window_fit::CARD);
     }
 
     #[cfg(feature = "pdf")]
