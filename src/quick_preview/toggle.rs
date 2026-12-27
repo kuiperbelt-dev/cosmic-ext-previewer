@@ -15,9 +15,9 @@ use tokio::sync::mpsc;
 use zbus::interface;
 
 pub const BUS_NAME: &str = concat!(crate::app_id!(), ".QuickPreview");
-pub const INTERFACE_NAME: &str = concat!(crate::dbus_id!(), ".QuickPreview1");
-/// [`crate::DBUS_ID`] as a path (a test keeps the two in step).
-pub const OBJECT_PATH: &str = "/io/github/prestonbrown/cosmic_ext_previewer/QuickPreview";
+pub const INTERFACE_NAME: &str = concat!(crate::app_id!(), ".QuickPreview1");
+/// [`crate::APP_ID`] as a path (a test keeps the two in step).
+pub const OBJECT_PATH: &str = "/dev/kuiperbelt/Previewer/QuickPreview";
 
 /// The file this process's window shows, as `Shown` answers it.
 static SHOWN: Mutex<Option<PathBuf>> = Mutex::new(None);
@@ -41,7 +41,7 @@ pub struct QuickPreviewInterface {
 }
 
 // zbus needs a literal here; a test checks it matches INTERFACE_NAME.
-#[interface(name = "io.github.prestonbrown.cosmic_ext_previewer.QuickPreview1")]
+#[interface(name = "dev.kuiperbelt.Previewer.QuickPreview1")]
 impl QuickPreviewInterface {
     /// Close the quick preview window.
     async fn close(&self) {
@@ -126,6 +126,14 @@ pub async fn close_existing(conn: &zbus::Connection) -> zbus::Result<bool> {
             dbus::BUS_NAME,
             dbus::OBJECT_PATH,
             dbus::INTERFACE_NAME,
+        )
+        .await?
+        // One of an earlier release, still open across an update.
+        || call_close(
+            conn,
+            dbus::OLD_BUS_NAME,
+            dbus::OLD_OBJECT_PATH,
+            dbus::OLD_INTERFACE_NAME,
         )
         .await?,
     )
@@ -250,8 +258,7 @@ mod tests {
     fn names_follow_the_app_id() {
         use zbus::object_server::Interface;
         assert_eq!(QuickPreviewInterface::name().as_str(), INTERFACE_NAME);
-        assert_eq!(crate::DBUS_ID, crate::APP_ID.replace('-', "_"));
-        let path = format!("/{}/QuickPreview", crate::DBUS_ID.replace('.', "/"));
+        let path = format!("/{}/QuickPreview", crate::APP_ID.replace('.', "/"));
         assert_eq!(OBJECT_PATH, path);
     }
 
@@ -297,7 +304,7 @@ mod tests {
     #[tokio::test(flavor = "current_thread")]
     async fn toggle_closes_the_window_the_service_shows() {
         struct Service(mpsc::Sender<()>);
-        #[interface(name = "io.github.prestonbrown.cosmic_ext_previewer1")]
+        #[interface(name = "dev.kuiperbelt.Previewer1")]
         impl Service {
             async fn close(&self) {
                 let _ = self.0.send(()).await;
@@ -341,6 +348,29 @@ mod tests {
             .await
             .unwrap();
         owner.request_name(crate::dbus::BUS_NAME).await.unwrap();
+        assert!(close_existing(&caller).await.unwrap());
+        assert_eq!(rx.try_recv(), Ok(()));
+        drop(owner);
+
+        // An earlier release's service, under its old names alone.
+        struct Earlier(mpsc::Sender<()>);
+        #[interface(name = "io.github.prestonbrown.cosmic_ext_previewer1")]
+        impl Earlier {
+            async fn close(&self) {
+                let _ = self.0.send(()).await;
+            }
+        }
+        let owner = connect().await;
+        let (tx, mut rx) = mpsc::channel(4);
+        owner
+            .object_server()
+            .at("/io/github/prestonbrown/cosmic_ext_previewer", Earlier(tx))
+            .await
+            .unwrap();
+        owner
+            .request_name("io.github.prestonbrown.cosmic-ext-previewer")
+            .await
+            .unwrap();
         assert!(close_existing(&caller).await.unwrap());
         assert_eq!(rx.try_recv(), Ok(()));
         let _ = daemon.kill();

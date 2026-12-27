@@ -39,6 +39,8 @@ cleanup() {
   rm -rf "$WORK"
 }
 trap cleanup EXIT
+# The program writes to the user's settings.
+export XDG_CONFIG_HOME="$WORK/config"
 
 NUM=""
 for n in $(seq 64 160); do
@@ -59,13 +61,13 @@ env -u WAYLAND_DISPLAY -u X_PRIVILEGED_WAYLAND_SOCKET DISPLAY=":$NUM" \
 APP=$!
 for _ in $(seq 1 50); do
   gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
-    --method org.freedesktop.DBus.NameHasOwner io.github.prestonbrown.cosmic-ext-previewer 2>/dev/null |
+    --method org.freedesktop.DBus.NameHasOwner dev.kuiperbelt.Previewer 2>/dev/null |
     grep -Fq '(true,)' && break
   sleep 0.1
 done
-gdbus call --session --timeout 3 --dest io.github.prestonbrown.cosmic-ext-previewer \
-  --object-path /io/github/prestonbrown/cosmic_ext_previewer \
-  --method io.github.prestonbrown.cosmic_ext_previewer1.ShowFile "\"file://$FILE\"" '""' >/dev/null
+gdbus call --session --timeout 3 --dest dev.kuiperbelt.Previewer \
+  --object-path /dev/kuiperbelt/Previewer \
+  --method dev.kuiperbelt.Previewer1.ShowFile "\"file://$FILE\"" '""' >/dev/null
 sleep "$SETTLE"
 kill -0 "$APP" 2>/dev/null || { echo "FAIL: previewer exited" >&2; cat "$WORK/app.log" >&2; exit 1; }
 DISPLAY=":$NUM" import -window root "$OUT"

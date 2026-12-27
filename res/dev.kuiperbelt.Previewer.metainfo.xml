@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <component type="desktop-application">
-  <id>io.github.prestonbrown.cosmic-ext-previewer</id>
+  <id>dev.kuiperbelt.Previewer</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-only</project_license>
 
@@ -39,11 +39,11 @@
     </p>
   </description>
 
-  <launchable type="desktop-id">io.github.prestonbrown.cosmic-ext-previewer.desktop</launchable>
+  <launchable type="desktop-id">dev.kuiperbelt.Previewer.desktop</launchable>
 
-  <url type="homepage">https://github.com/prestonbrown/cosmic-ext-previewer</url>
-  <url type="bugtracker">https://github.com/prestonbrown/cosmic-ext-previewer/issues</url>
-  <url type="vcs-browser">https://github.com/prestonbrown/cosmic-ext-previewer</url>
+  <url type="homepage">https://github.com/kuiperbelt-dev/cosmic-ext-previewer</url>
+  <url type="bugtracker">https://github.com/kuiperbelt-dev/cosmic-ext-previewer/issues</url>
+  <url type="vcs-browser">https://github.com/kuiperbelt-dev/cosmic-ext-previewer</url>
 
   <branding>
     <color type="primary" scheme_preference="light">#a9d8e8</color>
@@ -53,15 +53,15 @@
   <screenshots>
     <screenshot type="default">
       <caption>A 3D model, a song, Markdown, a document, source code and a spreadsheet</caption>
-      <image>https://raw.githubusercontent.com/prestonbrown/cosmic-ext-previewer/main/docs/images/viewers.png</image>
+      <image>https://raw.githubusercontent.com/kuiperbelt-dev/cosmic-ext-previewer/main/docs/images/viewers.png</image>
     </screenshot>
     <screenshot>
       <caption>Thumbnails in COSMIC Files</caption>
-      <image>https://raw.githubusercontent.com/prestonbrown/cosmic-ext-previewer/main/docs/images/cosmic-files.png</image>
+      <image>https://raw.githubusercontent.com/kuiperbelt-dev/cosmic-ext-previewer/main/docs/images/cosmic-files.png</image>
     </screenshot>
     <screenshot>
       <caption>A 3D model shown as a wireframe</caption>
-      <image>https://raw.githubusercontent.com/prestonbrown/cosmic-ext-previewer/main/docs/images/wireframe.png</image>
+      <image>https://raw.githubusercontent.com/kuiperbelt-dev/cosmic-ext-previewer/main/docs/images/wireframe.png</image>
     </screenshot>
   </screenshots>
 
@@ -75,8 +75,14 @@
     <display_length compare="ge">360</display_length>
   </requires>
 
+  <replaces>
+    <id>io.github.prestonbrown.cosmic-ext-previewer</id>
+  </replaces>
+
   <provides>
+    <id>io.github.prestonbrown.cosmic-ext-previewer</id>
     <binary>cosmic-ext-previewer</binary>
+    <dbus type="user">dev.kuiperbelt.Previewer</dbus>
     <dbus type="user">io.github.prestonbrown.cosmic-ext-previewer</dbus>
     <mediatype>image/png</mediatype>
     <mediatype>image/jpeg</mediatype>
@@ -151,6 +157,7 @@
     <release version="0.2.7" date="2026-12-26">
       <description>
         <ul>
+          <li>Previewer has a new icon</li>
           <li>On COSMIC, Alt+Space in Files opens the preview floating in the middle of the screen</li>
           <li>Keyboard shortcuts and About open beside the file when the window has room, and over it when not</li>
           <li>The menu shows the keys for Open… and Keyboard shortcuts…</li>

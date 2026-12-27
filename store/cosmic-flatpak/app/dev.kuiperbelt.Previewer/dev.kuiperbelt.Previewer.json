@@ -1,6 +1,6 @@
 {
   "x-note": "Candidate for pop-os/cosmic-flatpak only. This manifest was written with AI help, which cosmic-flatpak permits for an author's own app manifest and Flathub does not. Delete this key before submitting.",
-  "id": "io.github.prestonbrown.cosmic-ext-previewer",
+  "id": "dev.kuiperbelt.Previewer",
   "runtime": "org.freedesktop.Platform",
   "runtime-version": "25.08",
   "base": "com.system76.Cosmic.BaseApp",
@@ -45,7 +45,7 @@
         "install -Dm0644 res/${FLATPAK_ID}.svg /app/share/icons/hicolor/scalable/apps/${FLATPAK_ID}.svg",
         "install -Dm0644 res/${FLATPAK_ID}-symbolic.svg /app/share/icons/hicolor/symbolic/apps/${FLATPAK_ID}-symbolic.svg",
         "install -Dm0644 res/${FLATPAK_ID}.xml /app/share/mime/packages/${FLATPAK_ID}.xml",
-        "install -Dm0644 flatpak/${FLATPAK_ID}.metainfo.xml /app/share/metainfo/${FLATPAK_ID}.metainfo.xml",
+        "install -Dm0644 res/${FLATPAK_ID}.metainfo.xml /app/share/metainfo/${FLATPAK_ID}.metainfo.xml",
         "install -Dm0644 res/cosmic-ext-previewer.1 /app/share/man/man1/cosmic-ext-previewer.1",
         "sed 's|^Exec=.*|Exec=/app/bin/cosmic-ext-previewer --dbus-service|' res/${FLATPAK_ID}.service > service",
         "install -Dm0644 service /app/share/dbus-1/services/${FLATPAK_ID}.service",
@@ -55,7 +55,7 @@
       "sources": [
         {
           "type": "git",
-          "url": "https://github.com/prestonbrown/cosmic-ext-previewer.git",
+          "url": "https://github.com/kuiperbelt-dev/cosmic-ext-previewer.git",
           "tag": "v0.2.0",
           "commit": "COMMIT_OF_v0.2.0"
         },

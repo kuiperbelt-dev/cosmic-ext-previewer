@@ -44,7 +44,10 @@ pub fn apps(path: &Path) -> Vec<App> {
         .map(|l| openers(&l))
         .unwrap_or_default()
         .into_iter()
-        .filter(|id| id.strip_suffix(".desktop") != Some(crate::APP_ID))
+        .filter(|id| {
+            let app = id.strip_suffix(".desktop");
+            app != Some(crate::APP_ID) && app != Some(crate::OLD_APP_ID)
+        })
         .filter_map(|id| {
             let entry = dirs
                 .iter()

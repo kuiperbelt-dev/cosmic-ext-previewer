@@ -3000,7 +3000,7 @@ impl App {
                         // Exit only after the signal is on the bus.
                         let exit = self.dbus_service && self.own_window.is_none();
                         cosmic::task::future(async move {
-                            let _ = dbus::PreviewerInterface::closed(&emitter).await;
+                            let _ = dbus::announce(&emitter, "Closed").await;
                             if exit {
                                 Message::DbusExit
                             } else {
@@ -3013,7 +3013,7 @@ impl App {
                             return Task::none();
                         };
                         cosmic::task::future(async move {
-                            let _ = dbus::PreviewerInterface::next_requested(&emitter).await;
+                            let _ = dbus::announce(&emitter, "NextRequested").await;
                             Message::None
                         })
                     }
@@ -3022,7 +3022,7 @@ impl App {
                             return Task::none();
                         };
                         cosmic::task::future(async move {
-                            let _ = dbus::PreviewerInterface::prev_requested(&emitter).await;
+                            let _ = dbus::announce(&emitter, "PrevRequested").await;
                             Message::None
                         })
                     }
@@ -4857,7 +4857,7 @@ mod tests {
         #[cfg(target_os = "linux")]
         assert_eq!(
             settings.platform_specific.application_id,
-            "io.github.prestonbrown.cosmic-ext-previewer"
+            "dev.kuiperbelt.Previewer"
         );
     }
 

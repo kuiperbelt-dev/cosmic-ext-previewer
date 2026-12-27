@@ -1,0 +1,9 @@
+# The app under its ID up to version 0.2.7, for what still names it: a pin in the dock, a default app.
+# No StartupWMClass and no MimeType: this entry offers itself nowhere. Goes away with version 0.2.10.
+[Desktop Entry]
+Type=Application
+Name=Previewer
+Exec=cosmic-ext-previewer %f
+Icon=dev.kuiperbelt.Previewer
+Terminal=false
+NoDisplay=true

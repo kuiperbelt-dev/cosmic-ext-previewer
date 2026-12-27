@@ -35,9 +35,9 @@
 
 set -euo pipefail
 
-BUS_NAME=io.github.prestonbrown.cosmic-ext-previewer
-INTERFACE=io.github.prestonbrown.cosmic_ext_previewer1
-OBJECT_PATH=/io/github/prestonbrown/cosmic_ext_previewer
+BUS_NAME=dev.kuiperbelt.Previewer
+INTERFACE=dev.kuiperbelt.Previewer1
+OBJECT_PATH=/dev/kuiperbelt/Previewer
 # Exact match rule cosmic-files installs for the Closed signal
 # (interface + path + member; deliberately no sender filter, so the
 # subscription works before the service is ever activated).
@@ -83,6 +83,8 @@ cleanup() {
   rm -rf "$WORK"
 }
 trap cleanup EXIT
+# The program writes to the user's settings.
+export XDG_CONFIG_HOME="$WORK/config"
 
 fail() {
   echo "FAIL: $1" >&2

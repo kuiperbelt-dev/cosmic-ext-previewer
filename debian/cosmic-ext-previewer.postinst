@@ -1,0 +1,20 @@
+#!/bin/sh
+# Thumbnails turned off as the manual says, by a diversion of the thumbnailer under
+# the ID of earlier releases, stay off under the new one.
+set -e
+
+old=/usr/share/thumbnailers/io.github.prestonbrown.cosmic-ext-previewer.thumbnailer
+new=/usr/share/thumbnailers/dev.kuiperbelt.Previewer.thumbnailer
+
+if [ "$1" = configure ]; then
+    aside=$(dpkg-divert --truename "$old")
+    if [ "$aside" != "$old" ]; then
+        dpkg-divert --local --no-rename --remove "$old"
+        rm -f "$aside"
+        dpkg-divert --local --rename --divert "$aside" --add "$new"
+    fi
+fi
+
+#DEBHELPER#
+
+exit 0

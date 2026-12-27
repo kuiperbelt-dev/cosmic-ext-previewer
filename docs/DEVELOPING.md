@@ -220,7 +220,7 @@ any failure (unreadable file, over a limit, over the time limit) it exits non-ze
 nothing, so the file manager records a failure and does not retry. `<input>` is a path or a
 `file://` URI.
 
-The `.deb` installs `/usr/share/thumbnailers/io.github.prestonbrown.cosmic-ext-previewer.thumbnailer`
+The `.deb` installs `/usr/share/thumbnailers/dev.kuiperbelt.Previewer.thumbnailer`
 (freedesktop thumbnailer spec), which COSMIC Files and Nautilus read, so these show as
 thumbnails in the grid and the details pane:
 
@@ -292,7 +292,7 @@ sudo apt install ../cosmic-ext-previewer_<version>_amd64.deb
 
 ### Flatpak
 
-The manifest is `flatpak/io.github.prestonbrown.cosmic-ext-previewer.yml`: the freedesktop 25.08
+The manifest is `flatpak/dev.kuiperbelt.Previewer.yml`: the freedesktop 25.08
 runtime with the COSMIC base app and the rust-stable SDK extension, like the apps in
 pop-os/cosmic-flatpak. libheif and GStreamer come from the runtime; OpenCASCADE is built from the
 occt-sys crate and the pinned pdfium archive is a module source, so the build is offline.
@@ -300,9 +300,9 @@ occt-sys crate and the pinned pdfium archive is a module source, so the build is
 ```
 flatpak install --user flathub org.flatpak.Builder
 flatpak run org.flatpak.Builder --user --install-deps-from=flathub --force-clean \
-  --repo=flatpak/repo flatpak/build-dir flatpak/io.github.prestonbrown.cosmic-ext-previewer.yml
+  --repo=flatpak/repo flatpak/build-dir flatpak/dev.kuiperbelt.Previewer.yml
 flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
-  flatpak/repo cosmic-ext-previewer-<version>-x86_64.flatpak io.github.prestonbrown.cosmic-ext-previewer
+  flatpak/repo cosmic-ext-previewer-<version>-x86_64.flatpak dev.kuiperbelt.Previewer
 ```
 
 - After changing `Cargo.lock`, regenerate `flatpak/cargo-sources.json` with
@@ -338,16 +338,22 @@ LINUXDEPLOY=/path/to/linuxdeploy-x86_64.AppImage appimage/build-appimage.sh dist
 ## D-Bus interface
 
 The `.deb` ships a D-Bus session-service activation file
-(`/usr/share/dbus-1/services/io.github.prestonbrown.cosmic-ext-previewer.service`), so
+(`/usr/share/dbus-1/services/dev.kuiperbelt.Previewer.service`), so
 the session bus starts the previewer on demand — no process runs until the
 first call. Sextant calls it. The released COSMIC Files does not.
 
 | What | Name |
 |------|------|
-| Bus name | `io.github.prestonbrown.cosmic-ext-previewer` |
-| Interface | `io.github.prestonbrown.cosmic_ext_previewer1` |
-| Object path | `/io/github/prestonbrown/cosmic_ext_previewer` |
+| Bus name | `dev.kuiperbelt.Previewer` |
+| Interface | `dev.kuiperbelt.Previewer1` |
+| Object path | `/dev/kuiperbelt/Previewer` |
 | Service entry | `cosmic-ext-previewer --dbus-service` |
+
+Up to 0.2.7 the names were `io.github.prestonbrown.cosmic-ext-previewer`,
+`io.github.prestonbrown.cosmic_ext_previewer1` and
+`/io/github/prestonbrown/cosmic_ext_previewer`. The service answers under both,
+sends each signal under both, and has a service file for both bus names.
+A new caller tries the new name first.
 
 `--dbus-service` is a mode flag (parsed before any positional path): the
 binary owns the bus name and shows no window until the first `ShowFile`.
@@ -377,9 +383,9 @@ the file it stepped to then toggle-closes, matched by path.
 Quick try with gdbus:
 
 ```
-gdbus call --session --dest io.github.prestonbrown.cosmic-ext-previewer \
-  --object-path /io/github/prestonbrown/cosmic_ext_previewer \
-  --method io.github.prestonbrown.cosmic_ext_previewer1.ShowFile '"file:///path/to/pic.png"' '""'
+gdbus call --session --dest dev.kuiperbelt.Previewer \
+  --object-path /dev/kuiperbelt/Previewer \
+  --method dev.kuiperbelt.Previewer1.ShowFile '"file:///path/to/pic.png"' '""'
 ```
 
 ### Contract harness
@@ -405,9 +411,9 @@ has no API for its selection, so the mode borrows the clipboard. All of it lives
    and took the key, previewing its selection if that is a file: stop, touching neither focus nor
    clipboard. Anything else (missing, non-zero, timeout) continues. Sextant's layer-shell surface is not a toplevel, so Files can still
    look focused while the user types in Sextant.
-1. **Toggle.** Ask `io.github.prestonbrown.cosmic-ext-previewer.QuickPreview`
-   (interface `io.github.prestonbrown.cosmic_ext_previewer.QuickPreview1`, path
-   `/io/github/prestonbrown/cosmic_ext_previewer/QuickPreview`) for `Shown`, the file in the open
+1. **Toggle.** Ask `dev.kuiperbelt.Previewer.QuickPreview`
+   (interface `dev.kuiperbelt.Previewer.QuickPreview1`, path
+   `/dev/kuiperbelt/Previewer/QuickPreview`) for `Shown`, the file in the open
    quick preview window, and `HasKeyboard`. The floating preview is no toplevel, so Files still
    looks focused while the keyboard is in it: `HasKeyboard` true closes it at once, before any
    Ctrl+C. Otherwise, if there is an answer, the window is closed only when it is the focused app
