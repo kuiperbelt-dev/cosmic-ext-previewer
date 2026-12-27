@@ -2,12 +2,13 @@
 
 //! D-Bus service side of the previewer delegation protocol.
 //!
-//! In `--dbus-service` mode the binary owns `io.github.prestonbrown.cosmic-ext-previewer`
-//! on the session bus and serves `io.github.prestonbrown.cosmic_ext_previewer1` at
-//! `/io/github/prestonbrown/cosmic_ext_previewer`. `ShowFile`/`Close` method calls are
-//! converted into [`Cmd`]s and stepped through the pure [`step`] state
-//! machine; resulting `Closed`/`NextRequested`/`PrevRequested` signals are
-//! emitted by `app::update` via the [`SignalEmitter`] delivered on connect.
+//! In `--dbus-service` mode the binary owns `dev.kuiperbelt.Previewer` on the
+//! session bus and serves `dev.kuiperbelt.Previewer1` at `/dev/kuiperbelt/Previewer`.
+//! It answers under the earlier releases' name, path and interface too
+//! ([`OLD_BUS_NAME`]). `ShowFile`/`Close` method calls are converted into
+//! [`Cmd`]s and stepped through the pure [`step`] state machine; resulting
+//! `Closed`/`NextRequested`/`PrevRequested` signals are sent by [`announce`]
+//! under both names, over the connection delivered on connect.
 
 use crate::app::Message;
 use std::any::TypeId;
@@ -16,8 +17,13 @@ use zbus::object_server::SignalEmitter;
 use zbus::{connection, interface};
 
 pub const BUS_NAME: &str = crate::APP_ID;
-pub const INTERFACE_NAME: &str = concat!(crate::dbus_id!(), "1");
-pub const OBJECT_PATH: &str = "/io/github/prestonbrown/cosmic_ext_previewer";
+pub const INTERFACE_NAME: &str = concat!(crate::app_id!(), "1");
+pub const OBJECT_PATH: &str = "/dev/kuiperbelt/Previewer";
+
+/// The names of earlier releases, which callers may still use.
+pub const OLD_BUS_NAME: &str = crate::OLD_APP_ID;
+pub const OLD_INTERFACE_NAME: &str = "io.github.prestonbrown.cosmic_ext_previewer1";
+pub const OLD_OBJECT_PATH: &str = "/io/github/prestonbrown/cosmic_ext_previewer";
 
 /// The `ShowFileWithOptions` key (a boolean) a caller sets when it answers
 /// `NextRequested`/`PrevRequested` itself.
@@ -160,49 +166,77 @@ fn percent_decode(s: &str) -> Vec<u8> {
     out
 }
 
-pub struct PreviewerInterface {
+#[derive(Clone)]
+pub struct Calls {
     tx: mpsc::Sender<Message>,
 }
 
-#[interface(name = "io.github.prestonbrown.cosmic_ext_previewer1")]
-impl PreviewerInterface {
-    /// Open, replace, or toggle-close. `uri` is the file:// URI of the
-    /// selection; `parent_handle` is reserved for window parenting. The
-    /// arrow keys step through the file's folder.
-    async fn show_file(&self, uri: String, parent_handle: String) {
-        self.show(uri, parent_handle, false).await;
-    }
+/// The same methods under each interface name.
+macro_rules! previewer_interface {
+    ($type:ident, $name:literal) => {
+        pub struct $type(Calls);
 
-    /// `ShowFile` with options. Unknown keys are ignored.
-    async fn show_file_with_options(
-        &self,
-        uri: String,
-        parent_handle: String,
-        options: std::collections::HashMap<String, zbus::zvariant::OwnedValue>,
-    ) {
-        let handles_navigation = options
-            .get(HANDLES_NAVIGATION)
-            .and_then(|v| v.downcast_ref::<bool>().ok())
-            .unwrap_or(false);
-        self.show(uri, parent_handle, handles_navigation).await;
-    }
+        #[interface(name = $name)]
+        impl $type {
+            /// Open, replace, or toggle-close. `uri` is the file:// URI of the
+            /// selection; `parent_handle` is reserved for window parenting. The
+            /// arrow keys step through the file's folder.
+            async fn show_file(&self, uri: String, parent_handle: String) {
+                self.0.show(uri, parent_handle, false).await;
+            }
 
-    /// Close the preview if one is showing (no-op otherwise).
-    async fn close(&self) {
-        let _ = self.tx.send(Message::DbusCmd(Cmd::Close)).await;
-    }
+            /// `ShowFile` with options. Unknown keys are ignored.
+            async fn show_file_with_options(
+                &self,
+                uri: String,
+                parent_handle: String,
+                options: std::collections::HashMap<String, zbus::zvariant::OwnedValue>,
+            ) {
+                let handles_navigation = options
+                    .get(HANDLES_NAVIGATION)
+                    .and_then(|v| v.downcast_ref::<bool>().ok())
+                    .unwrap_or(false);
+                self.0.show(uri, parent_handle, handles_navigation).await;
+            }
 
-    #[zbus(signal)]
-    pub async fn closed(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
+            /// Close the preview if one is showing (no-op otherwise).
+            async fn close(&self) {
+                let _ = self.0.tx.send(Message::DbusCmd(Cmd::Close)).await;
+            }
 
-    #[zbus(signal)]
-    pub async fn next_requested(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
+            #[zbus(signal)]
+            pub async fn closed(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
 
-    #[zbus(signal)]
-    pub async fn prev_requested(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
+            #[zbus(signal)]
+            pub async fn next_requested(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
+
+            #[zbus(signal)]
+            pub async fn prev_requested(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
+        }
+    };
 }
 
-impl PreviewerInterface {
+previewer_interface!(PreviewerInterface, "dev.kuiperbelt.Previewer1");
+previewer_interface!(
+    OldPreviewerInterface,
+    "io.github.prestonbrown.cosmic_ext_previewer1"
+);
+
+/// Sends the signal `member` under the new and the old interface.
+pub async fn announce(emitter: &SignalEmitter<'_>, member: &str) -> zbus::Result<()> {
+    for (path, interface) in [
+        (OBJECT_PATH, INTERFACE_NAME),
+        (OLD_OBJECT_PATH, OLD_INTERFACE_NAME),
+    ] {
+        emitter
+            .connection()
+            .emit_signal(None::<zbus::names::BusName>, path, interface, member, &())
+            .await?;
+    }
+    Ok(())
+}
+
+impl Calls {
     async fn show(&self, uri: String, parent_handle: String, handles_navigation: bool) {
         let cmd = Cmd::ShowFile {
             uri,
@@ -213,16 +247,27 @@ impl PreviewerInterface {
     }
 }
 
-/// Own `BUS_NAME` and serve the interface; returns the connection's emitter
+/// Own both bus names and serve the interface; returns the connection's emitter
 /// for signal emission from `app::update`.
 async fn connect(tx: mpsc::Sender<Message>) -> zbus::Result<SignalEmitter<'static>> {
     // Served by the builder, and the name only after it: `object_server().at()` returns before zbus reads
     // calls, and the `Show` that started the app would then never be answered.
+    let calls = Calls { tx };
     let conn = connection::Builder::session()?
-        .serve_at(OBJECT_PATH, PreviewerInterface { tx })?
+        .serve_at(OBJECT_PATH, PreviewerInterface(calls.clone()))?
+        .serve_at(OLD_OBJECT_PATH, OldPreviewerInterface(calls))?
         .build()
         .await?;
+    // The new name first: of two services started at once, one by each name,
+    // the one that gets it goes on to take both.
     conn.request_name(BUS_NAME).await?;
+    // A service of an earlier release may still hold the old name.
+    if let Err(e) = conn.request_name(OLD_BUS_NAME).await {
+        say!(
+            "{} cosmic-ext-previewer: not answering under the old name: {e}",
+            jiff::Zoned::now().strftime("%H:%M:%S%.3f")
+        );
+    }
     // OBJECT_PATH is &'static str, so the emitter borrows nothing.
     SignalEmitter::new(&conn, OBJECT_PATH)
 }

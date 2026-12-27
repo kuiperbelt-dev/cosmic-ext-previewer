@@ -33,7 +33,7 @@ Previewer shows a file in a window sized to fit it, and closes with one key. It 
 
 **A key on GNOME, KDE Plasma, Cinnamon or Xfce**, once you have [set it up](#a-preview-key-on-other-desktops).
 
-**From Sextant.** With the [Sextant](https://github.com/prestonbrown/cosmic-ext-sextant) launcher, select a file in its results and press the same key.
+**From Sextant.** With the [Sextant](https://github.com/kuiperbelt-dev/cosmic-ext-sextant) launcher, select a file in its results and press the same key.
 
 ## Alt+Space in COSMIC Files
 
@@ -80,7 +80,7 @@ Outside COSMIC, your file manager can run Previewer on the selected file. These 
 
 - With several files selected, one of them is shown.
 - Space or Escape closes the preview.
-- With the Flatpak, write `flatpak run io.github.prestonbrown.cosmic-ext-previewer` where a step has `cosmic-ext-previewer`.
+- With the Flatpak, write `flatpak run dev.kuiperbelt.Previewer` where a step has `cosmic-ext-previewer`.
 
 ### GNOME (Files)
 
@@ -300,14 +300,14 @@ rm -r ~/.cache/thumbnails/fail
 ```sh
 sudo dpkg-divert --local --rename \
   --divert /usr/share/doc/cosmic-ext-previewer/thumbnailer.off \
-  --add /usr/share/thumbnailers/io.github.prestonbrown.cosmic-ext-previewer.thumbnailer
+  --add /usr/share/thumbnailers/dev.kuiperbelt.Previewer.thumbnailer
 ```
 
 To turn them back on:
 
 ```sh
 sudo dpkg-divert --rename \
-  --remove /usr/share/thumbnailers/io.github.prestonbrown.cosmic-ext-previewer.thumbnailer
+  --remove /usr/share/thumbnailers/dev.kuiperbelt.Previewer.thumbnailer
 ```
 
 Restart the file manager after either. Thumbnails already made stay in the cache.
@@ -366,7 +366,7 @@ Programs that want to show previews can use the [D-Bus interface](DEVELOPING.md#
 **Flatpak.** Run it with:
 
 ```sh
-flatpak run io.github.prestonbrown.cosmic-ext-previewer <file>
+flatpak run dev.kuiperbelt.Previewer <file>
 ```
 
 The [preview key for other desktops](#a-preview-key-on-other-desktops) works with it. It can read your files but not change them. It cannot see the computer's `/tmp`. It cannot run LibreOffice, so word-processor files and presentations show what is listed above under "Without LibreOffice".
@@ -403,4 +403,4 @@ sleep 5; COSMIC_EXT_PREVIEWER_TRACE=1 cosmic-ext-previewer --quick-preview
 
 **The floating preview gets in the way.** Run with `COSMIC_EXT_PREVIEWER_OVERLAY=0` in the environment to get an ordinary window.
 
-To report a problem, [open an issue](https://github.com/prestonbrown/cosmic-ext-previewer/issues) and attach a sample file if you can.
+To report a problem, [open an issue](https://github.com/kuiperbelt-dev/cosmic-ext-previewer/issues) and attach a sample file if you can.

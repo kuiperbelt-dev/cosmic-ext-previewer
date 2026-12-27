@@ -1265,6 +1265,7 @@ dependencies = [
  "base64 0.22.1",
  "bzip2",
  "calamine",
+ "cosmic-ext-new-id",
  "cosmic-ext-parts",
  "cosmic-protocols",
  "csv",

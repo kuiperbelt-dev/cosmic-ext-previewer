@@ -1,8 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
-  <!-- SPDX-License-Identifier: GPL-3.0-only -->
   <defs>
-    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#17808f"/><stop offset="1" stop-color="#0b3c4d"/></linearGradient>
-    <radialGradient id="glow" cx="64" cy="56" r="56" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#8fe9f6" stop-opacity=".3"/><stop offset="1" stop-color="#8fe9f6" stop-opacity="0"/></radialGradient>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#963da4"/><stop offset="1" stop-color="#461649"/></linearGradient>
+    <radialGradient id="glow" cx="64" cy="56" r="56" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#e88ff6" stop-opacity=".3"/><stop offset="1" stop-color="#e88ff6" stop-opacity="0"/></radialGradient>
     <clipPath id="clip"><rect x="6" y="6" width="116" height="116" rx="28"/></clipPath>
   </defs>
   <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#tile)"/>
@@ -10,13 +9,13 @@
     <rect x="6" y="6" width="116" height="116" fill="url(#glow)"/>
     <ellipse cx="64" cy="64" rx="66" ry="25" transform="rotate(-24 64 64)" fill="none" stroke="#f4f7fd" stroke-opacity=".3" stroke-width="2.5"/>
   </g>
-  <circle cx="101.5" cy="28.8" r="5.5" fill="#8fe9f6"/>
+  <circle cx="101.5" cy="28.8" r="5.5" fill="#e88ff6"/>
   <path d="M42 22H74L90 38V86A6 6 0 0 1 84 92H42A6 6 0 0 1 36 86V28A6 6 0 0 1 42 22Z" fill="#f4f7fd"/>
   <path d="M74 22V34A4 4 0 0 0 78 38H90Z" fill="#c3cee6"/>
   <rect x="45" y="35" width="20" height="5.5" rx="2.75" fill="#c3cee6"/>
   <rect x="45" y="46" width="34" height="5.5" rx="2.75" fill="#c3cee6"/>
   <path d="M22 80C37 55 91 55 106 80C91 105 37 105 22 80Z" fill="#16213f" stroke="#f4f7fd" stroke-width="5.5" stroke-linejoin="round"/>
-  <circle cx="64" cy="80" r="15" fill="#8fe9f6"/>
+  <circle cx="64" cy="80" r="15" fill="#e88ff6"/>
   <circle cx="64" cy="80" r="6.5" fill="#16213f"/>
   <circle cx="69.5" cy="74.5" r="3.5" fill="#f4f7fd"/>
 </svg>

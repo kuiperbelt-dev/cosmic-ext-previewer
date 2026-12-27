@@ -1,5 +1,6 @@
 cosmic-ext-previewer (0.2.7) unstable; urgency=medium
 
+  * New icon and app ID; the old ID keeps working.
   * Keyboard shortcuts and About open beside the file when the window has room.
   * The menu shows the keys for Open... and Keyboard shortcuts.
   * The window without a file has a new layout.

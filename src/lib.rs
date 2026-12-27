@@ -8,16 +8,7 @@ mod say;
 #[macro_export]
 macro_rules! app_id {
     () => {
-        "io.github.prestonbrown.cosmic-ext-previewer"
-    };
-}
-
-/// [`APP_ID`] with `-` as `_`: D-Bus interface names and object paths allow
-/// no dashes (bus names do). A test keeps it in step with the app ID.
-#[macro_export]
-macro_rules! dbus_id {
-    () => {
-        "io.github.prestonbrown.cosmic_ext_previewer"
+        "dev.kuiperbelt.Previewer"
     };
 }
 
@@ -30,8 +21,10 @@ macro_rules! bin_name {
 }
 
 pub const APP_ID: &str = app_id!();
+/// The ID of earlier releases. Its bus name still answers, and the user's
+/// choice of default app under it is taken over.
+pub const OLD_APP_ID: &str = "io.github.prestonbrown.cosmic-ext-previewer";
 pub const BIN_NAME: &str = bin_name!();
-pub const DBUS_ID: &str = dbus_id!();
 
 mod about;
 mod actions;
@@ -195,6 +188,16 @@ pub fn cache_dir() -> Option<std::path::PathBuf> {
     Some(base.join("cosmic-ext-previewer"))
 }
 
+/// Gives the user's "Open with" defaults the new ID. `config` is `~/.config`.
+fn take_over_default_app(config: &std::path::Path) {
+    if let Err(e) = cosmic_ext_new_id::rename_default_app(config, OLD_APP_ID, APP_ID) {
+        say!(
+            "{} cosmic-ext-previewer: the default app choice was not taken over: {e}",
+            jiff::Zoned::now().strftime("%H:%M:%S%.3f")
+        );
+    }
+}
+
 /// A transparent main window is only safe on Wayland. On X11 it asks
 /// winit for a depth-32 ARGB visual, and the CPU renderer's softbuffer
 /// backend only accepts depth-24 visuals, so window creation panics.
@@ -241,6 +244,10 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         _ => Vec::new(),
     };
+    // Only the modes that show files: the thumbnailer must not write.
+    if let Some(config) = cosmic_ext_new_id::xdg("XDG_CONFIG_HOME", ".config") {
+        take_over_default_app(&config);
+    }
     // The file is opened before the window, so the window is created at
     // the file's size.
     let floating = matches!(args, Args::QuickPreview) && overlay::available();

@@ -1,5 +1,7 @@
 name := 'cosmic-ext-previewer'
-export APPID := 'io.github.prestonbrown.cosmic-ext-previewer'
+export APPID := 'dev.kuiperbelt.Previewer'
+# The ID of earlier releases: a hidden desktop file and its bus name.
+old-appid := 'io.github.prestonbrown.cosmic-ext-previewer'
 
 rootdir := ''
 prefix := '/usr'
@@ -41,6 +43,9 @@ icon-symbolic-dst := base-dir / 'share' / 'icons' / 'hicolor' / 'symbolic' / 'ap
 dbus-service := APPID + '.service'
 dbus-service-src := 'res' / dbus-service
 dbus-service-dst := base-dir / 'share' / 'dbus-1' / 'services' / dbus-service
+
+old-desktop-dst := base-dir / 'share' / 'applications' / (old-appid + '.desktop')
+old-service-dst := base-dir / 'share' / 'dbus-1' / 'services' / (old-appid + '.service')
 
 # Default recipe which runs `just build-release`
 default: build-release
@@ -94,10 +99,12 @@ install:
     install -Dm0644 {{metainfo-src}} {{metainfo-dst}}
     install -Dm0644 {{icon-src}} {{icon-dst}}
     install -Dm0644 {{icon-symbolic-src}} {{icon-symbolic-dst}}
+    install -Dm0644 res/before/{{old-appid}}.desktop {{old-desktop-dst}}
+    install -Dm0644 res/before/{{old-appid}}.service {{old-service-dst}}
 
 # Uninstalls installed files
 uninstall:
-    rm -f {{bin-dst}} {{desktop-dst}} {{lintian-overrides-dst}} {{man-dst}} {{man-dst}}.gz {{dbus-service-dst}} {{thumbnailer-dst}} {{mime-xml-dst}} {{metainfo-dst}} {{icon-dst}} {{icon-symbolic-dst}}
+    rm -f {{bin-dst}} {{desktop-dst}} {{lintian-overrides-dst}} {{man-dst}} {{man-dst}}.gz {{dbus-service-dst}} {{thumbnailer-dst}} {{mime-xml-dst}} {{metainfo-dst}} {{icon-dst}} {{icon-symbolic-dst}} {{old-desktop-dst}} {{old-service-dst}}
 
 # Vendor dependencies locally
 vendor:

@@ -17,7 +17,7 @@ It does not edit files.
 
 ## Install
 
-Download a package from the [latest release](https://github.com/prestonbrown/cosmic-ext-previewer/releases/latest). The release also has `SHA256SUMS`.
+Download a package from the [latest release](https://github.com/kuiperbelt-dev/cosmic-ext-previewer/releases/latest). The release also has `SHA256SUMS`.
 
 On Ubuntu or Pop!_OS 24.04 or newer, or another distribution with libheif 1.17 or newer:
 
@@ -70,10 +70,10 @@ Nothing on the network. It uses the session D-Bus, so that other programs can as
 - RAW photos show the JPEG the camera stored; the sensor data is not developed.
 - No RAR or password-protected archives, no EPUB or comics, no OpenEXR or DDS.
 - Word-processor files and presentations need LibreOffice to look as they print.
-- Quick preview works only from COSMIC Files (and from [Sextant](https://github.com/prestonbrown/cosmic-ext-sextant)), and it copies the selection through the clipboard.
+- Quick preview works only from COSMIC Files (and from [Sextant](https://github.com/kuiperbelt-dev/cosmic-ext-sextant)), and it copies the selection through the clipboard.
 - There are no Arm packages.
 
-Missing a format? [Open an issue](https://github.com/prestonbrown/cosmic-ext-previewer/issues) with a sample file.
+Missing a format? [Open an issue](https://github.com/kuiperbelt-dev/cosmic-ext-previewer/issues) with a sample file.
 
 ## Building
 

@@ -17,9 +17,15 @@ use zbus::match_rule::MatchRule;
 use zbus::message::Type;
 use zbus::{Proxy, connection};
 
-const BUS_NAME: &str = "io.github.prestonbrown.cosmic-ext-previewer";
-const INTERFACE_NAME: &str = "io.github.prestonbrown.cosmic_ext_previewer1";
-const OBJECT_PATH: &str = "/io/github/prestonbrown/cosmic_ext_previewer";
+const BUS_NAME: &str = "dev.kuiperbelt.Previewer";
+const INTERFACE_NAME: &str = "dev.kuiperbelt.Previewer1";
+const OBJECT_PATH: &str = "/dev/kuiperbelt/Previewer";
+/// What earlier releases were called: name, object, interface.
+const OLD: (&str, &str, &str) = (
+    "io.github.prestonbrown.cosmic-ext-previewer",
+    "/io/github/prestonbrown/cosmic_ext_previewer",
+    "io.github.prestonbrown.cosmic_ext_previewer1",
+);
 
 /// The provisioned resource; a missing one fails the test with the reason.
 fn required<T>(what: &str, provisioned: Result<T, String>) -> T {
@@ -72,10 +78,17 @@ impl Drop for PrivateBus {
 
 /// Guard that kills and reaps the service on every path (assert panics
 /// included), satisfying clippy's zombie-processes lint.
-struct Service(Child);
+/// The home is removed after the service is gone.
+struct Service(Child, #[allow(dead_code)] tempfile::TempDir);
 
 impl Service {
     fn spawn(display: &str, bus: &PrivateBus) -> Service {
+        let home = tempfile::tempdir().expect("a home for the service");
+        Service::spawn_in(display, bus, home)
+    }
+
+    /// With `home` as the service's home: it writes to the user's settings.
+    fn spawn_in(display: &str, bus: &PrivateBus, home: tempfile::TempDir) -> Service {
         // Scrub the caller's session so the daemon can only see the private
         // bus and the private Xvfb display.
         let child = Command::new(env!("CARGO_BIN_EXE_cosmic-ext-previewer"))
@@ -85,11 +98,16 @@ impl Service {
             .env_remove("WAYLAND_SOCKET")
             .env_remove("WAYLAND_DISPLAY")
             .env_remove("X_PRIVILEGED_WAYLAND_SOCKET")
+            .env("HOME", home.path())
+            .env("XDG_CONFIG_HOME", home.path().join(".config"))
+            .env("XDG_CACHE_HOME", home.path().join(".cache"))
+            .env("XDG_DATA_HOME", home.path().join(".local/share"))
+            .env("XDG_STATE_HOME", home.path().join(".local/state"))
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()
             .expect("spawn cosmic-ext-previewer --dbus-service");
-        Service(child)
+        Service(child, home)
     }
 
     fn try_wait(&mut self) -> std::io::Result<Option<std::process::ExitStatus>> {
@@ -196,6 +214,70 @@ async fn owns_name_and_toggles() -> Result<(), Box<dyn std::error::Error>> {
     );
 
     Ok(())
+}
+
+/// A program written for an earlier release: the old name, object and
+/// interface, its `Closed` signal included. The new ones are there at once.
+#[tokio::test]
+async fn a_caller_of_an_earlier_release_is_answered() -> Result<(), Box<dyn std::error::Error>> {
+    let bus = required("dbus-daemon", PrivateBus::start());
+    let xvfb = required("Xvfb", Xvfb::start());
+    let session = connection::Builder::address(bus.address.as_str())?
+        .build()
+        .await?;
+    let home = tempfile::tempdir()?;
+    std::fs::create_dir_all(home.path().join(".config"))?;
+    let choices = home.path().join(".config/mimeapps.list");
+    std::fs::write(
+        &choices,
+        format!("[Default Applications]\nimage/png={}.desktop\n", OLD.0),
+    )?;
+    let mut child = Service::spawn_in(&xvfb.display, &bus, home);
+    for _ in 0..50 {
+        if name_has_owner(&session, OLD.0).await? {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    assert!(name_has_owner(&session, OLD.0).await?, "owns the old name");
+    assert!(
+        name_has_owner(&session, BUS_NAME).await?,
+        "owns the new name"
+    );
+    assert_eq!(
+        std::fs::read_to_string(&choices)?,
+        "[Default Applications]\nimage/png=dev.kuiperbelt.Previewer.desktop\n"
+    );
+
+    let proxy = Proxy::new(&session, OLD.0, OLD.1, OLD.2).await?;
+    let mut closed = Vec::new();
+    for interface in [OLD.2, INTERFACE_NAME] {
+        let rule = MatchRule::builder()
+            .msg_type(Type::Signal)
+            .interface(interface)?
+            .member("Closed")?
+            .build();
+        closed.push(zbus::MessageStream::for_match_rule(rule, &session, None).await?);
+    }
+    let dir = tempfile::tempdir()?;
+    let file = dir.path().join("a.txt");
+    std::fs::write(&file, "text\n")?;
+    let uri = format!("file://{}", file.display());
+    proxy.call_method("ShowFile", &(uri.as_str(), "")).await?;
+    proxy.call_method("Close", &()).await?;
+    for (signals, path) in closed.iter_mut().zip([OLD.1, OBJECT_PATH]) {
+        let msg = tokio::time::timeout(Duration::from_secs(5), signals.next())
+            .await?
+            .ok_or("the signal stream ended")??;
+        assert_eq!(msg.header().path().map(|p| p.as_str()), Some(path));
+    }
+    for _ in 0..50 {
+        if child.try_wait()?.is_some() {
+            return Ok(());
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    panic!("the service did not exit after closing");
 }
 
 /// A one-page blank PDF of `w`x`h` points.

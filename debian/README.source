@@ -92,15 +92,17 @@ distribution strategy for this package.
 
 D-Bus activation
 ----------------
-The package ships /usr/share/dbus-1/services/io.github.prestonbrown.cosmic-ext-previewer.service
+The package ships /usr/share/dbus-1/services/dev.kuiperbelt.Previewer.service
 (installed by the `install` recipe in the justfile). With that file
 present, the session bus starts `cosmic-ext-previewer --dbus-service` on the
 first method call addressed to the reserved bus name — no pre-started
 process, no user systemd unit.
 
-* Reserved names: bus `io.github.prestonbrown.cosmic-ext-previewer` (matches the
-  .desktop application id), interface `io.github.prestonbrown.cosmic_ext_previewer1`,
-  object path `/io/github/prestonbrown/cosmic_ext_previewer`.
+* Reserved names: bus `dev.kuiperbelt.Previewer` (matches the
+  .desktop application id), interface `dev.kuiperbelt.Previewer1`,
+  object path `/dev/kuiperbelt/Previewer`.
+* The names of earlier releases answer too, with their own service file
+  (res/before/); see docs/DEVELOPING.md.
 * Restart-on-demand semantics: closing the preview window in service mode
   emits the `Closed` signal and the process exits 0. The bus re-launches
   it automatically on the next `ShowFile` call, so nothing needs to keep
