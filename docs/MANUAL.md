@@ -153,7 +153,9 @@ cosmic-ext-previewer %F
 
 The window takes the file's shape: a picture at its own size, a page in a window of the page's shape, source code about 100 columns wide. It covers at most 90% of the screen.
 
-Drag an edge, or press Ctrl+= or Ctrl+-, to make it bigger or smaller. The files you step to next open bigger or smaller by the same amount. Ctrl+0 goes back to the file's own size. The size is forgotten when you close the window.
+Drag an edge, or press Ctrl+= or Ctrl+-, to make it bigger or smaller. Ctrl+0 goes back to the file's own size. The size is forgotten when you close the window.
+
+On Wayland the window keeps its size while you step to other files or open one, and each file is fitted into it. The floating preview, and every window on X11, takes each file's shape, bigger or smaller by as much as you made it.
 
 The menu in the header bar holds **Open…**, the **Quick preview** switch (COSMIC only), **Keyboard shortcuts…** and **About Previewer…**.
 

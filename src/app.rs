@@ -61,7 +61,11 @@ impl Opening {
             Some(p) => choose(p, &registry),
             None => ActiveViewer::Start,
         };
-        let size = opening_size(&active, remembered_display());
+        let mut active = active;
+        if let Some(p) = &path {
+            await_picture(&mut active, p);
+        }
+        let size = opening_size(&active, remembered_display(), crate::wayland_session());
         Self {
             path,
             registry,
@@ -81,18 +85,41 @@ fn remembered_display() -> Option<window_fit::memory::Seen> {
 }
 
 /// The window size for `active` before the window exists: on the display
-/// last seen, or the fallback monitor when none was.
+/// last seen, or the fallback monitor when none was. `keeps`: the window will
+/// keep this size, so what has no size yet gets a roomy one.
 fn opening_size(
     active: &ActiveViewer,
     seen: Option<window_fit::memory::Seen>,
+    keeps: bool,
 ) -> cosmic::iced::Size {
     let display = window_fit::Display {
         monitor: seen.map(|s| s.monitor),
         scale: seen.map_or(1.0, |s| s.scale),
     };
-    content_size(active).map_or(window_fit::OPENING_WINDOW, |(content, chrome, _)| {
-        window_fit::fitted_window(content, display, chrome)
-    })
+    match content_size(active) {
+        None if keeps => window_fit::start_window(display),
+        None => window_fit::OPENING_WINDOW,
+        Some((ContentSize::Card, chrome, false)) if keeps => {
+            window_fit::fitted_window(ContentSize::Model, display, chrome)
+        }
+        Some((content, chrome, _)) => window_fit::fitted_window(content, display, chrome),
+    }
+}
+
+/// How long a window may wait for a video's size before it opens without it.
+#[cfg(feature = "media")]
+const VIDEO_SIZE_WAIT: std::time::Duration = std::time::Duration::from_millis(1500);
+
+/// Waits for what gives a window about to open its size: a video's first
+/// picture. Everything else knows its size by now, or opens with a stand-in.
+#[cfg_attr(not(feature = "media"), allow(unused_variables))]
+fn await_picture(active: &mut ActiveViewer, path: &Path) {
+    #[cfg(feature = "media")]
+    if let ActiveViewer::Media(player) = active
+        && let Err(reason) = player.wait_for_picture(VIDEO_SIZE_WAIT)
+    {
+        *active = ActiveViewer::Info(info::load_failed(path, reason));
+    }
 }
 
 /// The width at which a file is still worth seeing beside the drawer; in a
@@ -2024,6 +2051,12 @@ impl App {
                 self.fit
                     .window_opened(self.created, std::time::Instant::now());
                 self.window_size = self.created;
+                // An overlay is centered again at each size, and X11 windows
+                // resize about their center; a Wayland window grows from its
+                // corner, off the screen.
+                if !self.overlay && crate::wayland_session() {
+                    self.fit.keep_size();
+                }
                 self.fit.file_shown();
                 self.screen.window_opened();
                 self.monitor_asks_left = MONITOR_ASKS;
@@ -2856,15 +2889,17 @@ impl App {
         // panics; the service stays up either way.
         if self.dbus_window.is_none() {
             self.show_file(&path);
+            await_picture(&mut self.active, &path);
+            self.overlay = overlay::available();
             self.created = opening_size(
                 &self.active,
                 self.screen.monitor.map(|monitor| window_fit::memory::Seen {
                     monitor,
                     scale: self.px_per_unit(),
                 }),
+                !self.overlay && crate::wayland_session(),
             );
             self.window_size = self.created;
-            self.overlay = overlay::available();
             let spawn = if self.overlay {
                 let id = window::Id::unique();
                 self.dbus_window = Some(id);
@@ -3533,6 +3568,27 @@ mod tests {
             }
             other => panic!("not a still: {}", describe(&other)),
         }
+    }
+
+    #[test]
+    fn a_window_that_keeps_its_size_opens_with_room_for_what_is_not_known_yet() {
+        let seen = Some(window_fit::memory::Seen {
+            monitor: cosmic::iced::Size::new(1920.0, 1200.0),
+            scale: 1.0,
+        });
+        let start = ActiveViewer::Start;
+        let raw = ActiveViewer::ImageLoading("photo.nef".into(), Default::default(), None);
+        assert_eq!(
+            opening_size(&start, seen, true),
+            cosmic::iced::Size::new(1100.0, 720.0)
+        );
+        assert_eq!(
+            opening_size(&raw, seen, true),
+            cosmic::iced::Size::new(960.0, 720.0)
+        );
+        // A window that is sized again later keeps the small stand-ins.
+        assert_eq!(opening_size(&start, seen, false), window_fit::OPENING_WINDOW);
+        assert_eq!(opening_size(&raw, seen, false), window_fit::CARD);
     }
 
     #[test]

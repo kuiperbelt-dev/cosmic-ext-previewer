@@ -94,6 +94,22 @@ pub struct Display {
     pub scale: f32,
 }
 
+/// The size of a window that keeps its size and opens before it has a file.
+const START: Size = Size::new(1100.0, 720.0);
+
+/// The start window on `display`, for a window that will keep its size: room
+/// for whatever file is opened in it.
+pub fn start_window(display: Display) -> Size {
+    let monitor = display
+        .monitor
+        .and_then(sane_monitor)
+        .unwrap_or(FALLBACK_MONITOR);
+    Size::new(
+        START.width.min(monitor.width * CAP).round(),
+        START.height.min(monitor.height * CAP).round(),
+    )
+}
+
 /// The window size for `content` on `display`, with `chrome` around it:
 /// never more than [`CAP`] of the monitor, never less than [`MIN_WINDOW`]
 /// (the cap wins on a monitor too small for both).
@@ -447,6 +463,10 @@ pub struct Tracker {
     placed: bool,
     /// When the window opened.
     opened_at: Option<Instant>,
+    /// The window keeps the size it has: files are fitted into it.
+    held: bool,
+    /// The user asked for the file's own size in a window that keeps its size.
+    asked_again: bool,
 }
 
 /// Tells which of the user's resizes set their scale: an edge drag does; a
@@ -500,8 +520,15 @@ impl Tracker {
         self.last_user_resize = Some(now);
     }
 
+    /// The window keeps its size from here on: a program cannot move its
+    /// window, so one that grew would run off the screen.
+    pub fn keep_size(&mut self) {
+        self.held = true;
+    }
+
     /// The file on show is sized again, whatever the user did to it.
     pub fn refit(&mut self) {
+        self.asked_again = self.held;
         self.file_shown();
         self.last_user_resize = None;
     }
@@ -528,6 +555,7 @@ impl Tracker {
 
     fn may_fit(&self) -> bool {
         !self.fitted
+            && (!self.held || self.asked_again)
             && !self.overridden
             && self.overridden_files < OVERRIDDEN_FILES
             && !self.user_resized
@@ -543,6 +571,7 @@ impl Tracker {
     /// request needs sending: a window already that size gets none.
     pub fn ask(&mut self, size: Size, final_size: bool, now: Instant) -> bool {
         if final_size {
+            self.asked_again = false;
             self.fitted = true;
         }
         self.asked
@@ -1351,6 +1380,40 @@ mod tests {
         // A's window, and nothing taken for the user's.
         t.file_shown();
         assert!(t.wants_fit(reports + USER_RESIZING));
+    }
+
+    #[test]
+    fn a_window_that_keeps_its_size_is_not_resized_for_later_files() {
+        let now = t0();
+        let mut t = Tracker::default();
+        t.window_opened(Size::new(800.0, 600.0), now);
+        t.keep_size();
+        t.file_shown();
+        assert!(!t.wants_fit(now));
+        t.size_again();
+        t.file_shown();
+        assert!(!t.wants_fit(now));
+        // Asked for by key: once.
+        t.refit();
+        assert!(t.wants_fit(now));
+        t.ask(Size::new(500.0, 400.0), true, now);
+        t.file_shown();
+        assert!(!t.wants_fit(now));
+        // A new window may be sized again until it is told to keep its size.
+        t.window_opened(Size::new(800.0, 600.0), now);
+        assert!(t.wants_fit(now));
+    }
+
+    #[test]
+    fn a_start_window_that_keeps_its_size_has_room_for_a_file() {
+        assert_eq!(
+            start_window(on(Size::new(1920.0, 1200.0))),
+            Size::new(1100.0, 720.0)
+        );
+        assert_eq!(
+            start_window(on(Size::new(1024.0, 700.0))),
+            Size::new(922.0, 630.0)
+        );
     }
 
     #[test]

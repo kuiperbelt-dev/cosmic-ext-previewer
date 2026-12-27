@@ -336,6 +336,24 @@ impl Player {
         Ok(())
     }
 
+    /// Polls until a video's first picture is in, so its size is known. Sound
+    /// alone, a stream with no picture and `limit` running out end the wait.
+    pub fn wait_for_picture(&mut self, limit: Duration) -> Result<(), String> {
+        let start = std::time::Instant::now();
+        while !self.audio_only && self.frame.is_none() && start.elapsed() < limit {
+            self.poll()?;
+            let (changed, current, _) = self.pipeline.state(gst::ClockTime::ZERO);
+            let prerolled = changed.is_ok() && current >= gst::State::Paused;
+            if self.state == PlayState::Ended
+                || (prerolled && self.pipeline.property::<i32>("n-video") == 0)
+            {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        Ok(())
+    }
+
     /// Pauses a playing stream, resumes a paused one, restarts an ended one.
     pub fn toggle(&mut self) {
         match self.state {
@@ -551,6 +569,19 @@ mod tests {
         pump(&mut p, "duration", |p| p.duration.is_some());
         let d = p.duration.unwrap().as_secs_f32();
         assert!((1.8..2.3).contains(&d), "duration {d}");
+    }
+
+    #[test]
+    fn a_videos_size_can_be_waited_for_and_sound_has_none_to_wait_for() {
+        let mut p = open_silent("test-video.webm");
+        p.wait_for_picture(TIMEOUT).unwrap();
+        let f = p.frame.as_ref().expect("a first picture");
+        assert_eq!((f.width, f.height), (320, 180));
+        let mut p = open_silent("test-audio.ogg");
+        let start = Instant::now();
+        p.wait_for_picture(TIMEOUT).unwrap();
+        assert!(start.elapsed() < TIMEOUT / 2, "waited for a picture that never comes");
+        assert!(p.frame.is_none());
     }
 
     #[test]
