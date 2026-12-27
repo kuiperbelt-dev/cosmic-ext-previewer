@@ -10,6 +10,7 @@ use std::ffi::OsString;
 use std::os::unix::ffi::OsStringExt;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use tokio::sync::mpsc;
 use zbus::interface;
 
@@ -27,6 +28,14 @@ pub fn set_shown(path: Option<&Path>) {
     }
 }
 
+/// Whether this process's overlay has the keyboard, as `HasKeyboard`
+/// answers it.
+static HAS_KEYBOARD: AtomicBool = AtomicBool::new(false);
+
+pub fn set_has_keyboard(has: bool) {
+    HAS_KEYBOARD.store(has, Ordering::Relaxed);
+}
+
 pub struct QuickPreviewInterface {
     tx: mpsc::Sender<()>,
 }
@@ -37,6 +46,12 @@ impl QuickPreviewInterface {
     /// Close the quick preview window.
     async fn close(&self) {
         let _ = self.tx.send(()).await;
+    }
+
+    /// Whether the preview floats and has the keyboard. It is not a
+    /// toplevel, so the compositor's focused app stays the one under it.
+    async fn has_keyboard(&self) -> bool {
+        HAS_KEYBOARD.load(Ordering::Relaxed)
     }
 
     /// The path of the file in the window, as bytes; empty when none.
@@ -50,15 +65,35 @@ impl QuickPreviewInterface {
     }
 }
 
-/// The file the open quick preview window shows; None when there is no such
-/// window or it does not say.
-pub async fn shown(conn: &zbus::Connection) -> Option<PathBuf> {
+/// What the open quick preview window says of itself.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Shown {
+    pub file: PathBuf,
+    /// The floating preview has the keyboard.
+    pub has_keyboard: bool,
+}
+
+/// The open quick preview window; None when there is no such window or it
+/// does not say what it shows.
+pub async fn shown(conn: &zbus::Connection) -> Option<Shown> {
     let proxy = proxy(conn, BUS_NAME, OBJECT_PATH, INTERFACE_NAME)
         .await
         .ok()?;
-    let no_start = zbus::proxy::MethodFlags::NoAutoStart.into();
-    let bytes: Vec<u8> = proxy.call_with_flags("Shown", no_start, &()).await.ok()??;
-    (!bytes.is_empty()).then(|| PathBuf::from(OsString::from_vec(bytes)))
+    let no_start = zbus::proxy::MethodFlags::NoAutoStart;
+    let bytes: Vec<u8> = proxy.call_with_flags("Shown", no_start.into(), &()).await.ok()??;
+    if bytes.is_empty() {
+        return None;
+    }
+    let has_keyboard = proxy
+        .call_with_flags("HasKeyboard", no_start.into(), &())
+        .await
+        .ok()
+        .flatten()
+        .unwrap_or(false);
+    Some(Shown {
+        file: PathBuf::from(OsString::from_vec(bytes)),
+        has_keyboard,
+    })
 }
 
 /// Waits until a window told to close has let go of its name, so that the
@@ -228,10 +263,14 @@ mod tests {
         assert_eq!(got.ok().flatten(), Some(()));
 
         set_shown(Some(Path::new("/made-up/a b.pdf")));
-        assert_eq!(
-            shown(&caller).await,
-            Some(PathBuf::from("/made-up/a b.pdf"))
-        );
+        let open = |has_keyboard| Shown {
+            file: PathBuf::from("/made-up/a b.pdf"),
+            has_keyboard,
+        };
+        assert_eq!(shown(&caller).await, Some(open(false)));
+        set_has_keyboard(true);
+        assert_eq!(shown(&caller).await, Some(open(true)));
+        set_has_keyboard(false);
         set_shown(None);
         assert_eq!(shown(&caller).await, None);
 

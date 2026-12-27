@@ -20,6 +20,8 @@ use crate::viewers::{
 };
 use crate::window_fit::{self, Chrome, ContentSize};
 use crate::zoom_view;
+use cosmic::iced::event::PlatformSpecific;
+use cosmic::iced::event::wayland::{self, LayerEvent};
 use cosmic::app::{ApplicationExt, Task};
 use cosmic::iced::alignment::{Horizontal, Vertical};
 use cosmic::iced::event::{self, Event, Status};
@@ -39,6 +41,9 @@ pub struct Flags {
     /// `--quick-preview`: standalone, plus the quick preview close call (Alt+Space
     /// again closes the window).
     pub quick_preview: bool,
+    /// The quick preview floats: no main window, the file opens in a window
+    /// of the app's own, which is the overlay (see [`crate::overlay`]).
+    pub floating: bool,
 }
 
 /// The file a window opens on, chosen before the window exists so the
@@ -379,6 +384,8 @@ pub enum Message {
     /// A method call or window event stepped through the dbus session
     /// state machine.
     DbusCmd(Cmd),
+    /// The overlay took or lost the keyboard.
+    OverlayKeyboard(bool),
     /// The dbus service connected and owns its bus name; carries the
     /// emitter for Closed/Next/Prev signal emission.
     DbusConnected(SignalEmitter<'static>),
@@ -1417,6 +1424,12 @@ fn window_message(event: Event, _status: Status, id: window::Id) -> Option<Messa
         Event::Window(window::Event::Rescaled(scale)) => Some(Message::WindowScale(scale)),
         Event::Window(window::Event::Resized(size)) => Some(Message::WindowResized(id, size)),
         Event::Window(window::Event::Focused) => Some(Message::Focused),
+        // The overlay is not a toplevel: only this tells whether a press of
+        // the quick preview key was made in it.
+        Event::PlatformSpecific(PlatformSpecific::Wayland(wayland::Event::Layer(
+            change @ (LayerEvent::Focused | LayerEvent::Unfocused),
+            ..,
+        ))) => Some(Message::OverlayKeyboard(change == LayerEvent::Focused)),
         // X11 reports a drop here; Wayland through the start window's own
         // drop target.
         Event::Window(window::Event::FileDropped(paths)) => Some(Message::OpenPaths(paths)),
@@ -1445,8 +1458,11 @@ pub struct App {
     dbus_service: bool,
     dbus_session: dbus::Session,
     dbus_emitter: Option<SignalEmitter<'static>>,
-    /// Window opened on the first `ShowFile`; cleared when it closes.
-    dbus_window: Option<window::Id>,
+    /// The quick preview floats (see [`Flags::floating`]).
+    floating: bool,
+    /// The window the app opened itself, for the floating quick preview or on
+    /// the service's first `ShowFile`; cleared when it closes.
+    own_window: Option<window::Id>,
     /// Whose window resizes were whose, and whether the file on show may
     /// still size the window.
     fit: window_fit::Tracker,
@@ -1655,9 +1671,10 @@ impl Application for App {
             drag: DragTracker::default(),
             quick_preview: flags.quick_preview,
             dbus_service: flags.dbus_service,
+            floating: flags.floating,
             dbus_session: dbus::Session::default(),
             dbus_emitter: None,
-            dbus_window: None,
+            own_window: None,
             fit: window_fit::Tracker::default(),
             window_ready: false,
             fresh_window: true,
@@ -1699,16 +1716,23 @@ impl Application for App {
         app.fit.file_shown();
         // Service mode starts windowless: the preview window is created on
         // the first ShowFile, so there is no title to set yet.
-        let title_task = if app.dbus_service {
-            Task::none()
-        } else {
-            let title = window_title(path.as_deref());
-            let id = app.core.main_window_id().unwrap_or(window::Id::RESERVED);
-            app.set_header_title(title.clone());
-            app.set_window_title(title, id)
+        let task = match path {
+            Some(path) if app.floating => {
+                let spawn = app.open_own_window(&path);
+                app.set_viewport(app.created);
+                Task::batch([spawn, app.shown_file_tasks(&path)])
+            }
+            _ if app.dbus_service => app.viewer_load_task(),
+            _ => {
+                let title = window_title(path.as_deref());
+                let id = app.core.main_window_id().unwrap_or(window::Id::RESERVED);
+                app.set_header_title(title.clone());
+                let title_task = app.set_window_title(title, id);
+                Task::batch([app.viewer_load_task(), title_task])
+            }
         };
-        let task = Task::batch([app.viewer_load_task(), app.card_task()]);
-        (app, Task::batch([task, title_task]))
+        let card = app.card_task();
+        (app, Task::batch([task, card]))
     }
 
     fn update(&mut self, message: Message) -> Task<Message> {
@@ -1782,9 +1806,9 @@ impl Application for App {
             return Some(Message::MeasuringClosed(id));
         }
         if self.dbus_service {
-            return (self.dbus_window == Some(id)).then(|| Message::DbusCmd(Cmd::WindowClosed));
+            return (self.own_window == Some(id)).then(|| Message::DbusCmd(Cmd::WindowClosed));
         }
-        (self.core.main_window_id() == Some(id)).then_some(Message::Close)
+        (self.window_id() == Some(id)).then_some(Message::Close)
     }
 
     fn on_window_resize(&mut self, id: window::Id, width: f32, height: f32) {
@@ -2037,9 +2061,15 @@ impl App {
         }
     }
 
+    /// Whether the file shows in a window of the app's own rather than
+    /// libcosmic's main window.
+    fn has_own_window(&self) -> bool {
+        self.dbus_service || self.floating
+    }
+
     /// The margins libcosmic's main window puts left and right of the view.
     fn side_margins(&self) -> f32 {
-        if self.dbus_service {
+        if self.has_own_window() {
             0.0
         } else {
             2.0 * window_fit::TEMPLATE_PADDING
@@ -2070,7 +2100,7 @@ impl App {
                     // thread may still be using it, which crashes.
                     end_process();
                 }
-                match self.dbus_window.or(self.core.main_window_id()) {
+                match self.own_window.or(self.core.main_window_id()) {
                     Some(id) => self.close_window(id),
                     None => Task::none(),
                 }
@@ -2196,8 +2226,9 @@ impl App {
             }),
             Message::OpenDialog => {
                 self.menu_open = false;
-                // The service shows what its caller asks for.
-                if self.dbus_service {
+                // The service shows what its caller asks for, and a file
+                // chooser would open under the floating preview.
+                if self.has_own_window() {
                     Task::none()
                 } else {
                     start::choose_file()
@@ -2221,6 +2252,10 @@ impl App {
                 if let Some(switch) = &mut self.quick_switch {
                     switch.use_key(&key);
                 }
+                Task::none()
+            }
+            Message::OverlayKeyboard(has) => {
+                crate::quick_preview::toggle::set_has_keyboard(has);
                 Task::none()
             }
             Message::Focused => {
@@ -2863,7 +2898,7 @@ impl App {
             Message::DbusCmd(cmd) => {
                 let mut close_measuring = Task::none();
                 if matches!(cmd, Cmd::WindowClosed) {
-                    self.dbus_window = None;
+                    self.own_window = None;
                     self.window_ready = false;
                     release_viewer(&mut self.active);
                     if let Some(id) = self.measuring.take() {
@@ -2895,7 +2930,7 @@ impl App {
                     Out::OpenOrReplace(uri) => self.dbus_open(&uri),
                     Out::CloseWindow => {
                         release_viewer(&mut self.active);
-                        match self.dbus_window {
+                        match self.own_window {
                             Some(id) => self.close_window(id),
                             None => Task::none(),
                         }
@@ -2905,7 +2940,7 @@ impl App {
                             return Task::none();
                         };
                         // Exit only after the signal is on the bus.
-                        let exit = self.dbus_service && self.dbus_window.is_none();
+                        let exit = self.dbus_service && self.own_window.is_none();
                         cosmic::task::future(async move {
                             let _ = dbus::PreviewerInterface::closed(&emitter).await;
                             if exit {
@@ -2951,7 +2986,7 @@ impl App {
             Message::DbusExit => {
                 // Stale-exit guard: a ShowFile racing in ahead of the Closed
                 // emit re-opened a window; don't kill the new session.
-                if self.dbus_window.is_none() {
+                if self.own_window.is_none() {
                     end_process();
                 }
                 Task::none()
@@ -2964,7 +2999,7 @@ impl App {
     /// The window to address for title/pane operations: the service window
     /// when it exists, else the main (standalone) window.
     fn window_id(&self) -> Option<window::Id> {
-        self.dbus_window.or(self.core.main_window_id())
+        self.own_window.or(self.core.main_window_id())
     }
 
     /// The pixels a page has in this window, under the header bar and above
@@ -3460,32 +3495,38 @@ impl App {
         };
         // Headless-safe: window creation failures surface as events, not
         // panics; the service stays up either way.
-        if self.dbus_window.is_none() {
+        if self.own_window.is_none() {
             self.show_file(&path);
-            await_picture(&mut self.active, &path);
-            self.overlay = overlay::available();
-            self.created = opening_size(
-                &self.active,
-                self.screen.monitor.map(|monitor| window_fit::memory::Seen {
-                    monitor,
-                    scale: self.px_per_unit(),
-                }),
-                !self.overlay && crate::wayland_session(),
-            );
-            self.window_size = self.created;
-            let spawn = if self.overlay {
-                let id = window::Id::unique();
-                self.dbus_window = Some(id);
-                overlay::open(id, self.created, self.core.scale_factor())
-            } else {
-                let (id, spawn) = window::open(dbus_window_settings(self.created));
-                self.dbus_window = Some(id);
-                spawn.map(|_| cosmic::Action::from(Message::None))
-            };
+            let spawn = self.open_own_window(&path);
             let open = self.shown_file_tasks(&path);
             return Task::batch([spawn, open]);
         }
         self.activate_path(&path)
+    }
+
+    /// Creates the app's own window for the file on show: the overlay where
+    /// one is offered, else an ordinary window.
+    fn open_own_window(&mut self, path: &Path) -> Task<Message> {
+        await_picture(&mut self.active, path);
+        self.overlay = overlay::available();
+        self.created = opening_size(
+            &self.active,
+            self.screen.monitor.map(|monitor| window_fit::memory::Seen {
+                monitor,
+                scale: self.px_per_unit(),
+            }),
+            !self.overlay && crate::wayland_session(),
+        );
+        self.window_size = self.created;
+        if self.overlay {
+            let id = window::Id::unique();
+            self.own_window = Some(id);
+            overlay::open(id, self.created, self.core.scale_factor())
+        } else {
+            let (id, spawn) = window::open(dbus_window_settings(self.created));
+            self.own_window = Some(id);
+            spawn.map(|_| cosmic::Action::from(Message::None))
+        }
     }
 
     fn view_text<'a>(&self, state: &'a text::State) -> Element<'a, Message> {
@@ -4766,6 +4807,7 @@ mod tests {
             opening: Opening::new(None),
             dbus_service: true,
             quick_preview: false,
+            floating: false,
         };
         App::init(cosmic::app::Core::default(), flags).0
     }
@@ -4779,6 +4821,7 @@ mod tests {
             opening: Opening::new(None),
             dbus_service: false,
             quick_preview: false,
+            floating: false,
         };
         let mut app = App::init(cosmic::app::Core::default(), flags).0;
         assert!(matches!(app.active, ActiveViewer::Start));
@@ -4787,6 +4830,35 @@ mod tests {
         let _ = app.update(Message::OpenPaths(vec![file.clone()]));
         assert!(matches!(app.active, ActiveViewer::Text(_)));
         assert_eq!(app.path, Some(file.canonicalize().unwrap()));
+    }
+
+    #[test]
+    fn a_floating_quick_preview_opens_a_window_of_its_own() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        let file = |name: &str| {
+            let path = root.join(name);
+            std::fs::write(&path, name).unwrap();
+            path
+        };
+        let (one, two) = (file("a1.txt"), file("a2.txt"));
+        let flags = |floating| Flags {
+            opening: Opening::selected(vec![one.clone()]),
+            dbus_service: false,
+            quick_preview: true,
+            floating,
+        };
+        let ordinary = App::init(cosmic::app::Core::default(), flags(false)).0;
+        assert_eq!(ordinary.own_window, None);
+        assert_eq!(ordinary.side_margins(), 2.0 * window_fit::TEMPLATE_PADDING);
+
+        let mut app = App::init(cosmic::app::Core::default(), flags(true)).0;
+        let id = app.own_window.expect("its own window");
+        assert_eq!(app.side_margins(), 0.0);
+        assert!(matches!(app.on_close_requested(id), Some(Message::Close)));
+        // The arrows step the folder itself; no D-Bus caller does it.
+        let _ = app.update(Message::Navigate(1));
+        assert_eq!(app.path.as_deref(), Some(two.as_path()));
     }
 
     #[test]

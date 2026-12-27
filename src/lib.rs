@@ -243,6 +243,7 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     // The file is opened before the window, so the window is created at
     // the file's size.
+    let floating = matches!(args, Args::QuickPreview) && overlay::available();
     let (opening, dbus_service, quick_preview) = match args {
         Args::Start => (app::Opening::new(None), false, false),
         Args::Standalone(path) => (app::Opening::new(Some(path)), false, false),
@@ -265,11 +266,12 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .max_width(window_fit::MAX_WINDOW.width)
                 .max_height(window_fit::MAX_WINDOW.height),
         )
-        .no_main_window(dbus_service);
+        .no_main_window(dbus_service || floating);
     let flags = app::Flags {
         opening,
         dbus_service,
         quick_preview,
+        floating,
     };
     cosmic::app::run::<app::App>(settings, flags)?;
     Ok(())

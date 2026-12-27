@@ -120,7 +120,7 @@ pub fn run() -> Vec<PathBuf> {
 /// Files on the file it shows; another file selected there takes its place.
 fn run_with<D: Desktop>(
     sextant_handled: impl FnOnce() -> bool,
-    shown: impl FnOnce() -> Option<PathBuf>,
+    shown: impl FnOnce() -> Option<toggle::Shown>,
     close_open: impl FnOnce() -> zbus::Result<bool>,
     connect: impl FnOnce() -> Result<D, String>,
 ) -> Vec<PathBuf> {
@@ -140,7 +140,9 @@ fn run_with<D: Desktop>(
         }
         None => false,
     };
-    if shown.is_none() && close() {
+    // Ctrl+C would land in a floating preview that has the keyboard.
+    let in_the_preview = shown.as_ref().is_some_and(|open| open.has_keyboard);
+    if (shown.is_none() || in_the_preview) && close() {
         trace("closed the open preview window");
         return Vec::new();
     }
@@ -168,7 +170,7 @@ fn run_with<D: Desktop>(
         return Vec::new();
     }
     let real = |p: &PathBuf| std::fs::canonicalize(p).unwrap_or_else(|_| p.clone());
-    let same = paths.iter().any(|p| real(p) == real(&shown));
+    let same = paths.iter().any(|p| real(p) == real(&shown.file));
     close();
     if same {
         return Vec::new();
@@ -177,7 +179,7 @@ fn run_with<D: Desktop>(
     paths
 }
 
-fn shown_by_open_window() -> Option<PathBuf> {
+fn shown_by_open_window() -> Option<toggle::Shown> {
     on_session_bus(async |conn| Ok(toggle::shown(&conn).await))
         .ok()
         .flatten()
@@ -390,7 +392,12 @@ mod tests {
                 steps.borrow_mut().push("sextant".into());
                 sextant
             },
-            || shown.map(Path::to_path_buf),
+            || {
+                shown.map(|file| toggle::Shown {
+                    file: file.to_path_buf(),
+                    has_keyboard: false,
+                })
+            },
             || {
                 steps.borrow_mut().push("toggle".into());
                 toggle.ok_or(zbus::Error::Failure("no bus".into()))
@@ -470,6 +477,30 @@ mod tests {
         let (out, steps, _) = press(elsewhere);
         assert_eq!(out, Vec::<PathBuf>::new());
         assert!(!steps.contains(&"toggle".to_string()), "it stays open");
+    }
+
+    #[test]
+    fn a_key_in_the_floating_preview_closes_it_and_copies_nothing() {
+        // The floating preview is no toplevel: Files still looks focused.
+        let calls = std::cell::RefCell::new(Vec::<&str>::new());
+        let mut d = files_with(b"");
+        let out = run_with(
+            || false,
+            || {
+                Some(toggle::Shown {
+                    file: "/made-up/a.txt".into(),
+                    has_keyboard: true,
+                })
+            },
+            || {
+                calls.borrow_mut().push("close");
+                Ok(true)
+            },
+            || Ok::<_, String>(&mut d),
+        );
+        assert_eq!(out, Vec::<PathBuf>::new());
+        assert_eq!(calls.into_inner(), ["close"]);
+        assert_eq!(d.calls, Vec::<String>::new());
     }
 
     #[test]
