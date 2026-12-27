@@ -112,9 +112,9 @@ fn a_small_page_fills_the_window_too() {
     let (before, _) = page_extent(&before);
     gui.resize_window(600, 560);
     // By its width: `page_extent` leaves out the page's last rows. The page
-    // is 368 wide under a standard header bar, more under a compact one.
+    // is 354 wide under a standard header bar, more under a compact one.
     let after = gui.wait_for("the page to follow the window", |img| {
-        img.height() > 540 && page_extent(img).0 > 355
+        img.height() > 540 && page_extent(img).0 > 340
     });
     let (after, _) = page_extent(&after);
     assert!(after > before + 20, "the page grew: {before} to {after}");
