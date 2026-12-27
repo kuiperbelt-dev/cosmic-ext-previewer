@@ -151,11 +151,30 @@
     <release version="0.2.7" date="2026-12-26">
       <description>
         <ul>
-          <li>Keyboard shortcuts and About open beside the file when the window has room</li>
+          <li>Keyboard shortcuts and About open beside the file when the window has room, and over it when not</li>
           <li>The menu shows the keys for Open… and Keyboard shortcuts…</li>
           <li>The window without a file has a new layout</li>
           <li>Keyboard shortcuts and About no longer stay on screen after you close them</li>
           <li>About has a link to send feedback</li>
+          <li>Text and CSV files saved by Windows programs are shown to the end, with their accents</li>
+          <li>On Wayland the window no longer grows off the screen: it keeps its size, and the next file is fitted into it</li>
+          <li>Documents turn pages with the mouse wheel, Page Up and Page Down, and buttons under the page</li>
+          <li>Video and sound have a play button, a progress bar you can click and drag, and a mute button. A click on the picture pauses</li>
+          <li>F11 fills the screen from every window</li>
+          <li>Photos zoom with the wheel at the pointer and move when dragged; a double click shows full size. + and - count from the size you see</li>
+          <li>The arrows follow the order of COSMIC Files, skip hidden files, and stay within several selected files</li>
+          <li>Alt+Space on another file shows that file; it closes the preview only on the file shown or in the preview itself</li>
+          <li>The play, mute and page buttons are easy to hit with Compact density too</li>
+          <li>The menu and a right click offer Open in the file's app, Open with…, Show in Files and Copy</li>
+          <li>Text can be selected and copied, and a copy stays after the preview closes</li>
+          <li>A file that is slow to open shows its name at once and a spinner, and Esc works while it loads</li>
+          <li>The window without a file offers to turn on Alt+Space, and then says how to use it</li>
+          <li>A file without a preview shows its icon, what it is, why, and a button that opens it in its app</li>
+          <li>A PDF with a password asks for it</li>
+          <li>A picture or PDF with the wrong ending is shown for what it is</li>
+          <li>Sizes read KB and dates say Today and Yesterday, as in Files</li>
+          <li>Long lines wrap inside words, and see-through pictures get a gray behind them</li>
+          <li>In a light theme, code comments are readable, and code blocks and 3D models are light</li>
         </ul>
       </description>
     </release>
