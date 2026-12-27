@@ -80,7 +80,10 @@ pub async fn shown(conn: &zbus::Connection) -> Option<Shown> {
         .await
         .ok()?;
     let no_start = zbus::proxy::MethodFlags::NoAutoStart;
-    let bytes: Vec<u8> = proxy.call_with_flags("Shown", no_start.into(), &()).await.ok()??;
+    let bytes: Vec<u8> = proxy
+        .call_with_flags("Shown", no_start.into(), &())
+        .await
+        .ok()??;
     if bytes.is_empty() {
         return None;
     }
