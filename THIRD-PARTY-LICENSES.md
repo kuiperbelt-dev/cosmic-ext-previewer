@@ -231,8 +231,12 @@ Fonts built into the program: Open Sans and Noto Sans Mono (license texts under 
 | iced_wgpu | 0.14.0 | MIT | [b02a8907c034](#text-b02a8907c034) |
 | iced_widget | 0.14.2 | MIT | [b02a8907c034](#text-b02a8907c034) |
 | iced_winit | 0.14.0 | MIT | [b02a8907c034](#text-b02a8907c034) |
+| icu_collator | 2.3.0 | Unicode-3.0 | [cde87abe221f](#text-cde87abe221f) |
+| icu_collator_data | 2.3.0 | Unicode-3.0 | [cde87abe221f](#text-cde87abe221f) |
 | icu_collections | 2.3.0 | Unicode-3.0 | [cde87abe221f](#text-cde87abe221f) |
 | icu_locale_core | 2.3.0 | Unicode-3.0 | [cde87abe221f](#text-cde87abe221f) |
+| icu_locale_fallback | 2.3.0 | Unicode-3.0 | [cde87abe221f](#text-cde87abe221f) |
+| icu_locale_fallback_data | 2.3.0 | Unicode-3.0 | [cde87abe221f](#text-cde87abe221f) |
 | icu_normalizer | 2.3.0 | Unicode-3.0 | [cde87abe221f](#text-cde87abe221f) |
 | icu_normalizer_data | 2.3.0 | Unicode-3.0 | [cde87abe221f](#text-cde87abe221f) |
 | icu_properties | 2.3.0 | Unicode-3.0 | [cde87abe221f](#text-cde87abe221f) |
@@ -496,8 +500,10 @@ Fonts built into the program: Open Sans and Noto Sans Mono (license texts under 
 | unicode-width | 0.2.2 | MIT OR Apache-2.0 | [954f335b8baf](#text-954f335b8baf), [033a9383ff21](#text-033a9383ff21) |
 | url | 2.5.8 | MIT OR Apache-2.0 | [954f335b8baf](#text-954f335b8baf), [7a8093fb4a93](#text-7a8093fb4a93) |
 | usvg | 0.45.1 | Apache-2.0 OR MIT | [4bf96504d6e8](#text-4bf96504d6e8), [bf23df5f4fa1](#text-bf23df5f4fa1) |
+| utf16_iter | 1.1.0 | Apache-2.0 OR MIT | [283ea6cc2997](#text-283ea6cc2997), [7dc2f6402447](#text-7dc2f6402447) |
 | utf16string | 0.2.0 | MIT OR Apache-2.0 | [954f335b8baf](#text-954f335b8baf), [d97fd1ec49fc](#text-d97fd1ec49fc) |
 | utf8_iter | 1.0.4 | Apache-2.0 OR MIT | [283ea6cc2997](#text-283ea6cc2997), [7dc2f6402447](#text-7dc2f6402447) |
+| utf_types | 1.0.0 | Apache-2.0 OR MIT | [283ea6cc2997](#text-283ea6cc2997), [7dc2f6402447](#text-7dc2f6402447) |
 | uuid | 1.24.1 | Apache-2.0 OR MIT | [954f335b8baf](#text-954f335b8baf), [11cd7e6caed4](#text-11cd7e6caed4) |
 | v_frame | 0.3.9 | BSD-2-Clause | [615e13b59408](#text-615e13b59408) |
 | vecmath | 1.0.0 | MIT | [c7766d2e29f8](#text-c7766d2e29f8) |
@@ -529,6 +535,7 @@ Fonts built into the program: Open Sans and Noto Sans Mono (license texts under 
 | winit-x11 | 0.31.0-beta.2 | Apache-2.0 | [6dc0e068dcf3](#text-6dc0e068dcf3) |
 | winnow | 1.0.4 | MIT | [8793aa4141de](#text-8793aa4141de) |
 | woofwoof | 1.0.2 | MIT OR Apache-2.0 | [d78e801ffbd8](#text-d78e801ffbd8), [cbf56c12ca10](#text-cbf56c12ca10), [4113977f3587](#text-4113977f3587) |
+| write16 | 1.0.0 | Apache-2.0 OR MIT | [283ea6cc2997](#text-283ea6cc2997), [7dc2f6402447](#text-7dc2f6402447) |
 | writeable | 0.6.4 | Unicode-3.0 | [cde87abe221f](#text-cde87abe221f) |
 | x11-dl | 2.21.0 | MIT | [30fefc3a7d6a](#text-30fefc3a7d6a) |
 | x11rb | 0.13.2 | MIT OR Apache-2.0 | [283ea6cc2997](#text-283ea6cc2997), [a0b5ebe9ffb2](#text-a0b5ebe9ffb2) |
@@ -4293,7 +4300,7 @@ limitations under the License.
 <a id="text-283ea6cc2997"></a>
 ### Text 283ea6cc2997
 
-Used by: approx 0.5.1, as-raw-xcb-connection 1.0.1, atomic_refcell 0.1.14, codepage 0.1.3, codespan-reporting 0.12.0, encoding_rs 0.8.44, imgref 1.12.2, kurbo 0.10.4, kurbo 0.11.3, lzma-rust2 0.15.8, lzma-rust2 0.16.5, multiversion_no_op 1.0.0, self_cell 1.3.0, sevenz-rust2 0.19.4, static_assertions 1.1.0, sys-locale 0.3.2, tinyvec 1.12.0, tridi-step 3.2.0, unicode-linebreak 0.1.5, utf8_iter 1.0.4, x11rb 0.13.2, x11rb-protocol 0.13.2, zeroize 1.9.2, zeroize_derive 1.5.0, zune-core 0.5.3, zune-jpeg 0.5.15
+Used by: approx 0.5.1, as-raw-xcb-connection 1.0.1, atomic_refcell 0.1.14, codepage 0.1.3, codespan-reporting 0.12.0, encoding_rs 0.8.44, imgref 1.12.2, kurbo 0.10.4, kurbo 0.11.3, lzma-rust2 0.15.8, lzma-rust2 0.16.5, multiversion_no_op 1.0.0, self_cell 1.3.0, sevenz-rust2 0.19.4, static_assertions 1.1.0, sys-locale 0.3.2, tinyvec 1.12.0, tridi-step 3.2.0, unicode-linebreak 0.1.5, utf16_iter 1.1.0, utf8_iter 1.0.4, utf_types 1.0.0, write16 1.0.0, x11rb 0.13.2, x11rb-protocol 0.13.2, zeroize 1.9.2, zeroize_derive 1.5.0, zune-core 0.5.3, zune-jpeg 0.5.15
 
 ```text
 Apache License
@@ -12318,7 +12325,7 @@ DEALINGS IN THE SOFTWARE.
 <a id="text-7dc2f6402447"></a>
 ### Text 7dc2f6402447
 
-Used by: codepage 0.1.3, encoding_rs 0.8.44, multiversion_no_op 1.0.0, utf8_iter 1.0.4
+Used by: codepage 0.1.3, encoding_rs 0.8.44, multiversion_no_op 1.0.0, utf16_iter 1.1.0, utf8_iter 1.0.4, utf_types 1.0.0, write16 1.0.0
 
 ```text
 Copyright Mozilla Foundation
@@ -20016,7 +20023,7 @@ THE SOFTWARE.
 <a id="text-cde87abe221f"></a>
 ### Text cde87abe221f
 
-Used by: icu_collections 2.3.0, icu_locale_core 2.3.0, icu_normalizer 2.3.0, icu_normalizer_data 2.3.0, icu_properties 2.3.0, icu_properties_data 2.3.0, icu_provider 2.3.0, litemap 0.8.3, potential_utf 0.1.6, tinystr 0.8.4, writeable 0.6.4, yoke 0.8.3, yoke-derive 0.8.2, zerofrom 0.1.8, zerofrom-derive 0.1.7, zerotrie 0.2.5, zerovec 0.11.7, zerovec-derive 0.11.4
+Used by: icu_collator 2.3.0, icu_collator_data 2.3.0, icu_collections 2.3.0, icu_locale_core 2.3.0, icu_locale_fallback 2.3.0, icu_locale_fallback_data 2.3.0, icu_normalizer 2.3.0, icu_normalizer_data 2.3.0, icu_properties 2.3.0, icu_properties_data 2.3.0, icu_provider 2.3.0, litemap 0.8.3, potential_utf 0.1.6, tinystr 0.8.4, writeable 0.6.4, yoke 0.8.3, yoke-derive 0.8.2, zerofrom 0.1.8, zerofrom-derive 0.1.7, zerotrie 0.2.5, zerovec 0.11.7, zerovec-derive 0.11.4
 
 ```text
 UNICODE LICENSE V3

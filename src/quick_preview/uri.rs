@@ -8,20 +8,20 @@ use std::path::PathBuf;
 /// MIME types to read a copied file from, best first.
 pub const PREFERRED_MIMES: [&str; 3] = ["text/uri-list", "text/plain;charset=utf-8", "text/plain"];
 
-/// The first file named by clipboard data of type `mime`. Only `file://`
-/// URIs and absolute paths count; anything else (copied text, remote URIs)
-/// gives None.
-pub fn first_path(mime: &str, data: &[u8]) -> Option<PathBuf> {
-    let text = std::str::from_utf8(data).ok()?;
-    let mut lines = text
+/// The files named by clipboard data of type `mime`, in its order. Only
+/// `file://` URIs and absolute paths count, and the first line decides:
+/// copied text or a remote URI there gives none.
+pub fn paths(mime: &str, data: &[u8]) -> Vec<PathBuf> {
+    let Ok(text) = std::str::from_utf8(data) else {
+        return Vec::new();
+    };
+    let lines = text
         .split(['\r', '\n'])
         .map(str::trim)
         .filter(|l| !l.is_empty());
-    match mime {
-        // RFC 2483: one URI per line, `#` starts a comment line.
-        "text/uri-list" => crate::dbus::uri_to_path(lines.find(|l| !l.starts_with('#'))?),
+    let path = |line: &str| match mime {
+        "text/uri-list" => crate::dbus::uri_to_path(line),
         "text/plain" | "text/plain;charset=utf-8" => {
-            let line = lines.next()?;
             if line.starts_with('/') {
                 Some(PathBuf::from(line))
             } else {
@@ -29,12 +29,24 @@ pub fn first_path(mime: &str, data: &[u8]) -> Option<PathBuf> {
             }
         }
         _ => None,
-    }
+    };
+    // RFC 2483: in a URI list `#` starts a comment line.
+    let mut lines = lines.filter(|l| mime != "text/uri-list" || !l.starts_with('#'));
+    let Some(first) = lines.next().and_then(path) else {
+        return Vec::new();
+    };
+    std::iter::once(first)
+        .chain(lines.filter_map(path))
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn first_path(mime: &str, data: &[u8]) -> Option<PathBuf> {
+        paths(mime, data).into_iter().next()
+    }
 
     #[test]
     fn uri_list_takes_first_of_several() {
@@ -42,6 +54,15 @@ mod tests {
         assert_eq!(
             first_path("text/uri-list", data),
             Some(PathBuf::from("/home/u/a.stl"))
+        );
+    }
+
+    #[test]
+    fn every_selected_file_is_read() {
+        let data = b"file:///a/b.png\r\nfile:///a/c%20d.png\r\n";
+        assert_eq!(
+            paths("text/uri-list", data),
+            [PathBuf::from("/a/b.png"), PathBuf::from("/a/c d.png")]
         );
     }
 

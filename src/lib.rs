@@ -39,12 +39,11 @@ pub mod dbus;
 mod drag_tracker;
 pub mod filetype;
 pub mod keys;
+#[cfg(feature = "media")]
+mod media_bar;
 pub mod mouse_area;
 pub mod overlay;
 mod page_bar;
-mod zoom_view;
-#[cfg(feature = "media")]
-mod media_bar;
 pub mod quick_preview;
 mod quick_switch;
 pub mod registry;
@@ -53,6 +52,7 @@ mod start;
 pub mod thumbnail;
 pub mod viewers;
 pub mod window_fit;
+mod zoom_view;
 
 /// `COSMIC_EXT_PREVIEWER_TRACE=1`: one timestamped line on stderr, with the
 /// time since the first traced line.
@@ -217,7 +217,7 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
     {
         std::process::exit(thumbnail::run(input, output, *size));
     }
-    let quick_preview_path = match &args {
+    let quick_preview_paths = match &args {
         Args::Help => {
             answer!("{}", USAGE.trim_end());
             std::process::exit(0)
@@ -231,18 +231,21 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
                 std::process::exit(1);
             }
         },
-        Args::QuickPreview => match quick_preview::run() {
-            Some(path) => Some(path),
-            None => std::process::exit(0),
-        },
-        _ => None,
+        Args::QuickPreview => {
+            let paths = quick_preview::run();
+            if paths.is_empty() {
+                std::process::exit(0);
+            }
+            paths
+        }
+        _ => Vec::new(),
     };
     // The file is opened before the window, so the window is created at
     // the file's size.
     let (opening, dbus_service, quick_preview) = match args {
         Args::Start => (app::Opening::new(None), false, false),
         Args::Standalone(path) => (app::Opening::new(Some(path)), false, false),
-        Args::QuickPreview => (app::Opening::new(quick_preview_path), false, true),
+        Args::QuickPreview => (app::Opening::selected(quick_preview_paths), false, true),
         // Service mode: no window until the first ShowFile method call.
         Args::Service => (app::Opening::new(None), true, false),
         Args::Thumbnail { .. }

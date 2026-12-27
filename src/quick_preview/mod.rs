@@ -36,21 +36,25 @@ pub trait Desktop {
     fn restore_clipboard(&mut self, plan: RestorePlan);
 }
 
-/// The file selected in COSMIC Files, or None when Files is not focused,
-/// nothing usable was copied, or the copied path does not exist.
-pub fn pick_file(desktop: &mut impl Desktop) -> Option<PathBuf> {
+/// The files selected in COSMIC Files that exist; none when Files is not
+/// focused or nothing usable was copied.
+pub fn pick_files(desktop: &mut impl Desktop) -> Vec<PathBuf> {
     if desktop.focused_app_id().as_deref() != Some(FILES_APP_ID) {
-        return None;
+        return Vec::new();
     }
     let saved = desktop.save_clipboard();
     if let Err(e) = desktop.send_copy() {
         trace(&format!("cannot send Ctrl+C: {e}"));
-        return None;
+        return Vec::new();
     }
     // No new clipboard means Files never copied: the saved one is intact.
-    let (mime, data) = desktop.wait_copied()?;
+    let Some((mime, data)) = desktop.wait_copied() else {
+        return Vec::new();
+    };
     desktop.restore_clipboard(clipboard::restore_plan(saved));
-    uri::first_path(&mime, &data).filter(|p| p.exists())
+    let mut paths = uri::paths(&mime, &data);
+    paths.retain(|p| p.exists());
+    paths
 }
 
 /// The Sextant launcher program.
@@ -94,8 +98,8 @@ fn sextant_handled() -> bool {
 }
 
 /// `--quick-preview`: hand over to Sextant, close an open quick preview
-/// window, or find the file to preview (None: nothing to show, exit quietly).
-pub fn run() -> Option<PathBuf> {
+/// window, or find the files to preview (none: exit quietly).
+pub fn run() -> Vec<PathBuf> {
     trace("start");
     run_with(sextant_handled, close_open_window, || {
         wayland::WaylandDesktop::connect(true)
@@ -112,15 +116,15 @@ fn run_with<D: Desktop>(
     sextant_handled: impl FnOnce() -> bool,
     close_open: impl FnOnce() -> zbus::Result<bool>,
     connect: impl FnOnce() -> Result<D, String>,
-) -> Option<PathBuf> {
+) -> Vec<PathBuf> {
     if sextant_handled() {
         trace("Sextant is showing and took the key");
-        return None;
+        return Vec::new();
     }
     match close_open() {
         Ok(true) => {
             trace("closed the open quick preview window");
-            return None;
+            return Vec::new();
         }
         Ok(false) => {}
         // Without a session bus there is no toggle, but preview still works.
@@ -130,12 +134,12 @@ fn run_with<D: Desktop>(
         Ok(d) => d,
         Err(e) => {
             say!("cosmic-ext-previewer: {e}");
-            return None;
+            return Vec::new();
         }
     };
-    let path = pick_file(&mut desktop);
-    trace(&format!("preview {path:?}"));
-    path
+    let paths = pick_files(&mut desktop);
+    trace(&format!("preview {paths:?}"));
+    paths
 }
 
 fn close_open_window() -> zbus::Result<bool> {
@@ -227,7 +231,7 @@ mod tests {
                 focused: focused.map(String::from),
                 ..Fake::default()
             };
-            assert_eq!(pick_file(&mut d), None);
+            assert_eq!(pick_files(&mut d), Vec::<PathBuf>::new());
             assert_eq!(d.calls, ["focus"], "{focused:?}");
         }
     }
@@ -245,7 +249,7 @@ mod tests {
             b.display()
         );
         let mut d = files_with(list.as_bytes());
-        assert_eq!(pick_file(&mut d), Some(a));
+        assert_eq!(pick_files(&mut d), [a, b]);
         assert_eq!(d.calls, ["focus", "save", "copy", "wait", "restore"]);
         assert_eq!(
             d.restored,
@@ -263,21 +267,21 @@ mod tests {
         std::fs::write(&a, b"x").unwrap();
         let mut d = files_with(format!("file://{}\r\n", a.display()).as_bytes());
         d.saved = None;
-        assert_eq!(pick_file(&mut d), Some(a));
+        assert_eq!(pick_files(&mut d), [a]);
         assert_eq!(d.restored, Some(RestorePlan::Clear(ClearReason::WasEmpty)));
     }
 
     #[test]
     fn nothing_selected_still_restores_and_opens_nothing() {
         let mut d = files_with(b"");
-        assert_eq!(pick_file(&mut d), None);
+        assert_eq!(pick_files(&mut d), Vec::<PathBuf>::new());
         assert!(d.calls.contains(&"restore".to_string()));
     }
 
     #[test]
     fn missing_file_opens_nothing() {
         let mut d = files_with(b"file:///nonexistent/quick_preview/x.stl\r\n");
-        assert_eq!(pick_file(&mut d), None);
+        assert_eq!(pick_files(&mut d), Vec::<PathBuf>::new());
         assert!(d.calls.contains(&"restore".to_string()));
     }
 
@@ -285,7 +289,7 @@ mod tests {
     fn no_copy_seen_leaves_the_clipboard_alone() {
         let mut d = files_with(b"");
         d.copied = None;
-        assert_eq!(pick_file(&mut d), None);
+        assert_eq!(pick_files(&mut d), Vec::<PathBuf>::new());
         assert_eq!(d.calls, ["focus", "save", "copy", "wait"]);
     }
 
@@ -293,7 +297,7 @@ mod tests {
     fn failed_key_injection_stops_before_waiting() {
         let mut d = files_with(b"");
         d.copy_fails = true;
-        assert_eq!(pick_file(&mut d), None);
+        assert_eq!(pick_files(&mut d), Vec::<PathBuf>::new());
         assert_eq!(d.calls, ["focus", "save", "copy"]);
     }
 
@@ -319,7 +323,7 @@ mod tests {
         sextant: bool,
         toggle: Option<bool>,
         mut d: Fake,
-    ) -> (Option<PathBuf>, Vec<String>, Vec<String>) {
+    ) -> (Vec<PathBuf>, Vec<String>, Vec<String>) {
         let steps = std::cell::RefCell::new(Vec::<String>::new());
         let out = run_with(
             || {
@@ -341,7 +345,7 @@ mod tests {
     #[test]
     fn sextant_handling_it_touches_nothing_else() {
         let (out, steps, _) = flow(true, Some(false), files_with(b""));
-        assert_eq!(out, None);
+        assert_eq!(out, Vec::<PathBuf>::new());
         assert_eq!(steps, ["sextant"]);
     }
 
@@ -352,7 +356,7 @@ mod tests {
         std::fs::write(&a, b"x").unwrap();
         let d = files_with(format!("file://{}\r\n", a.display()).as_bytes());
         let (out, steps, calls) = flow(false, Some(false), d);
-        assert_eq!(out, Some(a));
+        assert_eq!(out, [a]);
         assert_eq!(steps, ["sextant", "toggle", "connect"]);
         assert_eq!(calls, ["focus", "save", "copy", "wait", "restore"]);
     }
@@ -360,7 +364,7 @@ mod tests {
     #[test]
     fn open_preview_is_still_closed_when_sextant_is_hidden() {
         let (out, steps, _) = flow(false, Some(true), files_with(b""));
-        assert_eq!(out, None);
+        assert_eq!(out, Vec::<PathBuf>::new());
         assert_eq!(steps, ["sextant", "toggle"]);
     }
 

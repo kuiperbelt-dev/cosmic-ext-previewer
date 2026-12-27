@@ -165,7 +165,7 @@ The menu in the header bar holds **Open…**, the **Quick preview** switch (COSM
 
 ## Moving through a folder
 
-Up and Down show the previous and next file in the same folder. Page Up and Page Down jump five files (in a PDF or a converted document they turn the page), and do nothing when fewer than five are left. Files are in name order, with capital letters before small ones, and hidden files are included. Folders are skipped.
+Up and Down show the previous and next file in the same folder. Page Up and Page Down jump five files (in a PDF or a converted document they turn the page), and do nothing when fewer than five are left. Files come in the order COSMIC Files lists them by name: by your language's rules, with numbers by their value. Hidden files are skipped unless the one shown is hidden. Folders are skipped. With several files selected or dropped together, the keys stay within those.
 
 They work in the floating preview too, unless the program that opened it steps through the files itself.
 

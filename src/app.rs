@@ -45,11 +45,20 @@ pub struct Opening {
     path: Option<PathBuf>,
     registry: Registry,
     active: ActiveViewer,
+    /// Several files picked together, which the arrows then stay within.
+    selection: Vec<PathBuf>,
     /// The size to create the window at.
     pub size: cosmic::iced::Size,
 }
 
 impl Opening {
+    /// Shows the first of the files selected together.
+    pub fn selected(paths: Vec<PathBuf>) -> Self {
+        let mut opening = Self::new(paths.first().cloned());
+        opening.selection = sorted_selection(&paths);
+        opening
+    }
+
     /// Chooses the viewer for `path` (a missing file shows an info card)
     /// and sizes a window for it on the display the previewer last saw.
     pub fn new(path: Option<PathBuf>) -> Self {
@@ -73,6 +82,7 @@ impl Opening {
             path,
             registry,
             active,
+            selection: Vec::new(),
             size,
         }
     }
@@ -1066,6 +1076,20 @@ fn file_name_or(path: &Path, fallback: &str) -> String {
     )
 }
 
+/// `paths` in the order the arrows step through them, when there is more
+/// than one.
+fn sorted_selection(paths: &[PathBuf]) -> Vec<PathBuf> {
+    if paths.len() < 2 {
+        return Vec::new();
+    }
+    let mut paths: Vec<PathBuf> = paths
+        .iter()
+        .map(|p| std::fs::canonicalize(p).unwrap_or_else(|_| p.clone()))
+        .collect();
+    paths.sort_by(|a, b| keys::order(a, b));
+    paths
+}
+
 /// Window title for the given path: the file name, or the app name when
 /// no file is loaded. Used for both the standalone window title and the
 /// service window's CSD header bar.
@@ -1295,6 +1319,9 @@ pub struct App {
     /// 0 its top, 1 its bottom.
     #[cfg(feature = "pdf")]
     pdf_land: Option<f32>,
+    /// Files picked together, in order; the arrows stay within them while
+    /// one of them shows.
+    selection: Vec<PathBuf>,
     /// The page the drawer shows, while it is open.
     drawer: Option<Drawer>,
     /// The header bar's menu is open.
@@ -1411,6 +1438,7 @@ impl Application for App {
             path,
             registry,
             active,
+            selection,
             size: created,
         } = flags.opening;
         // Without a navigation bar, this keeps the content's margin the same on
@@ -1460,6 +1488,7 @@ impl Application for App {
             wheel: page_bar::Wheel::default(),
             #[cfg(feature = "pdf")]
             pdf_land: None,
+            selection,
             drawer: None,
             menu_open: false,
             about: about::about(),
@@ -1800,6 +1829,7 @@ impl App {
             Message::OpenPaths(paths) => match paths.first() {
                 Some(path) if !self.dbus_service => {
                     let path = std::fs::canonicalize(path).unwrap_or_else(|_| path.clone());
+                    self.selection = sorted_selection(&paths);
                     self.activate_path(&path)
                 }
                 _ => Task::none(),
@@ -2604,7 +2634,12 @@ impl App {
         let Some(current) = self.path.clone() else {
             return Task::none();
         };
-        let Some(next) = keys::neighbor(&current, &keys::siblings(&current), offset) else {
+        let among = if self.selection.contains(&current) {
+            self.selection.clone()
+        } else {
+            keys::siblings(&current)
+        };
+        let Some(next) = keys::neighbor(&current, &among, offset) else {
             return Task::none();
         };
         self.activate_path(&next)
@@ -3719,6 +3754,25 @@ mod tests {
             panic!("not playing");
         };
         assert!(player.muted());
+    }
+
+    #[test]
+    fn the_arrows_stay_within_several_selected_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        let file = |name: &str| {
+            let path = root.join(name);
+            std::fs::write(&path, name).unwrap();
+            path
+        };
+        let (one, _two, ten) = (file("a1.txt"), file("a2.txt"), file("a10.txt"));
+        let mut app = windowless_app();
+        app.dbus_service = false;
+        let _ = app.handle(Message::OpenPaths(vec![ten.clone(), one.clone()]));
+        let _ = app.handle(Message::Navigate(-1));
+        assert_eq!(app.path.as_deref(), Some(one.as_path()));
+        let _ = app.handle(Message::Navigate(1));
+        assert_eq!(app.path.as_deref(), Some(ten.as_path()));
     }
 
     #[test]
