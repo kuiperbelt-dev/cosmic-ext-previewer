@@ -41,7 +41,7 @@ This needs the `.deb` and the COSMIC desktop. It is experimental.
 
 Open Previewer from the app library and switch on Quick preview. The same switch is in the menu at the top of the window.
 
-Then select a file in COSMIC Files and press Alt+Space. Press it again, or Space or Escape, to close the preview. With several files selected, the first one is shown.
+Then select a file in COSMIC Files and press Alt+Space. Press it again on the same file or in the preview, or press Space or Escape there, to close the preview. Press it on another file to show that one. With several files selected, the first one is shown.
 
 If Alt+Space already does something, the window says what, and offers Super+Shift+Space or Ctrl+Alt+Space instead.
 

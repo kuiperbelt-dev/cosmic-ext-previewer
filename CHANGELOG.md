@@ -14,6 +14,7 @@
 - F11 fills the screen from every window.
 - Photos zoom with the wheel at the pointer and move when dragged; a double click shows full size. + and - count from the size you see.
 - The arrows follow the order of COSMIC Files, skip hidden files, and stay within several selected files.
+- Alt+Space on another file shows that file; it closes the preview only on the file shown or in the preview itself.
 
 ## 0.2.6 (2026-12-26)
 

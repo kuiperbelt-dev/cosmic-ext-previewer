@@ -405,23 +405,26 @@ has no API for its selection, so the mode borrows the clipboard. All of it lives
    and took the key, previewing its selection if that is a file: stop, touching neither focus nor
    clipboard. Anything else (missing, non-zero, timeout) continues. Sextant's layer-shell surface is not a toplevel, so Files can still
    look focused while the user types in Sextant.
-1. **Toggle.** Call `Close` on `io.github.prestonbrown.cosmic-ext-previewer.QuickPreview`
+1. **Toggle.** Ask `io.github.prestonbrown.cosmic-ext-previewer.QuickPreview`
    (interface `io.github.prestonbrown.cosmic_ext_previewer.QuickPreview1`, path
-   `/io/github/prestonbrown/cosmic_ext_previewer/QuickPreview`). If a quick preview window owns the
-   name, it closes and this process exits. Otherwise the same for the service's own `Close`,
-   without starting the service, which covers a preview opened by Sextant or a file manager.
+   `/io/github/prestonbrown/cosmic_ext_previewer/QuickPreview`) for `Shown`, the file in the open
+   quick preview window. If there is an answer, the window is closed only when it has the keyboard
+   or Files has that file selected (steps 3 to 6 read the selection); another selected file
+   replaces it, and otherwise it stays. With no answer, call `Close` on the name, else on the
+   service's own `Close` without starting the service, which covers a preview opened by Sextant or
+   a file manager; either way this process then exits.
 2. **Focus check.** If the activated toplevel is not `com.system76.CosmicFiles`, exit 0
    having touched nothing. This waits for cosmic-comp's next refresh, which it runs at
    most every 150 ms.
 3. **Save the clipboard.** Every offered type, read in parallel, 300 ms budget.
 4. **Ctrl+C** through a virtual keyboard with a two-key keymap.
 5. **Read the copy.** Wait up to 1 s for the new selection, read `text/uri-list` (else
-   `text/plain`), take the first path. A path that does not exist opens nothing.
+   `text/plain`), take the paths. Paths that do not exist are dropped.
 6. **Restore.** Hand the saved types to a detached `cosmic-ext-previewer --hold-clipboard`,
    which owns the clipboard until something else is copied. An empty clipboard, a
    password-manager secret (`x-kde-passwordManagerHint`) or over 32 MB is cleared instead.
    If Files never answered Ctrl+C, nothing changed and nothing is restored.
-7. **Preview.** The standalone window (local `Up` / `Down` navigation), which owns the
+7. **Preview.** The standalone window, showing the first path (`Up` / `Down` stay within several), which owns the
    QuickPreview bus name for its lifetime.
 
 Protocols, all offered by cosmic-comp to any unsandboxed client since epoch 1.0:

@@ -101,9 +101,12 @@ fn sextant_handled() -> bool {
 /// window, or find the files to preview (none: exit quietly).
 pub fn run() -> Vec<PathBuf> {
     trace("start");
-    run_with(sextant_handled, close_open_window, || {
-        wayland::WaylandDesktop::connect(true)
-    })
+    run_with(
+        sextant_handled,
+        shown_by_open_window,
+        close_open_window,
+        || wayland::WaylandDesktop::connect(true),
+    )
 }
 
 /// The steps of [`run`] in order, each supplied by the caller.
@@ -112,8 +115,12 @@ pub fn run() -> Vec<PathBuf> {
 /// still look focused while the user types in Sextant, and Ctrl+C would land
 /// in its search field. When Sextant is hidden `preview` fails and the toggle
 /// still closes an open preview window on the second press.
+///
+/// An open quick preview window stays unless the key was pressed in it, or in
+/// Files on the file it shows; another file selected there takes its place.
 fn run_with<D: Desktop>(
     sextant_handled: impl FnOnce() -> bool,
+    shown: impl FnOnce() -> Option<PathBuf>,
     close_open: impl FnOnce() -> zbus::Result<bool>,
     connect: impl FnOnce() -> Result<D, String>,
 ) -> Vec<PathBuf> {
@@ -121,36 +128,79 @@ fn run_with<D: Desktop>(
         trace("Sextant is showing and took the key");
         return Vec::new();
     }
-    match close_open() {
-        Ok(true) => {
-            trace("closed the open quick preview window");
-            return Vec::new();
-        }
-        Ok(false) => {}
+    let shown = shown();
+    // A window that does not say what it shows is closed by the key.
+    let mut close_open = Some(close_open);
+    let mut close = move || match close_open.take().map(|close| close()) {
+        Some(Ok(closed)) => closed,
         // Without a session bus there is no toggle, but preview still works.
-        Err(e) => trace(&format!("toggle check failed: {e}")),
+        Some(Err(e)) => {
+            trace(&format!("toggle check failed: {e}"));
+            false
+        }
+        None => false,
+    };
+    if shown.is_none() && close() {
+        trace("closed the open preview window");
+        return Vec::new();
     }
     let mut desktop = match connect() {
         Ok(d) => d,
         Err(e) => {
             say!("cosmic-ext-previewer: {e}");
+            if shown.is_some() {
+                close();
+            }
             return Vec::new();
         }
     };
+    let Some(shown) = shown else {
+        let paths = pick_files(&mut desktop);
+        trace(&format!("preview {paths:?}"));
+        return paths;
+    };
+    if desktop.focused_app_id().as_deref() == Some(crate::APP_ID) {
+        close();
+        return Vec::new();
+    }
     let paths = pick_files(&mut desktop);
-    trace(&format!("preview {paths:?}"));
+    if paths.is_empty() {
+        return Vec::new();
+    }
+    let real = |p: &PathBuf| std::fs::canonicalize(p).unwrap_or_else(|_| p.clone());
+    let same = paths.iter().any(|p| real(p) == real(&shown));
+    close();
+    if same {
+        return Vec::new();
+    }
+    trace(&format!("preview {paths:?} instead"));
     paths
 }
 
+fn shown_by_open_window() -> Option<PathBuf> {
+    on_session_bus(async |conn| Ok(toggle::shown(&conn).await))
+        .ok()
+        .flatten()
+}
+
 fn close_open_window() -> zbus::Result<bool> {
+    on_session_bus(async |conn| {
+        let closed = toggle::close_existing(&conn).await?;
+        if closed {
+            toggle::released(&conn).await?;
+        }
+        Ok(closed)
+    })
+}
+
+fn on_session_bus<T>(
+    call: impl AsyncFnOnce(zbus::Connection) -> zbus::Result<T>,
+) -> zbus::Result<T> {
     let rt = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .map_err(|e| zbus::Error::Failure(e.to_string()))?;
-    rt.block_on(async {
-        let conn = zbus::Connection::session().await?;
-        toggle::close_existing(&conn).await
-    })
+    rt.block_on(async { call(zbus::Connection::session().await?).await })
 }
 
 /// `--hold-clipboard`: read the saved clipboard from stdin and serve it.
@@ -173,6 +223,7 @@ pub fn trace(msg: &str) {
 mod tests {
     use super::*;
     use clipboard::ClearReason;
+    use std::path::Path;
 
     #[derive(Default)]
     struct Fake {
@@ -322,6 +373,15 @@ mod tests {
     fn flow(
         sextant: bool,
         toggle: Option<bool>,
+        d: Fake,
+    ) -> (Vec<PathBuf>, Vec<String>, Vec<String>) {
+        flow_showing(sextant, None, toggle, d)
+    }
+
+    fn flow_showing(
+        sextant: bool,
+        shown: Option<&Path>,
+        toggle: Option<bool>,
         mut d: Fake,
     ) -> (Vec<PathBuf>, Vec<String>, Vec<String>) {
         let steps = std::cell::RefCell::new(Vec::<String>::new());
@@ -330,6 +390,7 @@ mod tests {
                 steps.borrow_mut().push("sextant".into());
                 sextant
             },
+            || shown.map(Path::to_path_buf),
             || {
                 steps.borrow_mut().push("toggle".into());
                 toggle.ok_or(zbus::Error::Failure("no bus".into()))
@@ -373,6 +434,42 @@ mod tests {
         let (_, steps, calls) = flow(false, None, files_with(b""));
         assert_eq!(steps, ["sextant", "toggle", "connect"]);
         assert_eq!(calls, ["focus", "save", "copy", "wait", "restore"]);
+    }
+
+    #[test]
+    fn an_open_preview_closes_only_for_itself_or_the_file_it_shows() {
+        let dir = tempfile::tempdir().unwrap();
+        let a = dir.path().join("a.txt");
+        let b = dir.path().join("b.txt");
+        std::fs::write(&a, b"a").unwrap();
+        std::fs::write(&b, b"b").unwrap();
+        let selected = |p: &Path| files_with(format!("file://{}\r\n", p.display()).as_bytes());
+        let press = |d: Fake| flow_showing(false, Some(&a), Some(true), d);
+
+        let (out, steps, _) = press(selected(&a));
+        assert_eq!(out, Vec::<PathBuf>::new());
+        assert!(steps.contains(&"toggle".to_string()), "same file closes");
+
+        let (out, steps, _) = press(selected(&b));
+        assert_eq!(out, [b.clone()]);
+        assert!(steps.contains(&"toggle".to_string()), "the old one goes");
+
+        let in_the_preview = Fake {
+            focused: Some(crate::APP_ID.into()),
+            ..Fake::default()
+        };
+        let (out, steps, calls) = press(in_the_preview);
+        assert_eq!(out, Vec::<PathBuf>::new());
+        assert!(steps.contains(&"toggle".to_string()));
+        assert_eq!(calls, ["focus"], "nothing is copied from the preview");
+
+        let elsewhere = Fake {
+            focused: Some("org.gnome.Nautilus".into()),
+            ..Fake::default()
+        };
+        let (out, steps, _) = press(elsewhere);
+        assert_eq!(out, Vec::<PathBuf>::new());
+        assert!(!steps.contains(&"toggle".to_string()), "it stays open");
     }
 
     #[test]

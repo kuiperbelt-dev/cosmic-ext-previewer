@@ -1448,6 +1448,7 @@ impl Application for App {
         // the screen. Tab is in `key_message`; Esc is in the key table.
         core.set_keyboard_nav(false);
         let seen = remembered_display();
+        crate::quick_preview::toggle::set_shown(path.as_deref());
         let mut app = Self {
             core,
             active,
@@ -2654,6 +2655,7 @@ impl App {
 
     /// Points `self.path`/`self.active` at a new file.
     fn show_file(&mut self, path: &Path) {
+        crate::quick_preview::toggle::set_shown(Some(path));
         self.path = Some(path.to_path_buf());
         switch_viewer(&mut self.active, path, &self.registry);
         #[cfg(feature = "media")]

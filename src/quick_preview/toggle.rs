@@ -3,7 +3,13 @@
 //! One quick preview window at a time: the open preview owns a session-bus
 //! name and serves `Close`; the next Alt+Space calls it instead of opening
 //! a second window. A window the D-Bus service opened closes the same way.
+//! The quick preview window also says which file it shows, so the key can
+//! tell a second press from a press on another file.
 
+use std::ffi::OsString;
+use std::os::unix::ffi::OsStringExt;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use tokio::sync::mpsc;
 use zbus::interface;
 
@@ -11,6 +17,15 @@ pub const BUS_NAME: &str = concat!(crate::app_id!(), ".QuickPreview");
 pub const INTERFACE_NAME: &str = concat!(crate::dbus_id!(), ".QuickPreview1");
 /// [`crate::DBUS_ID`] as a path (a test keeps the two in step).
 pub const OBJECT_PATH: &str = "/io/github/prestonbrown/cosmic_ext_previewer/QuickPreview";
+
+/// The file this process's window shows, as `Shown` answers it.
+static SHOWN: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+pub fn set_shown(path: Option<&Path>) {
+    if let Ok(mut shown) = SHOWN.lock() {
+        *shown = path.map(Path::to_path_buf);
+    }
+}
 
 pub struct QuickPreviewInterface {
     tx: mpsc::Sender<()>,
@@ -23,6 +38,41 @@ impl QuickPreviewInterface {
     async fn close(&self) {
         let _ = self.tx.send(()).await;
     }
+
+    /// The path of the file in the window, as bytes; empty when none.
+    async fn shown(&self) -> Vec<u8> {
+        SHOWN
+            .lock()
+            .ok()
+            .and_then(|s| s.clone())
+            .map(|p| p.into_os_string().into_vec())
+            .unwrap_or_default()
+    }
+}
+
+/// The file the open quick preview window shows; None when there is no such
+/// window or it does not say.
+pub async fn shown(conn: &zbus::Connection) -> Option<PathBuf> {
+    let proxy = proxy(conn, BUS_NAME, OBJECT_PATH, INTERFACE_NAME)
+        .await
+        .ok()?;
+    let no_start = zbus::proxy::MethodFlags::NoAutoStart.into();
+    let bytes: Vec<u8> = proxy.call_with_flags("Shown", no_start, &()).await.ok()??;
+    (!bytes.is_empty()).then(|| PathBuf::from(OsString::from_vec(bytes)))
+}
+
+/// Waits until a window told to close has let go of its name, so that the
+/// next one can take it.
+pub async fn released(conn: &zbus::Connection) -> zbus::Result<()> {
+    let bus = zbus::fdo::DBusProxy::new(conn).await?;
+    let name = zbus::names::BusName::try_from(BUS_NAME)?;
+    for _ in 0..200 {
+        if !bus.name_has_owner(name.clone()).await? {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    Ok(())
 }
 
 /// Ask an open preview window to close: a quick preview window, else the one
@@ -51,13 +101,7 @@ async fn call_close(
     path: &str,
     interface: &str,
 ) -> zbus::Result<bool> {
-    let proxy: zbus::Proxy<'_> = zbus::proxy::Builder::new(conn)
-        .destination(name)?
-        .path(path)?
-        .interface(interface)?
-        .cache_properties(zbus::proxy::CacheProperties::No)
-        .build()
-        .await?;
+    let proxy = proxy(conn, name, path, interface).await?;
     let no_start = zbus::proxy::MethodFlags::NoAutoStart.into();
     match proxy
         .call_with_flags::<_, _, ()>("Close", no_start, &())
@@ -76,6 +120,21 @@ async fn call_close(
         }
         Err(e) => Err(e),
     }
+}
+
+async fn proxy<'a>(
+    conn: &zbus::Connection,
+    name: &'a str,
+    path: &'a str,
+    interface: &'a str,
+) -> zbus::Result<zbus::Proxy<'a>> {
+    zbus::proxy::Builder::new(conn)
+        .destination(name)?
+        .path(path)?
+        .interface(interface)?
+        .cache_properties(zbus::proxy::CacheProperties::No)
+        .build()
+        .await
 }
 
 /// Serve `Close` and take the name; every call arrives on `tx`. The name goes when the connection is dropped.
@@ -167,6 +226,14 @@ mod tests {
         assert!(close_existing(&caller).await.unwrap());
         let got = tokio::time::timeout(Duration::from_secs(5), rx.recv()).await;
         assert_eq!(got.ok().flatten(), Some(()));
+
+        set_shown(Some(Path::new("/made-up/a b.pdf")));
+        assert_eq!(
+            shown(&caller).await,
+            Some(PathBuf::from("/made-up/a b.pdf"))
+        );
+        set_shown(None);
+        assert_eq!(shown(&caller).await, None);
 
         // A second window loses the name race.
         let (tx2, _rx2) = mpsc::channel(4);
