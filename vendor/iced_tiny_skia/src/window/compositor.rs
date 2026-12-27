@@ -227,22 +227,14 @@ pub fn present(
         return Err(compositor::SurfaceError::Outdated);
     }
 
-    let last_layers = surface.history.reference(buffer.age());
-
-    let damage = last_layers
-        .and_then(|last_layers| {
-            (surface.background_color == background_color).then(|| {
-                damage::diff(
-                    last_layers,
-                    renderer.layers(),
-                    |layer| vec![layer.bounds],
-                    Layer::damage,
-                )
-            })
-        })
-        .unwrap_or_else(|| vec![Rectangle::with_size(viewport.logical_size())]);
-
-    if damage.is_empty() {
+    let same_background = surface.background_color == background_color;
+    let Some((repaint, shown)) = frame_damage(
+        &mut surface.history,
+        buffer.age(),
+        renderer.layers(),
+        same_background,
+        Rectangle::with_size(viewport.logical_size()),
+    ) else {
         // Nothing changed: skip the paint AND the commit. `Buffer::present`
         // attaches the buffer and reports full-surface damage, which would
         // make the compositor recomposite the whole window for no reason.
@@ -251,19 +243,19 @@ pub fn present(
         // recording here would desynchronize `FrameHistory` from the
         // buffers and misaim every later partial diff.
         return Ok(());
-    }
+    };
 
     surface.history.record(renderer.layers());
     surface.background_color = background_color;
 
     let scale_factor = viewport.scale_factor() as f32;
-    let damage: Vec<Rectangle> = damage::group(
-        damage,
-        Rectangle::with_size(viewport.logical_size()),
-    )
-    .into_iter()
-    .map(|region| snap_outward(region, scale_factor))
-    .collect();
+    let snapped = |damage: Vec<Rectangle>| -> Vec<Rectangle> {
+        damage::group(damage, Rectangle::with_size(viewport.logical_size()))
+            .into_iter()
+            .map(|region| snap_outward(region, scale_factor))
+            .collect()
+    };
+    let repaint = snapped(repaint);
 
     let mut pixels = tiny_skia::PixmapMut::from_bytes(
         bytemuck::cast_slice_mut(&mut buffer),
@@ -276,19 +268,52 @@ pub fn present(
         &mut pixels,
         &mut surface.clip_mask,
         viewport,
-        &damage,
+        &repaint,
         background_color,
     );
 
     // Pass the computed damage through to softbuffer: plain `Buffer::present`
     // damages the whole surface, forcing the compositor to recomposite (and
     // visibly flash) the entire window on every commit.
-    let rects = damage_rects(&damage, scale_factor, physical_size);
+    let rects = damage_rects(&snapped(shown), scale_factor, physical_size);
 
     on_pre_present();
     buffer
         .present_with_damage(&rects)
         .map_err(|_| compositor::SurfaceError::Lost)
+}
+
+/// What has to be painted into the mapped buffer, which holds the frame `age`
+/// presents old, and what to report to the compositor, which shows the last
+/// presented frame. The two differ when the frame goes back to an earlier one.
+/// `None`: the screen already shows `layers`.
+fn frame_damage(
+    history: &mut FrameHistory,
+    age: u8,
+    layers: &[Layer],
+    same_background: bool,
+    everything: Rectangle,
+) -> Option<(Vec<Rectangle>, Vec<Rectangle>)> {
+    let since = |last: Option<&Vec<Layer>>| {
+        last.filter(|_| same_background).map_or_else(
+            || vec![everything],
+            |last| {
+                damage::diff(
+                    last,
+                    layers,
+                    |layer| vec![layer.bounds],
+                    Layer::damage,
+                )
+            },
+        )
+    };
+
+    let shown = since(history.layers.front());
+    if shown.is_empty() {
+        return None;
+    }
+
+    Some((since(history.reference(age)), shown))
 }
 
 /// Grow a logical damage rectangle to whole physical pixels. The repaint
@@ -473,6 +498,25 @@ mod tests {
         }
 
         assert!(desynced_at.is_some(), "recording on skips must desync");
+    }
+
+    /// A frame that goes back to the one the mapped buffer still holds (a
+    /// drawer closed again) has to reach the screen, which shows the one
+    /// in between.
+    #[test]
+    fn going_back_to_the_buffers_frame_still_damages_the_screen() {
+        let everything = Rectangle::with_size(Size::new(100.0, 100.0));
+        let mut history = FrameHistory::new();
+        history.record(&frame_layers(1));
+        history.record(&frame_layers(2));
+
+        let (repaint, shown) = frame_damage(&mut history, 2, &frame_layers(1), true, everything)
+            .expect("the screen shows frame 2");
+        assert_eq!(repaint, vec![]);
+        assert_eq!(shown, vec![frame_layers(2)[0].bounds, frame_layers(1)[0].bounds]);
+
+        // And an unchanged screen is left alone.
+        assert!(frame_damage(&mut history, 2, &frame_layers(2), true, everything).is_none());
     }
 
     #[test]

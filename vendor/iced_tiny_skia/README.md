@@ -24,13 +24,18 @@ machinery upstream of it is left untouched.
 
 ## The patch (`src/window/compositor.rs`)
 
-1. Skip the present entirely when the computed damage is empty (nothing
-   changed — no attach, no commit, no frame callback).
-2. Otherwise convert the logical damage rects to physical
+1. Report to the compositor what differs from the last PRESENTED frame,
+   and repaint what differs from the frame the mapped buffer holds. The
+   screen shows the former, so a view that goes back to an earlier frame (a
+   drawer closed again) would otherwise change the buffer and report next to
+   nothing, leaving the drawer on screen.
+2. Skip the present entirely when the screen already shows the frame
+   (no attach, no commit, no frame callback).
+3. Otherwise convert the logical damage rects to physical
    `softbuffer::Rect`s (round outward, clamp to the buffer; unit-tested in
    `damage_rects`) and present with `Buffer::present_with_damage`, so the
    compositor recomposites only what actually changed.
-3. Before the repaint, snap each damage region outward to whole physical
+4. Before the repaint, snap each damage region outward to whole physical
    pixels (`snap_outward`). The repaint clears a region with a
    non-antialiased fill that skips pixels whose center lies outside it, so
    content that sat at a fractional position (a centered image) would
