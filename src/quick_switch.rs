@@ -144,7 +144,16 @@ fn problem(error: shortcut::Failure) -> Problem {
 /// A name for what a raw shortcut action does.
 fn holder(action: &str) -> String {
     if let Some(command) = shortcut::spawn_command(action) {
-        return shortcut::program_name(&command);
+        let program = shortcut::program_name(&command);
+        // Our own apps by the names they show.
+        return match program.strip_prefix("cosmic-ext-") {
+            Some(app) => {
+                let mut letters = app.chars();
+                let first = letters.next().map(|c| c.to_ascii_uppercase());
+                first.into_iter().chain(letters).collect()
+            }
+            None => program,
+        };
     }
     let inner = action
         .strip_prefix("System(")
@@ -258,6 +267,10 @@ mod tests {
     #[test]
     fn what_holds_a_key_is_named() {
         assert_eq!(holder(r#"Spawn("/usr/bin/rofi -show run")"#), "rofi");
+        assert_eq!(
+            holder(r#"Spawn("/usr/bin/cosmic-ext-sextant --show")"#),
+            "Sextant"
+        );
         assert_eq!(holder("System(WindowSwitcher)"), "Window switcher");
         assert_eq!(holder("Close"), "Close");
         assert_eq!(holder("Focus(Left)"), "Focus");

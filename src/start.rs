@@ -13,8 +13,6 @@ use cosmic_ext_parts::empty;
 use std::path::PathBuf;
 
 const URI_LIST: &str = "text/uri-list";
-/// The quick preview row, under the middle of the start page.
-const SWITCH_WIDTH: f32 = 420.0;
 
 /// The file chooser, answered through the desktop portal.
 pub fn choose_file() -> Task<Message> {
@@ -43,31 +41,56 @@ fn dropped_paths(data: &[u8]) -> Vec<PathBuf> {
         .collect()
 }
 
+/// What the page says and offers.
+struct Words {
+    title: &'static str,
+    line: Option<String>,
+    buttons: Vec<(String, Message)>,
+}
+
+/// `switch`: `None` where there is no quick preview, else its key, if on.
+fn words(switch: Option<Option<&str>>) -> Words {
+    let open = ("Open a file…".to_owned(), Message::OpenDialog);
+    let title = "Preview files from COSMIC Files";
+    match switch {
+        None => Words {
+            title: "No file open",
+            line: Some("Drop a file here".to_owned()),
+            buttons: vec![open],
+        },
+        Some(None) => Words {
+            title,
+            line: None,
+            buttons: vec![
+                ("Turn on Alt+Space".to_owned(), Message::QuickSwitch(true)),
+                open,
+            ],
+        },
+        Some(Some(key)) => Words {
+            title,
+            line: Some(format!("Select a file in COSMIC Files and press {key}")),
+            buttons: vec![open],
+        },
+    }
+}
+
 pub fn view(switch: Option<&Switch>) -> Element<'static, Message> {
     let spacing = cosmic::theme::spacing();
-    let page = empty::page("text-x-generic-symbolic", "No file open")
-        .line("Drop one here, or open one")
-        .buttons([("Open a file…".to_owned(), Message::OpenDialog)])
-        .view();
+    let words = words(switch.map(|s| s.key.as_deref()));
+    let mut page = empty::page("text-x-generic-symbolic", words.title).buttons(words.buttons);
+    if let Some(line) = words.line {
+        page = page.line(line);
+    }
     let mut column = widget::column::with_capacity(2)
-        .push(page)
+        .push(page.view())
         .align_x(Horizontal::Center)
         .width(Length::Fill)
         .height(Length::Fill);
-    if let Some(switch) = switch {
-        let key = switch.key.as_deref().unwrap_or("Alt+Space");
-        let row = widget::settings::item::builder("Quick preview")
-            .description(format!("Press {key} on a file in COSMIC Files"))
-            .toggler(switch.key.is_some(), Message::QuickSwitch);
-        let mut section = widget::settings::section().add(row);
-        if let Some(problem) = &switch.problem {
-            section = section.add(problem_view(problem));
-        }
-        let section = widget::container(section).max_width(SWITCH_WIDTH);
+    if let Some(problem) = switch.and_then(|s| s.problem.as_ref()) {
         column = column.push(
-            widget::container(section)
+            widget::container(problem_view(problem))
                 .center_x(Length::Fill)
-                .padding(spacing.space_s),
+                .padding(spacing.space_m),
         );
     }
     widget::dnd_destination(column, vec![URI_LIST.into()])
@@ -97,7 +120,7 @@ fn problem_view(problem: &Problem) -> Element<'static, Message> {
     let mut column = widget::column::with_capacity(3).spacing(spacing.space_xxs);
     match problem {
         Problem::Taken { key, by, others } => {
-            column = column.push(widget::text::body(format!("{key} is used by: {by}")));
+            column = column.push(widget::text::body(format!("{key} is used by {by}")));
             if others.is_empty() {
                 column = column.push(widget::text::body("Change it in COSMIC Settings."));
             }
@@ -116,6 +139,22 @@ fn problem_view(problem: &Problem) -> Element<'static, Message> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_page_offers_the_key_until_it_is_on_and_then_says_how_to_use_it() {
+        let labels = |w: &Words| w.buttons.iter().map(|(l, _)| l.clone()).collect::<Vec<_>>();
+        let off = words(Some(None));
+        assert_eq!(labels(&off), ["Turn on Alt+Space", "Open a file…"]);
+        assert!(matches!(off.buttons[0].1, Message::QuickSwitch(true)));
+        assert_eq!(off.line, None);
+        let on = words(Some(Some("Super+Space")));
+        assert_eq!(labels(&on), ["Open a file…"]);
+        assert_eq!(
+            on.line.unwrap(),
+            "Select a file in COSMIC Files and press Super+Space"
+        );
+        assert_eq!(words(None).line.as_deref(), Some("Drop a file here"));
+    }
 
     #[test]
     fn a_uri_list_gives_the_local_files() {

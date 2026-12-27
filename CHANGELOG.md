@@ -19,6 +19,7 @@
 - The menu and a right click offer Open in the file's app, Open with…, Show in Files and Copy.
 - Text can be selected and copied, and a copy stays after the preview closes.
 - A file that is slow to open shows its name at once and a spinner, and Esc works while it loads.
+- The window without a file offers to turn on Alt+Space, and then says how to use it.
 
 ## 0.2.6 (2026-12-26)
 
