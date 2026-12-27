@@ -9,9 +9,12 @@ use cosmic::app::Task;
 use cosmic::iced::alignment::Horizontal;
 use cosmic::iced::{Alignment, Length};
 use cosmic::{Element, widget};
+use cosmic_ext_parts::empty;
 use std::path::PathBuf;
 
 const URI_LIST: &str = "text/uri-list";
+/// The quick preview row, under the middle of the start page.
+const SWITCH_WIDTH: f32 = 420.0;
 
 /// The file chooser, answered through the desktop portal.
 pub fn choose_file() -> Task<Message> {
@@ -42,12 +45,15 @@ fn dropped_paths(data: &[u8]) -> Vec<PathBuf> {
 
 pub fn view(switch: Option<&Switch>) -> Element<'static, Message> {
     let spacing = cosmic::theme::spacing();
-    let mut column = widget::column::with_capacity(3)
-        .push(widget::button::suggested("Open a file…").on_press(Message::OpenDialog))
-        .push(widget::text::body("or drop one here"))
-        .spacing(spacing.space_s)
+    let page = empty::page("document-open-symbolic", "No file open")
+        .line("Or drop one here")
+        .buttons([("Open a file…".to_owned(), Message::OpenDialog)])
+        .view();
+    let mut column = widget::column::with_capacity(2)
+        .push(page)
         .align_x(Horizontal::Center)
-        .width(Length::Fill);
+        .width(Length::Fill)
+        .height(Length::Fill);
     if let Some(switch) = switch {
         let key = switch.key.as_deref().unwrap_or("Alt+Space");
         let row = widget::settings::item::builder("Quick preview")
@@ -57,12 +63,10 @@ pub fn view(switch: Option<&Switch>) -> Element<'static, Message> {
         if let Some(problem) = &switch.problem {
             section = section.add(problem_view(problem));
         }
-        column = column.push(widget::container(section).padding([spacing.space_l, 0, 0, 0]));
+        let section = widget::container(section).max_width(SWITCH_WIDTH);
+        column = column.push(widget::container(section).padding(spacing.space_s));
     }
-    let content = widget::container(column)
-        .center(Length::Fill)
-        .padding(spacing.space_s);
-    widget::dnd_destination(content, vec![URI_LIST.into()])
+    widget::dnd_destination(column, vec![URI_LIST.into()])
         .on_finish(|_, data, _, _, _| Message::OpenPaths(dropped_paths(&data)))
         .into()
 }
