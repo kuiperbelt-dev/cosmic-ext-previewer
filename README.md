@@ -1,92 +1,95 @@
+<img src="https://kuiperbelt.dev/img/app-previewer.svg" alt="" width="96" align="right">
+
 # Previewer
 
-Previewer (`cosmic-ext-previewer`) shows you what a file is without opening the program that made it. It is made for the COSMIC™ desktop and the viewer also runs on other Linux desktops, on Wayland or X11.
+See what's in a photo, PDF, 3D model or office document without opening every single one of them. If you miss Quick Look on the Mac, this is for you.
+
+[Manual](docs/MANUAL.md) · [kuiperbelt.dev/previewer](https://kuiperbelt.dev/previewer/) · [What's new](CHANGELOG.md)
 
 ![Six preview windows: a 3D model, a song with its cover, Markdown, a Word document, Python source and a spreadsheet](docs/images/viewers.png)
 
-The [manual](docs/MANUAL.md) lists every file type and explains each task.
-
-## What it does
-
-- Opens 3D models (STL, 3MF, STEP, glTF, OBJ, PLY), G-code, images and camera RAW, PDF, office documents, Markdown, source code, tables, archive listings, video, audio and fonts.
-- Sizes its window to the file, and steps through the other files in the folder with Up and Down.
-- Adds file-manager thumbnails for 3D models, G-code, WOFF2 fonts, HEIC, AVIF, JPEG XL, camera RAW and office files (`.deb` only).
-- Previews the file selected in COSMIC Files with Alt+Space, if you turn that on (`.deb` only, experimental).
-
-It does not edit files.
+It opens images (camera RAW and HEIC too), PDF, Word, Excel and PowerPoint files, video, music, fonts, source code, Markdown and archives. If you have a 3D printer, it also shows STL, 3MF, STEP, glTF, OBJ, PLY and G-code. The `.deb` gives your file manager thumbnails for many of these.
 
 ## Install
 
-Download a package from the [latest release](https://github.com/kuiperbelt-dev/cosmic-ext-previewer/releases/latest). The release also has `SHA256SUMS`.
+Add my package source once, and you get updates with the rest of your system:
 
-On Ubuntu or Pop!_OS 24.04 or newer, or another distribution with libheif 1.17 or newer:
+```sh
+curl -LO https://apt.kuiperbelt.dev/kuiperbelt-archive.deb
+sudo apt install ./kuiperbelt-archive.deb
+sudo apt update
+sudo apt install cosmic-ext-previewer
+```
+
+After that all my apps are in COSMIC Store too.
+
+If you'd rather not add it, download the `.deb` from the [releases page](https://github.com/kuiperbelt-dev/cosmic-ext-previewer/releases), open a terminal in the folder it's in, and run:
 
 ```sh
 sudo apt install ./cosmic-ext-previewer_*_amd64.deb
 ```
 
-On any distribution, as a Flatpak:
+It's for Pop!_OS, Ubuntu 24.04 or newer, and Debian 13, on 64-bit Intel and AMD processors. Previewer is made for COSMIC, and the viewer also runs on other Linux desktops.
+
+On another distribution, take the Flatpak or the AppImage from the same page. They only have the viewer, without thumbnails and Alt+Space.
 
 ```sh
 flatpak install --user ./cosmic-ext-previewer-*-x86_64.flatpak
 ```
 
-Or as an AppImage, which needs glibc 2.39 or newer:
+The AppImage needs glibc 2.39 or newer. For Word and PowerPoint files that look the way they print, install LibreOffice. [What differs between the packages](docs/MANUAL.md#the-deb-flatpak-and-appimage).
 
-```sh
-chmod +x cosmic-ext-previewer-*-x86_64.AppImage
-./cosmic-ext-previewer-*-x86_64.AppImage file.stl
-```
+## First steps
 
-The Flatpak and the AppImage are viewers only: no thumbnails and no Alt+Space. [What differs](docs/MANUAL.md#the-deb-flatpak-and-appimage).
+Open Previewer from the app library and click **Turn on Alt+Space**. Then select a file in COSMIC Files and press Alt+Space for a quick look; press it again and you are back in Files. This part is experimental. On GNOME, KDE Plasma, Cinnamon and Xfce you can [set up a key yourself](docs/MANUAL.md#a-preview-key-on-other-desktops).
 
-## Start
+You can also right-click a file and choose Open With, drop a file on the window, or run `cosmic-ext-previewer FILE`.
 
-- Open Previewer from the app library, then choose a file or drop one on the window.
-- In a file manager, right-click a file, choose Open With, then Previewer.
-- In a terminal, run `cosmic-ext-previewer <file>`.
-- For Alt+Space in COSMIC Files, click Turn on Alt+Space in that window (or run `cosmic-ext-previewer --install-shortcut`).
-- On GNOME, KDE Plasma, Cinnamon or Xfce, you can [set up a preview key](docs/MANUAL.md#a-preview-key-on-other-desktops) in the file manager.
-
-Space or Escape closes the preview. Ctrl+O opens a file. Ctrl+? lists the keys.
-
-## Where data is stored
-
-| Where | What |
+| Key | Does |
 |---|---|
-| `~/.cache/cosmic-ext-previewer/` | The screen size last seen, the unpacked PDF library, converted office documents (up to 256 MiB) and LibreOffice's own profile |
-| `~/.cache/thumbnails/` | Thumbnails, written by your file manager |
-| `~/.config/cosmic/com.system76.CosmicSettings.Shortcuts/v1/custom` | The quick preview shortcut, only if you turn it on |
-
-There is no settings file.
-
-## What it connects to
-
-Nothing on the network. It uses the session D-Bus, so that other programs can ask it to show a file. Links in a previewed document are not followed. The Source code and Support links in About open in your browser when you click them.
+| Space or Esc | Close |
+| ↑, ↓ | Previous or next file in the folder |
+| Page Up, Page Down | Turn a page |
+| F11 | Full screen |
+| Ctrl+? | All keys |
 
 ## Known limits
 
-- Models are gray: no textures, materials or animation, and no panning.
-- RAW photos show the JPEG the camera stored; the sensor data is not developed.
-- No RAR or password-protected archives, no EPUB or comics, no OpenEXR or DDS.
-- Word-processor files and presentations need LibreOffice to look as they print.
-- Quick preview works only from COSMIC Files (and from [Sextant](https://github.com/kuiperbelt-dev/cosmic-ext-sextant)), and it copies the selection through the clipboard.
-- There are no Arm packages.
+- It doesn't edit files.
+- 3D models are gray, without textures or animation.
+- RAW photos show the JPEG the camera stored in the file.
+- No EPUB, comics, RAR, OpenEXR or DDS, and no archives with a password.
+- Alt+Space copies the selected file to the clipboard for a moment and then puts back what was there. A clipboard history will record the file.
+- No packages for ARM.
+- English only.
 
-Missing a format? [Open an issue](https://github.com/kuiperbelt-dev/cosmic-ext-previewer/issues) with a sample file.
+## Privacy and files
 
-## Building
+Previewer doesn't collect anything and makes no network connections. Links and web pictures inside a file are not loaded.
 
-```sh
-cargo build --release
-```
+| Where | What |
+|---|---|
+| `~/.cache/cosmic-ext-previewer/` | Converted office documents (up to 256 MB) and the PDF library |
+| `~/.cache/thumbnails/` | Thumbnails, written by your file manager |
 
-This leaves out STEP, which needs `--features step-occt`. The packages needed, the build options and how to make the `.deb`, Flatpak and AppImage are in [docs/DEVELOPING.md](docs/DEVELOPING.md).
+There's no settings file. The Alt+Space shortcut is in COSMIC's own shortcut settings.
 
-This project was written with substantial help from AI coding tools, and reviewed and tested by a human.
+## Build it yourself
+
+With a current stable [Rust](https://rustup.rs), `cargo build --release` builds the viewer without STEP files. [docs/DEVELOPING.md](docs/DEVELOPING.md) lists the packages you need, how to add STEP, and how to make the `.deb`, Flatpak and AppImage.
+
+## Feedback and contributing
+
+My apps don't phone home, so I only know what you tell me. What broke, what's missing, what gets on your nerves? [Send feedback](https://kuiperbelt.dev/feedback/) or open an [issue](https://github.com/kuiperbelt-dev/cosmic-ext-previewer/issues). Tell me if you like something, too.
+
+Missing a format? Attach a sample file if you can.
+
+If you like to tinker, it's all here. Take Previewer apart, build your own version, send me a pull request.
 
 ## License
 
-GPL-3.0-only, see [LICENSE](LICENSE). Bundled third-party components and their licenses are listed in [THIRD-PARTY.md](THIRD-PARTY.md).
+[GPL-3.0-only](LICENSE). [THIRD-PARTY.md](THIRD-PARTY.md) lists the libraries that come with it, and [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md) the Rust crates.
 
 COSMIC is a trademark of System76, Inc. Previewer is an independent project and is not affiliated with or endorsed by System76.
+
+This project was written with substantial help from AI coding tools, and reviewed and tested by a human.
