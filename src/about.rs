@@ -117,9 +117,10 @@ fn menu_box(items: Vec<Element<'static, Message>>) -> Element<'static, Message> 
         .padding([8, 0])
         .spacing(4)
         .width(Length::Fixed(MENU_WIDTH));
-    widget::container(menu)
-        .class(cosmic::theme::Container::Dropdown)
-        .into()
+    let menu = widget::container(menu).class(cosmic::theme::Container::Dropdown);
+    // A press nothing in the menu takes would count as one outside it and
+    // close it. A switch takes only the release.
+    widget::mouse_area(menu).on_press(Message::None).into()
 }
 
 /// The menu of a right press on the file.
