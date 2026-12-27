@@ -580,7 +580,10 @@ mod tests {
         let mut p = open_silent("test-audio.ogg");
         let start = Instant::now();
         p.wait_for_picture(TIMEOUT).unwrap();
-        assert!(start.elapsed() < TIMEOUT / 2, "waited for a picture that never comes");
+        assert!(
+            start.elapsed() < TIMEOUT / 2,
+            "waited for a picture that never comes"
+        );
         assert!(p.frame.is_none());
     }
 

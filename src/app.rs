@@ -3587,7 +3587,10 @@ mod tests {
             cosmic::iced::Size::new(960.0, 720.0)
         );
         // A window that is sized again later keeps the small stand-ins.
-        assert_eq!(opening_size(&start, seen, false), window_fit::OPENING_WINDOW);
+        assert_eq!(
+            opening_size(&start, seen, false),
+            window_fit::OPENING_WINDOW
+        );
         assert_eq!(opening_size(&raw, seen, false), window_fit::CARD);
     }
 
