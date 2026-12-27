@@ -45,7 +45,7 @@ fn dropped_paths(data: &[u8]) -> Vec<PathBuf> {
 
 pub fn view(switch: Option<&Switch>) -> Element<'static, Message> {
     let spacing = cosmic::theme::spacing();
-    let page = empty::page("document-open-symbolic", "No file open")
+    let page = empty::page("text-x-generic-symbolic", "No file open")
         .line("Or drop one here")
         .buttons([("Open a file…".to_owned(), Message::OpenDialog)])
         .view();
@@ -64,7 +64,11 @@ pub fn view(switch: Option<&Switch>) -> Element<'static, Message> {
             section = section.add(problem_view(problem));
         }
         let section = widget::container(section).max_width(SWITCH_WIDTH);
-        column = column.push(widget::container(section).padding(spacing.space_s));
+        column = column.push(
+            widget::container(section)
+                .center_x(Length::Fill)
+                .padding(spacing.space_s),
+        );
     }
     widget::dnd_destination(column, vec![URI_LIST.into()])
         .on_finish(|_, data, _, _, _| Message::OpenPaths(dropped_paths(&data)))
