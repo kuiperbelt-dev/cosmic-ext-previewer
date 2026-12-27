@@ -36,7 +36,16 @@ impl PrivateBus {
     fn start() -> Result<PrivateBus, String> {
         use std::io::BufRead;
         let mut daemon = Command::new("dbus-daemon")
-            .args(["--session", "--nofork", "--nopidfile", "--print-address=1"])
+            .args([
+                concat!(
+                    "--config-file=",
+                    env!("CARGO_MANIFEST_DIR"),
+                    "/tests/bus.conf"
+                ),
+                "--nofork",
+                "--nopidfile",
+                "--print-address=1",
+            ])
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn()

@@ -305,7 +305,15 @@ mod tests {
         }
         // A bus of its own: the other test expects nobody to answer.
         let mut daemon = std::process::Command::new("dbus-daemon")
-            .args(["--session", "--nofork", "--print-address"])
+            .args([
+                concat!(
+                    "--config-file=",
+                    env!("CARGO_MANIFEST_DIR"),
+                    "/tests/bus.conf"
+                ),
+                "--nofork",
+                "--print-address",
+            ])
             .stdout(std::process::Stdio::piped())
             .spawn()
             .expect("dbus-daemon");

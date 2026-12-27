@@ -53,7 +53,7 @@ done
 # Outer invocation: wrap everything in a fresh private session bus.
 # dbus-run-session exports DBUS_SESSION_BUS_ADDRESS for the inner run.
 if [[ ${DBUS_CONTRACT_INNER:-} != 1 ]]; then
-  exec dbus-run-session -- env DBUS_CONTRACT_INNER=1 "$0" "$@"
+  exec dbus-run-session --config-file="$(cd "$(dirname "$0")/.." && pwd)/tests/bus.conf" -- env DBUS_CONTRACT_INNER=1 "$0" "$@"
 fi
 
 REPO=$(cd "$(dirname "$0")/.." && pwd)

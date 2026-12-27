@@ -19,7 +19,7 @@ for tool in dbus-run-session gdbus Xvfb import; do
 done
 
 if [[ ${SHOT_INNER:-} != 1 ]]; then
-  exec dbus-run-session -- env SHOT_INNER=1 "$0" "$@"
+  exec dbus-run-session --config-file="$(cd "$(dirname "$0")/.." && pwd)/tests/bus.conf" -- env SHOT_INNER=1 "$0" "$@"
 fi
 
 REPO=$(cd "$(dirname "$0")/.." && pwd)
