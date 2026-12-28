@@ -1,4 +1,4 @@
-<img src="https://kuiperbelt.dev/img/app-previewer.svg" alt="" width="96" align="right">
+<img src="res/dev.kuiperbelt.Previewer.svg" alt="" width="96" align="right">
 
 # Previewer
 
