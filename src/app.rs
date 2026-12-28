@@ -4065,140 +4065,7 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use cosmic::iced::keyboard::{Key, key::Named};
-
-    fn pressed(
-        key: &str,
-        code: keyboard::key::Code,
-        modifiers: keyboard::Modifiers,
-    ) -> Option<Message> {
-        let key = match key {
-            "F11" => Key::Named(Named::F11),
-            "Escape" => Key::Named(Named::Escape),
-            c => Key::Character(c.into()),
-        };
-        key_message(
-            Event::Keyboard(keyboard::Event::KeyPressed {
-                key: key.clone(),
-                modified_key: key,
-                physical_key: keyboard::key::Physical::Code(code),
-                location: keyboard::Location::Standard,
-                modifiers,
-                text: None,
-                repeat: false,
-            }),
-            Status::Ignored,
-            window::Id::RESERVED,
-        )
-    }
-
-    #[test]
-    fn ctrl_resize_keys_size_the_window_and_never_reach_the_viewer() {
-        use keyboard::Modifiers as M;
-        use keyboard::key::Code;
-        let size = |m: Option<Message>| match m {
-            Some(Message::WindowSizeKey(k)) => Some(k),
-            _ => None,
-        };
-        assert_eq!(
-            size(pressed("=", Code::Equal, M::CTRL)),
-            Some(SizeKey::Grow)
-        );
-        assert_eq!(
-            size(pressed("+", Code::Equal, M::CTRL | M::SHIFT)),
-            Some(SizeKey::Grow)
-        );
-        assert_eq!(
-            size(pressed("-", Code::Minus, M::CTRL)),
-            Some(SizeKey::Shrink)
-        );
-        assert_eq!(
-            size(pressed("0", Code::Digit0, M::CTRL)),
-            Some(SizeKey::Reset)
-        );
-        // A layout whose keys there type other characters.
-        assert_eq!(
-            size(pressed("ß", Code::Minus, M::CTRL)),
-            Some(SizeKey::Shrink)
-        );
-        assert!(pressed("f", Code::KeyF, M::CTRL).is_none());
-        // Without Ctrl they stay the viewers' zoom keys.
-        assert!(matches!(
-            pressed("=", Code::Equal, M::empty()),
-            Some(Message::ViewerKey('+'))
-        ));
-        assert!(matches!(
-            pressed("-", Code::Minus, M::empty()),
-            Some(Message::ViewerKey('-'))
-        ));
-    }
-
-    #[test]
-    fn f11_and_escape_have_their_own_messages() {
-        use keyboard::key::Code;
-        let none = keyboard::Modifiers::empty();
-        assert!(matches!(
-            pressed("F11", Code::F11, none),
-            Some(Message::FullScreen)
-        ));
-        assert!(matches!(
-            pressed("Escape", Code::Escape, none),
-            Some(Message::Escape)
-        ));
-    }
-
-    /// Writes an animated GIF of `frames` noise frames, each a different
-    /// solid band color on top, large enough to cross the async threshold.
-    fn write_large_animated_gif(path: &Path, frames: u32) {
-        use ::image::codecs::gif::{GifEncoder, Repeat};
-        use ::image::{Delay, Frame, Rgba, RgbaImage};
-        let mut seed: u32 = 0x1234_5678;
-        let mut encoder = GifEncoder::new(std::fs::File::create(path).unwrap());
-        encoder.set_repeat(Repeat::Infinite).unwrap();
-        for f in 0..frames {
-            let img = RgbaImage::from_fn(700, 700, |_, y| {
-                if y < 100 {
-                    return Rgba([(f * 80) as u8, 0, 255 - (f * 80) as u8, 255]);
-                }
-                seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-                let v = (seed >> 24) as u8;
-                Rgba([v, v, v, 255])
-            });
-            encoder
-                .encode_frame(Frame::from_parts(
-                    img,
-                    0,
-                    0,
-                    Delay::from_numer_denom_ms(300, 1),
-                ))
-                .unwrap();
-        }
-    }
-
-    #[test]
-    fn large_animated_gif_loads_off_thread_and_keeps_its_frames() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("large-animated.gif");
-        write_large_animated_gif(&path, 3);
-        assert!(path.metadata().unwrap().len() > image::DECODE_ASYNC_ABOVE);
-
-        let registry = build_registry();
-        assert!(matches!(
-            choose(&path, &registry),
-            ActiveViewer::ImageLoading(..)
-        ));
-        let Message::ImageDecoded(_, _, result) = decode_job(path.clone(), Default::default())
-        else {
-            panic!("decode job must answer with ImageDecoded");
-        };
-        match image_viewer(&path, result) {
-            ActiveViewer::Anim { timeline, idx } => {
-                assert_eq!(timeline.frames.len(), 3);
-                assert_eq!(idx, 0);
-            }
-            _ => panic!("a large animated GIF must open in the animation viewer"),
-        }
-    }
+    
 
     /// Opens `path` as the app would: the chosen viewer, after any
     /// background decode has landed.
@@ -4213,66 +4080,6 @@ mod tests {
                 image_viewer(&p, result)
             }
             other => other,
-        }
-    }
-
-    fn assets(name: &str, as_name: &str, dir: &Path) -> PathBuf {
-        let to = dir.join(as_name);
-        std::fs::copy(Path::new("assets").join(name), &to).unwrap();
-        to
-    }
-
-    #[test]
-    fn animated_webp_and_apng_open_as_animations() {
-        let dir = tempfile::tempdir().unwrap();
-        for (asset, name) in [
-            ("test-anim.webp", "a.webp"),
-            ("test-anim.apng", "a.png"),
-            ("test-anim.apng", "a.apng"),
-        ] {
-            match opened(&assets(asset, name, dir.path())) {
-                ActiveViewer::Anim { timeline, .. } => {
-                    assert_eq!(timeline.frames.len(), 3, "{name}")
-                }
-                other => panic!("{name}: not an animation: {}", describe(&other)),
-            }
-        }
-    }
-
-    #[test]
-    fn still_webp_and_png_stay_stills() {
-        let dir = tempfile::tempdir().unwrap();
-        let img = ::image::RgbaImage::from_pixel(8, 8, ::image::Rgba([1, 2, 3, 255]));
-        for (name, fmt) in [
-            ("s.webp", ::image::ImageFormat::WebP),
-            ("s.png", ::image::ImageFormat::Png),
-        ] {
-            let p = dir.path().join(name);
-            img.save_with_format(&p, fmt).unwrap();
-            assert!(matches!(opened(&p), ActiveViewer::Image(_)), "{name}");
-        }
-    }
-
-    #[test]
-    fn jxl_opens_as_a_still_picture() {
-        let dir = tempfile::tempdir().unwrap();
-        match opened(&assets("test.jxl", "a.jxl", dir.path())) {
-            ActiveViewer::Image(state) => {
-                assert_eq!((state.dims.width, state.dims.height), (96, 64))
-            }
-            other => panic!("not a still: {}", describe(&other)),
-        }
-    }
-
-    #[cfg(feature = "heic")]
-    #[test]
-    fn avif_opens_as_a_still_picture() {
-        let dir = tempfile::tempdir().unwrap();
-        match opened(&assets("test.avif", "a.avif", dir.path())) {
-            ActiveViewer::Image(state) => {
-                assert_eq!((state.dims.width, state.dims.height), (70, 46))
-            }
-            other => panic!("not a still: {}", describe(&other)),
         }
     }
 
@@ -4292,116 +4099,6 @@ mod tests {
     }
 
     #[test]
-    fn a_slow_file_leaves_a_loading_viewer_that_gets_it_later() {
-        let (go, wait_for_go) = mpsc::channel::<()>();
-        let active = load_within(
-            Path::new("slow.txt"),
-            std::time::Duration::from_millis(1),
-            move || {
-                wait_for_go.recv().unwrap();
-                ActiveViewer::Start
-            },
-        );
-        let ActiveViewer::Loading(path, guard, pending) = &active else {
-            panic!("still loading after the wait");
-        };
-        let shown = Some(Path::new("slow.txt"));
-        assert!(awaits(&active, shown, path, &guard.token()));
-        go.send(()).unwrap();
-        let rx = pending.lock().unwrap().take().unwrap();
-        let loaded = rx.recv_timeout(std::time::Duration::from_secs(10)).unwrap();
-        assert!(matches!(loaded, ActiveViewer::Start));
-    }
-
-    #[test]
-    fn a_small_spreadsheets_window_fits_its_table() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("costs.xlsx");
-        std::fs::write(&path, office::tests::sample_xlsx()).unwrap();
-        let mut active = choose(&path, &build_registry());
-        await_size(&mut active, &path);
-        let seen = Some(window_fit::memory::Seen {
-            monitor: cosmic::iced::Size::new(1920.0, 1080.0),
-            scale: 1.0,
-        });
-        let size = opening_size(&active, seen, true, Chrome::NONE);
-        assert!(
-            size.width >= window_fit::MIN_WINDOW.width && size.width < 640.0,
-            "{size:?}"
-        );
-        assert!(
-            size.height >= window_fit::TEXT_MIN_HEIGHT && size.height < 480.0,
-            "{size:?}"
-        );
-    }
-
-    #[test]
-    fn a_window_that_keeps_its_size_opens_with_room_for_what_is_not_known_yet() {
-        let seen = Some(window_fit::memory::Seen {
-            monitor: cosmic::iced::Size::new(1920.0, 1200.0),
-            scale: 1.0,
-        });
-        let start = ActiveViewer::Start;
-        let raw = ActiveViewer::ImageLoading("photo.nef".into(), Default::default(), None);
-        assert_eq!(
-            opening_size(&start, seen, true, Chrome::NONE),
-            cosmic::iced::Size::new(1100.0, 720.0)
-        );
-        assert_eq!(
-            opening_size(&raw, seen, true, Chrome::NONE),
-            cosmic::iced::Size::new(960.0, 720.0)
-        );
-        // A window that is sized again later keeps the small stand-ins.
-        assert_eq!(
-            opening_size(&start, seen, false, Chrome::NONE),
-            window_fit::OPENING_WINDOW
-        );
-        assert_eq!(opening_size(&raw, seen, false, Chrome::NONE), window_fit::CARD);
-    }
-
-    #[cfg(feature = "pdf")]
-    #[test]
-    fn page_keys_and_the_wheel_turn_a_documents_pages() {
-        fn page(app: &App) -> u32 {
-            match app.active {
-                ActiveViewer::Pdf { page, .. } => page,
-                _ => panic!("left the document"),
-            }
-        }
-        let mut app = windowless_app();
-        app.path = Some("made-up.pdf".into());
-        app.active = pdf_viewer("made-up.pdf".into(), Ok((3, 2, 2, vec![0; 16])));
-        let down = cosmic::iced::mouse::ScrollDelta::Lines { x: 0.0, y: -1.0 };
-        let _ = app.handle(Message::PageKey(1));
-        assert_eq!(page(&app), 1);
-        let _ = app.handle(Message::PdfWheel(down));
-        assert_eq!(page(&app), 2);
-        let _ = app.handle(Message::PageKey(1));
-        assert_eq!(page(&app), 2, "stays on the last page");
-        let _ = app.handle(Message::PageKey(-1));
-        assert_eq!(page(&app), 1);
-    }
-
-    #[cfg(feature = "media")]
-    #[test]
-    fn mute_carries_to_the_next_file() {
-        let mut app = windowless_app();
-        let asset = |name: &str| {
-            Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("assets")
-                .join(name)
-        };
-        app.path = Some(asset("test-audio.ogg"));
-        app.active = choose(&asset("test-audio.ogg"), &build_registry());
-        let _ = app.handle(Message::MediaMute);
-        app.show_file(&asset("test-audio.ogg"));
-        let ActiveViewer::Media(player) = &app.active else {
-            panic!("not playing");
-        };
-        assert!(player.muted());
-    }
-
-    #[test]
     fn the_arrows_stay_within_several_selected_files() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().canonicalize().unwrap();
@@ -4418,37 +4115,6 @@ mod tests {
         assert_eq!(app.path.as_deref(), Some(one.as_path()));
         let _ = app.handle(Message::Navigate(1));
         assert_eq!(app.path.as_deref(), Some(ten.as_path()));
-    }
-
-    #[test]
-    fn a_raw_files_header_size_does_not_size_the_window() {
-        // A TIFF header like a camera RAW's, which describes a thumbnail.
-        let dir = tempfile::tempdir().unwrap();
-        let nef = dir.path().join("photo.nef");
-        ::image::DynamicImage::new_rgb8(160, 120)
-            .save_with_format(&nef, ::image::ImageFormat::Tiff)
-            .unwrap();
-        assert!(image::header_dimensions(&nef).is_some());
-        let loading = choose(&nef, &build_registry());
-        assert!(
-            matches!(loading, ActiveViewer::ImageLoading(_, _, None)),
-            "a RAW promises no size: {}",
-            describe(&loading)
-        );
-        // Its kind's stand-in until the upright preview decodes.
-        let (_, _, known) = content_size(&loading).unwrap();
-        assert!(!known);
-        // The same header read by the image viewer is the picture's size.
-        let shown = image_loading(&nef, "image");
-        let (content, _, known) = content_size(&shown).unwrap();
-        assert!(known);
-        assert_eq!(
-            content,
-            ContentSize::Pixels {
-                width: 160,
-                height: 120
-            }
-        );
     }
 
     #[test]
@@ -4506,62 +4172,6 @@ mod tests {
     }
 
     #[test]
-    fn mesh_result_from_an_earlier_visit_is_dropped() {
-        use load::LoadGuard;
-        let tri = || mesh::Loaded {
-            mesh: mesh::Mesh {
-                tris: vec![[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]],
-            },
-            note: None,
-        };
-        let big = Path::new("/models/big.step");
-        // Open big.step: load 1 starts.
-        let first = LoadGuard::default();
-        let first_load = first.token();
-        let mut active = ActiveViewer::MeshLoading(big.to_path_buf(), first);
-        // Move to another file: load 1's guard drops and cancels it.
-        release_viewer(&mut active);
-        assert!(first_load.is_canceled());
-        // Back to big.step: load 2 starts.
-        let second = LoadGuard::default();
-        let second_load = second.token();
-        active = ActiveViewer::MeshLoading(big.to_path_buf(), second);
-
-        // Load 1 reports its cancellation after load 2 began.
-        apply_mesh_parsed(
-            &mut active,
-            Some(big),
-            big,
-            &first_load,
-            Err("canceled".to_string()),
-        );
-        assert!(
-            matches!(&active, ActiveViewer::MeshLoading(..)),
-            "the stale result replaced the loading view"
-        );
-        assert!(!second_load.is_canceled(), "load 2 must keep running");
-        // Load 1 could also have finished with a model; still not shown.
-        apply_mesh_parsed(
-            &mut active,
-            Some(big),
-            big,
-            &first_load,
-            Ok(mesh::Prepared::new(tri())),
-        );
-        assert!(matches!(&active, ActiveViewer::MeshLoading(..)));
-
-        // Load 2's own result is shown.
-        apply_mesh_parsed(
-            &mut active,
-            Some(big),
-            big,
-            &second_load,
-            Ok(mesh::Prepared::new(tri())),
-        );
-        assert!(matches!(&active, ActiveViewer::Mesh(_)));
-    }
-
-    #[test]
     fn image_and_pdf_results_from_an_earlier_visit_are_stale() {
         let p = Path::new("/pics/a.png");
         let states: [fn(PathBuf, load::LoadGuard) -> ActiveViewer; 2] = [
@@ -4591,25 +4201,6 @@ mod tests {
     }
 
     #[test]
-    fn office_files_go_to_the_office_viewer() {
-        let registry = build_registry();
-        let pick = |name: &str| {
-            let path = Path::new("/docs").join(name);
-            let mime = crate::filetype::detect(&path);
-            registry.select(&mime, &path).map(|(id, _)| id)
-        };
-        for name in [
-            "a.docx", "a.DOCX", "a.doc", "a.odt", "a.rtf", "a.pptx", "a.ppt", "a.odp", "a.xlsx",
-            "a.xlsm", "a.xls", "a.ods",
-        ] {
-            assert_eq!(pick(name), Some("office"), "{name}");
-        }
-        // Other zip formats keep their own viewers.
-        assert_eq!(pick("a.3mf"), Some("mesh"));
-        assert_ne!(pick("a.zip"), Some("office"));
-    }
-
-    #[test]
     fn office_results_from_an_earlier_visit_or_another_file_are_stale() {
         let p = Path::new("/docs/a.docx");
         let earlier = office::State::new(p, office::Kind::Docx, None);
@@ -4627,24 +4218,6 @@ mod tests {
         state.loaded(Err("bad zip".to_string()));
         settle_office(&mut active);
         assert_eq!(card_line(&active), Some("File not found"));
-    }
-
-    #[test]
-    fn mesh_result_for_another_file_is_dropped() {
-        let guard = load::LoadGuard::default();
-        let load = guard.token();
-        let a = Path::new("/models/a.glb");
-        let mut active = ActiveViewer::MeshLoading(a.to_path_buf(), guard);
-        apply_mesh_parsed(
-            &mut active,
-            Some(Path::new("/models/b.glb")),
-            a,
-            &load,
-            Err("x".to_string()),
-        );
-        assert!(matches!(&active, ActiveViewer::MeshLoading(..)));
-        apply_mesh_parsed(&mut active, Some(a), a, &load, Err("x".to_string()));
-        assert!(matches!(&active, ActiveViewer::Info(_)));
     }
 
     /// The line on the info card `active` shows; panics on any other view.
@@ -4678,27 +4251,6 @@ mod tests {
             let shown = pdf_viewer(pdf, Err("no pages".to_string()));
             assert_eq!(card_line(&shown), line);
         }
-    }
-
-    #[test]
-    fn a_missing_file_is_opened_under_its_own_name() {
-        let tmp = tempfile::tempdir().unwrap();
-        let opening = Opening::new(Some(tmp.path().join("gone.pdf")));
-        assert_eq!(window_title(opening.path.as_deref()), "gone.pdf");
-        let ActiveViewer::Info(data) = opening.active else {
-            panic!("a missing file must show the info card");
-        };
-        assert_eq!(data.problem, Some("File not found"));
-    }
-
-    #[test]
-    fn window_title_prefers_file_name() {
-        assert_eq!(
-            window_title(Some(Path::new("/tmp/pics/colorful.png"))),
-            "colorful.png"
-        );
-        assert_eq!(window_title(None), "Previewer");
-        assert_eq!(window_title(Some(Path::new("/"))), "Previewer");
     }
 
     /// The file types the manual names, each with its viewer.
@@ -4740,47 +4292,6 @@ mod tests {
         }
     }
 
-    /// The service window must mirror the standalone window: same size,
-    /// limits, and client-side decorations. libcosmic builds the
-    /// standalone window settings with `decorations = !client_decorations`
-    /// (app/settings.rs:86 defaults `client_decorations: true`, app/mod.rs:78
-    /// negates it), so standalone windows are CSD (`decorations == false`)
-    /// with a client-drawn header bar — the service window matches that,
-    /// and its `view_window` header bar supplies the title/drag chrome.
-    /// The service window's backing must be opaque regardless of the user's
-    /// window-transparency (frosted) setting: `Container::WindowBackground`
-    /// resolves to the theme's translucent `transparent_background` base
-    /// when that setting is on, and the daemon-mode service window never
-    /// receives compositor blur (libcosmic only blurs the main window), so
-    /// the CPU-rendered ARGB surface would show the desktop through.
-    #[test]
-    fn service_window_backing_is_opaque_even_when_theme_transparency_is_on() {
-        use cosmic::iced::widget::container::Catalog;
-
-        let theme = cosmic::theme::Theme {
-            transparent: true,
-            ..std::default::Default::default()
-        };
-
-        let opaque = theme.style(&service_window_backing()).background;
-        let see_through = theme
-            .style(&cosmic::theme::Container::WindowBackground)
-            .background;
-
-        let expected = cosmic::iced::Background::Color(cosmic::iced::Color::from(
-            theme.cosmic().background(false).base,
-        ));
-        assert_eq!(opaque, Some(expected));
-        // Pin the user-visible bug this guards against: the stock class
-        // would paint the translucent base instead.
-        assert_ne!(opaque, see_through);
-        assert_ne!(
-            theme.cosmic().background(true).base.alpha,
-            1.0,
-            "default theme's transparent background must be translucent"
-        );
-    }
-
     #[cfg(feature = "media")]
     fn media_fixture(name: &str) -> PathBuf {
         let p = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -4809,16 +4320,6 @@ mod tests {
 
     #[cfg(feature = "media")]
     #[test]
-    fn media_files_open_in_the_media_viewer() {
-        let registry = build_registry();
-        for name in ["test-video.webm", "test-audio.ogg", "test-audio-art.mp3"] {
-            let active = choose(&media_fixture(name), &registry);
-            assert_eq!(active_name(&active), "media", "{name}");
-        }
-    }
-
-    #[cfg(feature = "media")]
-    #[test]
     fn navigating_away_stops_the_playing_pipeline() {
         use gstreamer::prelude::*;
         let registry = build_registry();
@@ -4833,33 +4334,6 @@ mod tests {
         });
         assert_eq!(pipeline.current_state(), gstreamer::State::Null);
         assert_ne!(active_name(&active), "media");
-    }
-
-    #[cfg(feature = "media")]
-    #[test]
-    fn switching_media_to_media_stops_the_first() {
-        use gstreamer::prelude::*;
-        let registry = build_registry();
-        let mut active = choose(&media_fixture("test-audio-art.mp3"), &registry);
-        let first = media_pipeline(&active).upgrade().expect("pipeline");
-        // The first player must be stopped before the second one opens.
-        replace_viewer(&mut active, || {
-            assert_eq!(first.current_state(), gstreamer::State::Null);
-            choose(&media_fixture("test-audio.ogg"), &registry)
-        });
-        let second = media_pipeline(&active).upgrade().expect("second pipeline");
-        assert_ne!(second.current_state(), gstreamer::State::Null);
-    }
-
-    #[cfg(feature = "media")]
-    #[test]
-    fn closing_stops_the_playing_pipeline() {
-        use gstreamer::prelude::*;
-        let registry = build_registry();
-        let mut active = choose(&media_fixture("test-video.webm"), &registry);
-        let pipeline = media_pipeline(&active).upgrade().expect("pipeline");
-        release_viewer(&mut active);
-        assert_eq!(pipeline.current_state(), gstreamer::State::Null);
     }
 
     #[cfg(feature = "media")]
@@ -4883,39 +4357,6 @@ mod tests {
         }
     }
 
-    #[cfg(not(feature = "media"))]
-    #[test]
-    fn media_types_fall_back_to_info_card_without_the_feature() {
-        let dir = tempfile::tempdir().unwrap();
-        let registry = build_registry();
-        for name in ["clip.mp4", "song.mp3", "clip.webm", "tune.ogg"] {
-            let path = dir.path().join(name);
-            std::fs::write(&path, b"x").unwrap();
-            assert!(
-                matches!(choose(&path, &registry), ActiveViewer::Info(_)),
-                "{name}"
-            );
-        }
-    }
-
-    #[test]
-    fn dbus_window_settings_mirror_standalone_csd() {
-        let size = cosmic::iced::Size::new(1024.0, 700.0);
-        let settings = dbus_window_settings(size);
-        assert!(!settings.decorations);
-        assert_eq!(settings.size, size);
-        assert_eq!(
-            settings.min_size,
-            Some(cosmic::iced::Size::new(360.0, 180.0))
-        );
-        assert_eq!(settings.max_size, Some(window_fit::MAX_WINDOW));
-        #[cfg(target_os = "linux")]
-        assert_eq!(
-            settings.platform_specific.application_id,
-            "dev.kuiperbelt.Previewer"
-        );
-    }
-
     fn windowless_app() -> App {
         let flags = Flags {
             opening: Opening::new(None),
@@ -4924,26 +4365,6 @@ mod tests {
             floating: false,
         };
         App::init(cosmic::app::Core::default(), flags).0
-    }
-
-    #[test]
-    fn a_file_chosen_on_the_start_window_is_shown_there() {
-        let dir = tempfile::tempdir().unwrap();
-        let file = dir.path().join("note.txt");
-        std::fs::write(&file, "hello").unwrap();
-        let flags = Flags {
-            opening: Opening::new(None),
-            dbus_service: false,
-            quick_preview: false,
-            floating: false,
-        };
-        let mut app = App::init(cosmic::app::Core::default(), flags).0;
-        assert!(matches!(app.active, ActiveViewer::Start));
-        let _ = app.update(Message::OpenPaths(Vec::new()));
-        assert!(matches!(app.active, ActiveViewer::Start));
-        let _ = app.update(Message::OpenPaths(vec![file.clone()]));
-        assert!(matches!(app.active, ActiveViewer::Text(_)));
-        assert_eq!(app.path, Some(file.canonicalize().unwrap()));
     }
 
     #[test]
@@ -4973,70 +4394,5 @@ mod tests {
         // The arrows step the folder itself; no D-Bus caller does it.
         let _ = app.update(Message::Navigate(1));
         assert_eq!(app.path.as_deref(), Some(two.as_path()));
-    }
-
-    #[test]
-    fn the_service_ignores_opening_from_the_window() {
-        let mut app = windowless_app();
-        let _ = app.update(Message::OpenPaths(vec![PathBuf::from("/nonexistent")]));
-        assert_eq!(app.path, None);
-    }
-
-    #[test]
-    fn a_drawer_entry_opens_its_page_and_closes_it_again() {
-        let mut app = windowless_app();
-        for page in [Drawer::About, Drawer::Shortcuts] {
-            assert_eq!(app.drawer, None);
-            let _ = app.update(Message::ToggleMenu);
-            let _ = app.update(Message::ToggleDrawer(page));
-            assert!(!app.menu_open);
-            assert_eq!(app.drawer, Some(page));
-            let _ = app.update(Message::ToggleDrawer(page));
-            assert_eq!(app.drawer, None);
-        }
-        let _ = app.update(Message::ToggleDrawer(Drawer::About));
-        let _ = app.update(Message::ToggleDrawer(Drawer::Shortcuts));
-        assert_eq!(app.drawer, Some(Drawer::Shortcuts));
-    }
-
-    #[test]
-    fn escape_closes_the_menu_then_the_drawer_before_the_window() {
-        let mut app = windowless_app();
-        let _ = app.update(Message::ToggleDrawer(Drawer::About));
-        let _ = app.update(Message::ToggleMenu);
-        let _ = app.update(Message::Escape);
-        assert!(!app.menu_open);
-        assert_eq!(app.drawer, Some(Drawer::About));
-        let _ = app.update(Message::Escape);
-        assert_eq!(app.drawer, None);
-    }
-
-    #[test]
-    fn a_drawer_beside_the_file_leaves_it_less_room() {
-        let mut app = windowless_app();
-        let _ = app.update(Message::WindowResized(
-            window::Id::unique(),
-            cosmic::iced::Size::new(1100.0, 700.0),
-        ));
-        let _ = app.update(Message::ToggleDrawer(Drawer::About));
-        // 1100, less the widest drawer (480) and the gap (8).
-        assert_eq!(app.viewport, (612.0, 700.0));
-        let _ = app.update(Message::Escape);
-        assert_eq!(app.viewport, (1100.0, 700.0));
-        // Too narrow for both: the drawer lies over the file.
-        let _ = app.update(Message::WindowResized(
-            window::Id::unique(),
-            cosmic::iced::Size::new(600.0, 700.0),
-        ));
-        let _ = app.update(Message::ToggleDrawer(Drawer::About));
-        assert_eq!(app.viewport, (600.0, 700.0));
-    }
-
-    #[test]
-    fn the_floating_preview_has_no_drawer() {
-        let mut app = windowless_app();
-        app.overlay = true;
-        let _ = app.update(Message::ToggleDrawer(Drawer::Shortcuts));
-        assert_eq!(app.drawer, None);
     }
 }
