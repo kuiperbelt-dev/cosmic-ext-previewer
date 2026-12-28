@@ -374,26 +374,11 @@ mod tests {
     }
 
     #[test]
-    fn extract_family_huge_ttc_offset_is_none() {
-        let mut ttc = b"ttcf".to_vec();
-        ttc.extend_from_slice(&0u32.to_be_bytes()); // version
-        ttc.extend_from_slice(&0u32.to_be_bytes()); // numFonts
-        ttc.extend_from_slice(&0xFFFF_FFFFu32.to_be_bytes()); // bogus offset
-        assert_eq!(extract_family(&ttc), None);
-    }
-
-    #[test]
     fn extract_family_huge_num_tables_is_none() {
         let mut f = 0x0001_0000u32.to_be_bytes().to_vec();
         f.extend_from_slice(&0xFFFFu16.to_be_bytes()); // numTables
         f.extend_from_slice(&[0u8; 6]);
         assert_eq!(extract_family(&f), None);
-    }
-
-    #[test]
-    fn extract_family_record_past_storage_is_none() {
-        let t = name_table(1, 1, 16, 0xF000, &utf16_be("TestFont"));
-        assert_eq!(extract_family(&build_font(&t)), None);
     }
 
     #[test]

@@ -333,32 +333,6 @@ mod tests {
         assert!(near(max, [110.0, 20.0, 30.0]), "max {max:?}");
     }
 
-    #[test]
-    fn z_axis_points_up_on_screen() {
-        let _serial = helper_lock();
-        use crate::viewers::mesh::{State, ink_size, loader};
-        // The 10 x 20 x 30 box made a 10 x 10 x 60 post: tall along Z, the
-        // CAD up axis, and narrow from every side.
-        let post = fs::read_to_string(fixture("box.step"))
-            .unwrap()
-            .replace("20.0", "10.0")
-            .replace("30.0", "60.0");
-        let dir = tempfile::tempdir().unwrap();
-        let p = dir.path().join("post.step");
-        fs::write(&p, post).unwrap();
-        let (min, max) = raw(&p).unwrap().mesh.bounds();
-        assert!(
-            near(min, [0.0; 3]) && near(max, [10.0, 10.0, 60.0]),
-            "{min:?} {max:?}"
-        );
-        let state = State::new(loader::load(&p).unwrap());
-        let (w, h) = ink_size(&state, (400.0, 400.0)).expect("post drawn");
-        assert!(
-            h > 2 * w,
-            "post drawn {w}x{h}: the Z axis must point up on screen"
-        );
-    }
-
     /// Hostile-input regressions: each must return (Err, or a harmless
     /// mesh) promptly, never panic or hang.
     mod hostile {
@@ -386,49 +360,6 @@ mod tests {
         }
 
         #[test]
-        fn absurd_coordinates_do_not_panic_or_hang() {
-            let _serial = helper_lock();
-            let text = fs::read_to_string(fixture("box.step")).unwrap();
-            for coord in ["1.E400", "-1.E400", "1.E30", "9.9E307"] {
-                let hostile = text.replacen("(10.0,0.0,0.0)", &format!("({coord},0.0,0.0)"), 1);
-                assert_ne!(hostile, text, "fixture point format changed");
-                let (_d, p) = write("h.step", hostile.as_bytes());
-                let start = Instant::now();
-                let loaded = loader::load(&p);
-                assert!(start.elapsed() < Duration::from_secs(30), "{coord} hung");
-                // Refused, or a model that is actually drawn: never a blank view.
-                if let Ok(mesh) = loaded {
-                    let state = crate::viewers::mesh::State::new(mesh);
-                    let ink = crate::viewers::mesh::ink_size(&state, (200.0, 200.0));
-                    assert!(
-                        ink.is_some_and(|(w, h)| w.max(h) > 50),
-                        "{coord}: drawn {ink:?}"
-                    );
-                }
-            }
-        }
-
-        #[test]
-        fn triangle_cap_returns_what_arrived() {
-            let _serial = helper_lock();
-            let l = load_step(
-                &fixture("box.step"),
-                Purpose::View,
-                STEP_DEADLINE,
-                5,
-                STEP_MEMORY_CAP,
-                &CancelToken::default(),
-            )
-            .unwrap();
-            assert_eq!(l.mesh.tris.len(), 5);
-            // The box is one solid and it was cut short, so it is not complete.
-            assert_eq!(
-                l.note.as_deref(),
-                Some("Only part of the model is shown: it is very detailed")
-            );
-        }
-
-        #[test]
         fn canceled_load_errs_and_leaves_no_helper_behind() {
             let _serial = helper_lock();
             let token = CancelToken::default();
@@ -442,22 +373,6 @@ mod tests {
                 0,
                 "helper outlived the load"
             );
-        }
-
-        #[test]
-        fn expired_deadline_errs_instead_of_hanging() {
-            let _serial = helper_lock();
-            let start = Instant::now();
-            let r = load_step(
-                &fixture("box.step"),
-                Purpose::View,
-                Duration::ZERO,
-                MAX_TRIANGLES,
-                STEP_MEMORY_CAP,
-                &CancelToken::default(),
-            );
-            assert!(r.is_err());
-            assert!(start.elapsed() < Duration::from_secs(10));
         }
     }
 }

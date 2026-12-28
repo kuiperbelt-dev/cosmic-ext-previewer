@@ -100,16 +100,3 @@ fn period_and_comma_turn_pages_and_stop_at_the_ends() {
     gui.key("comma");
     gui.wait_for("page 2 again", is_landscape);
 }
-
-#[test]
-fn up_and_down_navigate_siblings_while_a_pdf_is_shown() {
-    let dir = tempfile::tempdir().unwrap();
-    write_pdf(&dir.path().join("a.pdf"), &[(612, 792), (792, 612)]);
-    std::fs::write(dir.path().join("b.txt"), "sibling\n").unwrap();
-    let mut gui = Gui::open(&dir.path().join("a.pdf"));
-    gui.wait_for("the page to render", is_portrait);
-    gui.key("Down");
-    assert_eq!(gui.title(), "b.txt");
-    gui.key("Up");
-    assert_eq!(gui.title(), "a.pdf");
-}

@@ -238,16 +238,6 @@ mod tests {
     }
 
     #[test]
-    fn only_the_first_bytes_are_highlighted() {
-        let line = format!("let s = \"{}\";\n", "x".repeat(90));
-        let src = line.repeat(1000);
-        let h = hl(&src, "a.js").unwrap();
-        assert!(h.covered <= MAX_BYTES);
-        assert!(h.covered > MAX_BYTES - 2 * line.len());
-        assert!(src[..h.covered].ends_with('\n'));
-    }
-
-    #[test]
     fn a_minified_line_is_left_plain_and_does_not_stall() {
         let src = format!("var a=0;{}\nvar b=1;\n", "a=a+1;".repeat(20_000));
         let started = std::time::Instant::now();

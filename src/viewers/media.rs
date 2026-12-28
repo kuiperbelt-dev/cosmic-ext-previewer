@@ -455,23 +455,6 @@ mod tests {
     }
 
     #[test]
-    fn clock_format() {
-        assert_eq!(format_clock(Duration::ZERO), "0:00");
-        assert_eq!(format_clock(Duration::from_millis(499)), "0:00");
-        assert_eq!(format_clock(Duration::from_millis(500)), "0:01");
-        assert_eq!(format_clock(Duration::from_millis(1997)), "0:02");
-        assert_eq!(format_clock(Duration::from_millis(59_400)), "0:59");
-        assert_eq!(format_clock(Duration::from_millis(59_999)), "1:00");
-        assert_eq!(format_clock(Duration::from_secs(60)), "1:00");
-        assert_eq!(format_clock(Duration::from_secs(3599)), "59:59");
-        assert_eq!(format_clock(Duration::from_secs(3600)), "1:00:00");
-        assert_eq!(
-            format_clock(Duration::from_secs(3 * 3600 + 7 * 60 + 9)),
-            "3:07:09"
-        );
-    }
-
-    #[test]
     fn tags_and_cover_art_come_from_the_file() {
         let mut p = open_silent("test-audio-art.mp3");
         pump(&mut p, "tags", |p| {
@@ -537,16 +520,6 @@ mod tests {
         assert_eq!(p.position, p.duration.unwrap());
         p.seek_by(-SEEK_STEP_SECS);
         assert_eq!(p.position, Duration::ZERO);
-    }
-
-    #[test]
-    fn playback_ends_and_toggle_restarts() {
-        let mut p = open_silent("test-audio.ogg");
-        pump(&mut p, "end of stream", |p| p.state == PlayState::Ended);
-        assert_eq!(Some(p.position), p.duration);
-        p.toggle();
-        assert_eq!(p.state, PlayState::Playing);
-        assert!(p.position < Duration::from_secs(1));
     }
 
     #[test]

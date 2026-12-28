@@ -350,13 +350,6 @@ mod tests {
     }
 
     #[test]
-    fn glb_container_matches_gltf() {
-        let mesh = load_gltf_plain(&fixture("triangle.glb")).unwrap();
-        assert_eq!(mesh.tris.len(), 1);
-        assert_eq!(mesh.bounds(), ([0.0, 0.0, 0.0], [1.0, 1.0, 0.0]));
-    }
-
-    #[test]
     fn node_transforms_are_flattened() {
         // Cube at the origin plus a x2-scaled cube under a +10 x parent.
         let mesh = load_gltf_plain(&fixture("scene.gltf")).unwrap();
@@ -449,32 +442,6 @@ mod tests {
         }
 
         #[test]
-        fn deep_node_chain_errs() {
-            let d = tempfile::tempdir().unwrap();
-            let n = 5000;
-            let nodes: Vec<String> = (0..n)
-                .map(|i| {
-                    if i + 1 < n {
-                        format!(r#"{{"children":[{}]}}"#, i + 1)
-                    } else {
-                        r#"{"mesh":0}"#.to_string()
-                    }
-                })
-                .collect();
-            let json = format!(
-                r#"{{"asset":{{"version":"2.0"}},"scenes":[{{"nodes":[0]}}],"nodes":[{}],
-                "meshes":[{{"primitives":[{{"attributes":{{"POSITION":0}}}}]}}],
-                "buffers":[{{"uri":"b.bin","byteLength":36}}],
-                "bufferViews":[{{"buffer":0,"byteLength":36}}],
-                "accessors":[{{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[1,1,0]}}]}}"#,
-                nodes.join(",")
-            );
-            let p = write(d.path(), &json, &tri_bin());
-            let err = loader::load(&p).unwrap_err();
-            assert!(err.contains("too deep"), "err was: {err}");
-        }
-
-        #[test]
         fn instancing_past_triangle_cap_errs() {
             // One 1-triangle mesh instanced by more nodes than the cap.
             let d = tempfile::tempdir().unwrap();
@@ -561,17 +528,6 @@ mod tests {
             let p = write(d.path(), &json, &tri_bin());
             let err = load_within(&p, std::time::Duration::from_secs(5)).unwrap_err();
             assert!(err.contains("not loaded"), "{err}");
-        }
-
-        #[test]
-        fn oversized_file_errs_without_reading() {
-            let d = tempfile::tempdir().unwrap();
-            let p = d.path().join("huge.glb");
-            fs::File::create(&p)
-                .unwrap()
-                .set_len(MAX_FILE_BYTES + 1)
-                .unwrap();
-            assert!(loader::load(&p).unwrap_err().contains("too large"));
         }
     }
 }

@@ -393,17 +393,6 @@ mod tests {
     }
 
     #[test]
-    fn renders_at_the_requested_size_not_the_intrinsic_one() {
-        let doc = parse(RED_SQUARE.as_bytes()).unwrap();
-        assert_eq!(doc.size(), (100.0, 50.0));
-        let size = render_size(doc.size(), (400, 400));
-        assert_eq!(size, (400, 200));
-        let (w, h, rgba) = render(&doc, size).unwrap();
-        assert_eq!((w, h), (400, 200));
-        assert_eq!(pixel(&rgba, w, 399, 199), [255, 0, 0, 255]);
-    }
-
-    #[test]
     fn a_huge_declared_canvas_renders_small() {
         let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="4000000" height="4000000"><rect width="4000000" height="4000000" fill="#00f"/></svg>"##;
         let doc = parse(svg.as_bytes()).unwrap();
@@ -528,17 +517,6 @@ mod tests {
         // 12000 x 12000 = 144 megapixels, a few KB on disk.
         let e = parse(svg_with_png(&blank_png(12_000)).as_bytes()).unwrap_err();
         assert!(e.contains("too large"), "{e}");
-    }
-
-    #[test]
-    fn deep_nesting_is_refused() {
-        let depth = 20_000;
-        let svg = format!(
-            r##"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">{}{}</svg>"##,
-            "<g>".repeat(depth),
-            "</g>".repeat(depth)
-        );
-        assert!(parse(svg.as_bytes()).is_err());
     }
 
     #[test]

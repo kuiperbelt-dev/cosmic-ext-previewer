@@ -346,4 +346,23 @@ mod tests {
             Out::CloseWindow
         );
     }
+
+    fn show_navigating(uri: &str) -> Cmd {
+        Cmd::ShowFile {
+            uri: uri.into(),
+            parent_handle: String::new(),
+            handles_navigation: true,
+        }
+    }
+
+    #[test]
+    fn a_caller_that_handles_navigation_gets_signals() {
+        let mut s = Session::default();
+        step(&mut s, show_navigating("file:///a.stl"));
+        assert_eq!(step(&mut s, Cmd::Navigate(5)), Out::EmitNext);
+        assert_eq!(step(&mut s, Cmd::Navigate(-1)), Out::EmitPrev);
+        // Each call says for itself.
+        step(&mut s, show("file:///b.stl"));
+        assert_eq!(step(&mut s, Cmd::Navigate(1)), Out::Step(1));
+    }
 }

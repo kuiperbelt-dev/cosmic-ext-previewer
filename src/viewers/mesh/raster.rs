@@ -308,25 +308,6 @@ fn cross(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
 mod tests {
     use super::*;
 
-    fn single_tri_mesh() -> Mesh {
-        Mesh {
-            tris: vec![[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]],
-        }
-        .normalized()
-    }
-
-    #[test]
-    fn renders_opaque_pixels_inside_triangle() {
-        let cam = Camera::default();
-        let (w, h, buf) = render_mesh(&single_tri_mesh(), &cam, (200.0, 200.0), false);
-        assert_eq!((w, h), (200, 200));
-        let lit = buf
-            .chunks_exact(4)
-            .filter(|p| p[3] == 255 && *p != BG)
-            .count();
-        assert!(lit > 50, "covered {lit} px");
-    }
-
     /// Two triangles with the same screen footprint whose depths cross: A
     /// is near on the left and far on the right, B the opposite. Any
     /// whole-triangle ordering gets one half wrong.

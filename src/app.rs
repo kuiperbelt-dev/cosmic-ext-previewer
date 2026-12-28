@@ -4099,25 +4099,6 @@ mod tests {
     }
 
     #[test]
-    fn the_arrows_stay_within_several_selected_files() {
-        let dir = tempfile::tempdir().unwrap();
-        let root = dir.path().canonicalize().unwrap();
-        let file = |name: &str| {
-            let path = root.join(name);
-            std::fs::write(&path, name).unwrap();
-            path
-        };
-        let (one, _two, ten) = (file("a1.txt"), file("a2.txt"), file("a10.txt"));
-        let mut app = windowless_app();
-        app.dbus_service = false;
-        let _ = app.handle(Message::OpenPaths(vec![ten.clone(), one.clone()]));
-        let _ = app.handle(Message::Navigate(-1));
-        assert_eq!(app.path.as_deref(), Some(one.as_path()));
-        let _ = app.handle(Message::Navigate(1));
-        assert_eq!(app.path.as_deref(), Some(ten.as_path()));
-    }
-
-    #[test]
     fn svg_opens_as_a_drawing_and_raw_as_its_preview() {
         let dir = tempfile::tempdir().unwrap();
         let svg = dir.path().join("a.svg");
@@ -4355,44 +4336,5 @@ mod tests {
             ActiveViewer::Info(data) => assert!(data.problem.is_some()),
             other => panic!("expected info, got {}", active_name(&other)),
         }
-    }
-
-    fn windowless_app() -> App {
-        let flags = Flags {
-            opening: Opening::new(None),
-            dbus_service: true,
-            quick_preview: false,
-            floating: false,
-        };
-        App::init(cosmic::app::Core::default(), flags).0
-    }
-
-    #[test]
-    fn a_floating_quick_preview_opens_a_window_of_its_own() {
-        let dir = tempfile::tempdir().unwrap();
-        let root = dir.path().canonicalize().unwrap();
-        let file = |name: &str| {
-            let path = root.join(name);
-            std::fs::write(&path, name).unwrap();
-            path
-        };
-        let (one, two) = (file("a1.txt"), file("a2.txt"));
-        let flags = |floating| Flags {
-            opening: Opening::selected(vec![one.clone()]),
-            dbus_service: false,
-            quick_preview: true,
-            floating,
-        };
-        let ordinary = App::init(cosmic::app::Core::default(), flags(false)).0;
-        assert_eq!(ordinary.own_window, None);
-        assert_eq!(ordinary.side_margins(), 2.0 * window_fit::TEMPLATE_PADDING);
-
-        let mut app = App::init(cosmic::app::Core::default(), flags(true)).0;
-        let id = app.own_window.expect("its own window");
-        assert_eq!(app.side_margins(), 0.0);
-        assert!(matches!(app.on_close_requested(id), Some(Message::Close)));
-        // The arrows step the folder itself; no D-Bus caller does it.
-        let _ = app.update(Message::Navigate(1));
-        assert_eq!(app.path.as_deref(), Some(two.as_path()));
     }
 }

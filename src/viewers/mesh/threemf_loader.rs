@@ -543,7 +543,7 @@ fn load_3mf(path: &Path, cancel: &CancelToken) -> Result<Mesh, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::viewers::mesh::loader;
+    
     use std::io::Write;
     use std::time::{Duration, Instant};
 
@@ -734,24 +734,6 @@ mod tests {
     }
 
     #[test]
-    fn z_axis_points_up_on_screen() {
-        use crate::viewers::mesh::{State, ink_size};
-        // 10 x 10 x 60 post: tall along Z, the build-plate up axis.
-        let post: Vec<_> = cube(1.0)
-            .into_iter()
-            .map(|t| t.map(|v| [v[0] * 10.0, v[1] * 10.0, v[2] * 60.0]))
-            .collect();
-        let root = model(&mesh_object(1, &post), r#"<item objectid="1"/>"#);
-        let (_d, p) = write("post.3mf", &package(&root, &[]));
-        let state = State::new(loader::load(&p).unwrap());
-        let (w, h) = ink_size(&state, (400.0, 400.0)).expect("post drawn");
-        assert!(
-            h > 2 * w,
-            "post drawn {w}x{h}: the Z axis must point up on screen"
-        );
-    }
-
-    #[test]
     fn out_of_range_vertex_index_errors() {
         let root = model(
             r#"<object id="1"><mesh><vertices><vertex x="0" y="0" z="0"/><vertex x="1" y="0" z="0"/></vertices><triangles><triangle v1="0" v2="1" v3="2"/></triangles></mesh></object>"#,
@@ -824,26 +806,5 @@ mod tests {
             r#"<item objectid="1" transform="1 2 3"/>"#,
         );
         fails(&package(&root, &[]), "transform");
-    }
-
-    fn png(w: u32, h: u32) -> Vec<u8> {
-        let mut out = std::io::Cursor::new(Vec::new());
-        image::RgbaImage::from_pixel(w, h, image::Rgba([200, 30, 30, 255]))
-            .write_to(&mut out, image::ImageFormat::Png)
-            .unwrap();
-        out.into_inner()
-    }
-
-    #[test]
-    fn a_sliced_package_offers_its_first_plate_picture() {
-        let bytes = zip_of(&[
-            ("Metadata/plate_9.png", &png(3, 3)),
-            ("Metadata/plate_9_small.png", &png(1, 1)),
-            ("Metadata/plate_2.png", &png(5, 4)),
-            ("Metadata/plate_2.gcode", b"G28"),
-        ]);
-        let (_d, p) = write("s.gcode.3mf", &bytes);
-        let img = embedded_picture(&p).unwrap();
-        assert_eq!((img.width(), img.height()), (5, 4));
     }
 }

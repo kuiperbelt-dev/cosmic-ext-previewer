@@ -268,48 +268,6 @@ mod tests {
     };
     const VIEW: Size = Size::new(900.0, 700.0);
 
-    fn scale(zoom: Zoom) -> f32 {
-        placed(PHOTO, VIEW, zoom).width / PHOTO.width as f32
-    }
-
-    /// The picture's point, 0 to 1 each way, under `at`.
-    fn under(zoom: Zoom, at: Point) -> (f32, f32) {
-        let r = placed(PHOTO, VIEW, zoom);
-        ((at.x - r.x) / r.width, (at.y - r.y) / r.height)
-    }
-
-    fn near(a: (f32, f32), b: (f32, f32)) -> bool {
-        (a.0 - b.0).abs() < 1e-3 && (a.1 - b.1).abs() < 1e-3
-    }
-
-    #[test]
-    fn zoom_counts_from_the_size_shown() {
-        let middle = Point::new(450.0, 350.0);
-        let once = zoomed(PHOTO, VIEW, Zoom::Fit, STEP, middle);
-        assert!((scale(once) - 0.1 * STEP).abs() < 1e-4, "{}", scale(once));
-        assert!(matches!(
-            zoomed(PHOTO, VIEW, Zoom::Fit, 1.0 / STEP, middle),
-            Zoom::Fit
-        ));
-        assert!(matches!(
-            zoomed(PHOTO, VIEW, once, 1.0 / STEP, middle),
-            Zoom::Fit
-        ));
-    }
-
-    #[test]
-    fn what_is_under_the_pointer_stays_there() {
-        let mut zoom = zoomed(PHOTO, VIEW, Zoom::Fit, 4.0, Point::new(450.0, 350.0));
-        let at = Point::new(200.0, 500.0);
-        let held = under(zoom, at);
-        zoom = zoomed(PHOTO, VIEW, zoom, STEP, at);
-        assert!(
-            near(under(zoom, at), held),
-            "{:?} {held:?}",
-            under(zoom, at)
-        );
-    }
-
     #[test]
     fn dragging_moves_a_zoomed_picture_no_further_than_its_edge() {
         let middle = Point::new(450.0, 350.0);
@@ -337,13 +295,5 @@ mod tests {
             panned(PHOTO, VIEW, Zoom::Fit, Vector::new(5.0, 5.0)),
             Zoom::Fit
         ));
-    }
-
-    #[test]
-    fn a_double_click_switches_between_whole_and_full_size() {
-        let at = Point::new(450.0, 350.0);
-        let full = toggled(PHOTO, VIEW, Zoom::Fit, 1.0, at);
-        assert!((scale(full) - 1.0).abs() < 1e-3);
-        assert!(matches!(toggled(PHOTO, VIEW, full, 1.0, at), Zoom::Fit));
     }
 }

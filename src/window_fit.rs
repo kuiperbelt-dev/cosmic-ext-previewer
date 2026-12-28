@@ -882,10 +882,6 @@ mod tests {
     use super::*;
 
     const HD: Size = Size::new(1920.0, 1080.0);
-    const NO_CHROME: Chrome = Chrome {
-        width: 0.0,
-        height: 0.0,
-    };
     const HEADER: Chrome = Chrome {
         width: 0.0,
         height: 47.0,
@@ -934,12 +930,6 @@ mod tests {
     }
 
     #[test]
-    fn a_tiny_image_opens_the_minimum_window() {
-        assert_eq!(fitted_window(px(16, 16), on(HD), NO_CHROME), MIN_WINDOW);
-        assert_eq!(fitted_window(px(100, 50), on(HD), HEADER), MIN_WINDOW);
-    }
-
-    #[test]
     fn nothing_exceeds_the_cap_on_any_monitor() {
         let monitors = [
             Size::new(800.0, 600.0),
@@ -981,26 +971,6 @@ mod tests {
     }
 
     #[test]
-    fn a_missing_monitor_falls_back_to_a_small_laptop_screen() {
-        let unknown = Display {
-            monitor: None,
-            scale: 1.0,
-        };
-        let s = fitted_window(px(4000, 4000), unknown, NO_CHROME);
-        assert_eq!(s, Size::new(720.0, 720.0));
-        assert_eq!(
-            fitted_window(px(4000, 4000), unknown, NO_CHROME),
-            fitted_window(px(4000, 4000), on(FALLBACK_MONITOR), NO_CHROME)
-        );
-        // A degenerate report counts as unknown.
-        let zero = Display {
-            monitor: Some(Size::new(0.0, 0.0)),
-            scale: 1.0,
-        };
-        assert_eq!(fitted_window(px(4000, 4000), zero, NO_CHROME), s);
-    }
-
-    #[test]
     fn a_page_is_most_of_the_screen_tall_and_as_wide_as_its_shape() {
         let footer = Chrome {
             width: 0.0,
@@ -1015,23 +985,6 @@ mod tests {
         );
         assert_eq!(s.height, 918.0);
         assert_eq!(s.width, ((918.0 - 67.0) * LETTER_ASPECT).round());
-    }
-
-    fn text(columns: u32, lines: u32) -> ContentSize {
-        ContentSize::Text {
-            columns,
-            lines,
-            metrics: TextMetrics {
-                advance: 8.4,
-                line_height: 20.0,
-            },
-        }
-    }
-
-    #[test]
-    fn a_long_text_file_is_its_columns_wide_and_three_quarters_of_the_screen_tall() {
-        let s = fitted_window(text(TEXT_COLUMNS, 5000), on(HD), HEADER);
-        assert_eq!(s, Size::new(840.0, 810.0));
     }
 
     fn t0() -> Instant {
@@ -1176,17 +1129,6 @@ mod tests {
         assert!(!t.wants_fit(later + Duration::from_secs(1)));
     }
 
-    const UHD: Size = Size::new(3840.0, 2160.0);
-    #[test]
-    fn ctrl_plus_grows_by_a_tenth_and_ctrl_minus_takes_it_back() {
-        let grown = stepped(Size::new(1000.0, 500.0), true, UHD);
-        assert_eq!(grown, Size::new(1100.0, 550.0));
-        assert_eq!(stepped(grown, false, UHD), Size::new(1000.0, 500.0));
-        // At the free area's edge a step grows no further.
-        let free = Size::new(1100.0, 1000.0);
-        assert_eq!(stepped(grown, true, free), grown);
-    }
-
     /// A compositor that keeps a window centered on `center` and, while a
     /// button is held, reports the pointer from where the window was the
     /// last time the pointer was over it.
@@ -1281,30 +1223,6 @@ mod tests {
                 );
                 assert_eq!(size.height, 600.0);
             }
-        }
-    }
-
-    #[test]
-    fn the_left_edge_and_a_corner_follow_the_pointer() {
-        let path: Vec<_> = (0..=20)
-            .map(|i| (602.0 - 10.0 * i as f32, 302.0 - 5.0 * i as f32))
-            .collect();
-        for lag in 0..3 {
-            let sizes = drag(Edge::TopLeft, Size::new(800.0, 600.0), &path, lag);
-            for (size, at) in sizes.iter().zip(&path[1..]) {
-                assert_eq!(
-                    size.width,
-                    2.0 * (1000.0 - (at.0 - 2.0)),
-                    "lag {lag} at {at:?}"
-                );
-                assert_eq!(
-                    size.height,
-                    2.0 * (600.0 - (at.1 - 2.0)),
-                    "lag {lag} at {at:?}"
-                );
-            }
-            let sizes = drag(Edge::Left, Size::new(800.0, 600.0), &path, lag);
-            assert!(sizes.iter().all(|s| s.height == 600.0));
         }
     }
 

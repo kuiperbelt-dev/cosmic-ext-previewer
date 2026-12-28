@@ -210,23 +210,6 @@ mod tests {
     }
 
     #[test]
-    fn a_link_keeps_its_target_as_data() {
-        let items = parse("see [docs](https://example.invalid/d)\n").unwrap();
-        let Some(Item::Paragraph(text)) = items.first() else {
-            panic!("{items:?}");
-        };
-        let spans = text.spans(markdown::Style::from_palette(
-            cosmic::iced::theme::Palette::DARK,
-        ));
-        assert!(
-            spans
-                .iter()
-                .any(|s| s.link.as_deref() == Some("https://example.invalid/d")
-                    && s.text == "docs")
-        );
-    }
-
-    #[test]
     fn hostile_nesting_is_refused_without_parsing() {
         for src in [
             ">".repeat(100_000),

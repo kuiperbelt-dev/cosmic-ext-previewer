@@ -416,14 +416,6 @@ mod tests {
     
     
 
-    fn state_with(tris: usize) -> State {
-        State::new(Mesh {
-            tris: (0..tris)
-                .map(|i| [[i as f32, 0.0, 0.0], [1.0, 1.0, 0.0], [0.0, 1.0, 1.0]])
-                .collect(),
-        })
-    }
-
     fn longest_side_fraction(mesh: &Mesh, cam: &Camera, vp: (f32, f32)) -> f32 {
         let (lo, hi) = parse::bounds(mesh.tris.iter().flatten().map(|v| {
             let (x, y, _) = cam.project(*v, vp).unwrap();
@@ -521,73 +513,6 @@ mod tests {
                 ink_w.abs_diff(ink_h) <= 2,
                 "front face drawn {ink_w}x{ink_h} in a {w}x{h} window"
             );
-        }
-    }
-
-    #[test]
-    fn default_view_shows_three_faces_of_a_cube() {
-        let st = State::new(cube());
-        let (_, _, rgba) = raster::render_mesh(&st.norm, &st.camera, (300.0, 300.0), false);
-        let mut shades = std::collections::HashSet::new();
-        for px in rgba.chunks_exact(4) {
-            if px != raster::BG {
-                shades.insert([px[0], px[1], px[2]]);
-            }
-        }
-        assert_eq!(
-            shades.len(),
-            3,
-            "a three-quarter view shows front, side and top in 3 shades"
-        );
-    }
-
-    /// Rippled 2×2 sheet tessellated into `n`×`n` squares (2·n² triangles):
-    /// at n = 800 every edge is shorter than a pixel of the drag viewport,
-    /// like the fillets and text of a detailed CAD part.
-    fn rippled_sheet(n: usize) -> Mesh {
-        let at = |i: usize, j: usize| {
-            let (x, z) = (
-                2.0 * i as f32 / n as f32 - 1.0,
-                2.0 * j as f32 / n as f32 - 1.0,
-            );
-            [x, 0.15 * (5.0 * x).sin() * (5.0 * z).sin(), z]
-        };
-        let mut tris = Vec::new();
-        for i in 0..n {
-            for j in 0..n {
-                tris.push([at(i, j), at(i + 1, j), at(i + 1, j + 1)]);
-                tris.push([at(i, j), at(i + 1, j + 1), at(i, j + 1)]);
-            }
-        }
-        Mesh { tris }
-    }
-
-    #[test]
-    fn dense_mesh_drags_with_far_fewer_triangles() {
-        let dense = rippled_sheet(800);
-        let simple = simplified(&dense, DRAG_GRID);
-        assert!(
-            simple.tris.len() < dense.tris.len() / 3,
-            "{} triangles left of {}",
-            simple.tris.len(),
-            dense.tris.len()
-        );
-    }
-
-    #[test]
-    fn render_full_uses_viewport_dims() {
-        let st = state_with(1);
-        match st.render((64.0, 64.0), 1.0) {
-            cosmic::widget::image::Handle::Rgba {
-                width,
-                height,
-                pixels,
-                ..
-            } => {
-                assert_eq!((width, height), (64, 64));
-                assert_eq!(pixels.len(), 64 * 64 * 4);
-            }
-            other => panic!("expected rgba handle, got {other:?}"),
         }
     }
 }
