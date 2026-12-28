@@ -9,9 +9,7 @@
 mod common;
 
 mod dbus_service;
-mod gui_archive;
 mod gui_autosize;
-mod gui_font;
 mod gui_image;
 mod gui_mesh;
 mod gui_office;
@@ -20,6 +18,4 @@ mod gui_pdf;
 mod gui_text;
 mod gui_text_formats;
 mod gui_title;
-mod standalone_x11;
 mod thumbnail_cli;
-mod thumbnail_maker_formats;

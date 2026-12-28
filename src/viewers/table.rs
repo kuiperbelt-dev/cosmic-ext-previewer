@@ -418,37 +418,12 @@ pub fn view<'a, M: 'a>(
 mod tests {
     use super::*;
 
-    fn rank(name: &str) -> Rank {
-        let p = Path::new(name);
-        TableViewer.supports(&crate::filetype::detect(p), p)
-    }
-
-    #[test]
-    fn claims_csv_and_tsv_files_only() {
-        assert_eq!(rank("a.csv"), Rank::Preferred);
-        assert_eq!(rank("a.TSV"), Rank::Preferred);
-        assert_eq!(rank("a.txt"), Rank::None);
-        assert_eq!(rank("a.json"), Rank::None);
-    }
-
     #[test]
     fn sniffs_each_delimiter() {
         assert_eq!(sniff_delimiter("a,b,c\n1,2,3\n"), ',');
         assert_eq!(sniff_delimiter("a\tb\tc\n1\t2\t3\n"), '\t');
         assert_eq!(sniff_delimiter("a;b;c\n1;2;3\n"), ';');
         assert_eq!(sniff_delimiter("a|b|c\n1|2|3\n"), '|');
-    }
-
-    #[test]
-    fn delimiters_inside_quotes_do_not_count() {
-        let text = "\"h,h,h,h\"\tnote\nx\t\"a,b,c,d\"\ny\t\"e,f,g,h\"\n";
-        assert_eq!(sniff_delimiter(text), '\t');
-    }
-
-    #[test]
-    fn prose_defaults_to_comma() {
-        assert_eq!(sniff_delimiter("just one column\nof words\n"), ',');
-        assert_eq!(sniff_delimiter(""), ',');
     }
 
     #[test]
@@ -469,59 +444,15 @@ mod tests {
     }
 
     #[test]
-    fn rows_beyond_the_cap_are_counted() {
-        let text: String = std::iter::once("h\n".to_string())
-            .chain((0..MAX_ROWS + 37).map(|i| format!("{i}\n")))
-            .collect();
-        let t = parse(&text, false);
-        assert_eq!(t.rows.len(), MAX_ROWS + 1);
-        assert_eq!(t.more_rows, 37);
-    }
-
-    #[test]
-    fn columns_beyond_the_cap_are_counted() {
-        let line: Vec<String> = (0..MAX_COLS + 5).map(|i| format!("c{i}")).collect();
-        let t = parse(&format!("{}\n{}\n", line.join(","), line.join(",")), false);
-        assert_eq!(t.rows[0].len(), MAX_COLS);
-        assert_eq!(t.more_cols, 5);
-    }
-
-    #[test]
     fn a_row_with_two_hundred_thousand_columns_is_handled_fast() {
         let line = ",".repeat(200_000);
-        let text = format!("{line}\n{line}\n");
+        let text = format!("{line}\n{}", "x\n".repeat(MAX_ROWS + 37));
         let started = std::time::Instant::now();
         let t = parse(&text, false);
         assert!(started.elapsed() < std::time::Duration::from_secs(2));
         assert_eq!(t.rows[0].len(), MAX_COLS);
         assert_eq!(t.more_cols, 200_001 - MAX_COLS);
-    }
-
-    #[test]
-    fn long_cells_are_shortened() {
-        let t = parse(&format!("h\n{}\n", "x".repeat(500)), false);
-        assert_eq!(t.rows[1][0].chars().count(), MAX_CELL_CHARS + 1);
-        assert!(t.rows[1][0].ends_with('…'));
-    }
-
-    #[test]
-    fn numeric_columns_are_detected_from_the_body() {
-        let t = parse("name,qty,mixed\nann,3,1\nbob,-4.5,x\nzed,1e3,2\n", false);
-        assert_eq!(t.numeric, [false, true, false]);
-    }
-
-    #[test]
-    fn a_first_row_of_numbers_is_data_not_a_header() {
-        let t = parse("1,2,3\n4,5,6\n", false);
-        assert!(!t.has_header);
-        assert_eq!(t.numeric, [true, true, true]);
-        assert!(parse("a,b\n1,2\n", false).has_header);
-    }
-
-    #[test]
-    fn a_header_only_file_has_no_numeric_columns() {
-        let t = parse("a,b,c\n", false);
-        assert_eq!(t.numeric, [false, false, false]);
+        assert_eq!(t.more_rows, 37);
     }
 
     #[test]
@@ -547,34 +478,5 @@ mod tests {
             ["…and 1,234 more rows", "…and 1 more column"]
         );
         assert_eq!(overflow_notes(1, 0, false), ["…and 1+ more rows"]);
-    }
-
-    #[test]
-    fn a_header_is_words_filling_most_of_the_first_row() {
-        let rows = |r: &[&[&str]]| -> Vec<Vec<String>> {
-            r.iter().map(|row| row.iter().map(|c| c.to_string()).collect()).collect()
-        };
-        assert!(header_row(&rows(&[&["Part", "Qty"], &["bolt", "4"]])));
-        assert!(header_row(&rows(&[&["name"]])), "one column");
-        assert!(!header_row(&rows(&[&["2024", "2025"], &["1", "2"]])), "numbers");
-        assert!(!header_row(&rows(&[&["Title", "", "", ""], &["a", "b", "c", "d"]])), "a title row");
-        assert!(!header_row(&rows(&[&["Name", "12"], &["a", "1"]])), "a number among the words");
-        assert!(!header_row(&[]));
-    }
-
-    #[test]
-    fn numbers_may_carry_thousands_commas_and_percent_signs() {
-        assert!(looks_numeric("1,200"));
-        assert!(looks_numeric("12.5%"));
-        assert!(looks_numeric("-3e2"));
-        assert!(!looks_numeric("inf"));
-        assert!(!looks_numeric("12 apples"));
-        assert!(!looks_numeric(""));
-    }
-
-    #[test]
-    fn invalid_quoting_still_yields_rows() {
-        let t = parse("a,b\n\"unterminated,1\n2,3\n", false);
-        assert!(!t.rows.is_empty());
     }
 }

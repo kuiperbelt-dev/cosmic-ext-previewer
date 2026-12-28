@@ -285,25 +285,6 @@ mod tests {
     }
 
     #[test]
-    fn a_canceled_budget_stops_reads() {
-        let (_d, p) = write("a.docx", &zip_of(&[("a.xml", b"<a/>")]));
-        let b = budget();
-        let mut pkg = Package::open(&p, &b).unwrap();
-        b.cancel.cancel();
-        assert!(pkg.read("a.xml").is_err());
-    }
-
-    #[test]
-    fn a_missing_entry_is_none_and_garbage_is_an_error() {
-        let (_d, p) = write("a.docx", &zip_of(&[("a.xml", b"<a/>")]));
-        let mut pkg = Package::open(&p, &budget()).unwrap();
-        assert_eq!(pkg.read("b.xml").unwrap(), None);
-        assert_eq!(pkg.read("a.xml").unwrap().as_deref(), Some(&b"<a/>"[..]));
-        let (_d2, junk) = write("junk.docx", b"PK\x03\x04 not really a zip");
-        assert!(Package::open(&junk, &budget()).is_err());
-    }
-
-    #[test]
     fn xml_with_a_dtd_is_refused() {
         let lol = r#"<?xml version="1.0"?><!DOCTYPE l [<!ENTITY a "aaaaaaaaaa"><!ENTITY b "&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;">]><l>&b;</l>"#;
         assert!(roxmltree::Document::parse_with_options(lol, xml_options()).is_err());

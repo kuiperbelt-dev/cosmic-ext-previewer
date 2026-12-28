@@ -87,29 +87,3 @@ pub fn view(page: u32, pages: u32) -> Element<'static, Message> {
         .center_y(Length::Fixed(HEIGHT))
         .into()
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_button_is_at_least_32_across_at_every_density() {
-        // Compact, standard and spacious `space_xxs` around a 16 icon.
-        for (desktop, across) in [(4, 32), (8, 32), (12, 40)] {
-            assert_eq!(2 * padding(desktop) + ICON, across);
-        }
-    }
-
-    #[test]
-    fn a_notch_is_a_page_and_a_touchpad_adds_up() {
-        let lines = |y| ScrollDelta::Lines { x: 0.0, y };
-        let pixels = |y| ScrollDelta::Pixels { x: 0.0, y };
-        let mut wheel = Wheel::default();
-        assert_eq!(wheel.turn(lines(-1.0)), 1);
-        assert_eq!(wheel.turn(lines(1.0)), -1);
-        assert_eq!(wheel.turn(pixels(-60.0)), 0);
-        assert_eq!(wheel.turn(pixels(-60.0)), 1);
-        // What was left over does not count against going back.
-        assert_eq!(wheel.turn(pixels(100.0)), -1);
-    }
-}

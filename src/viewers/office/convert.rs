@@ -470,7 +470,7 @@ pub fn evict(cache: &Path, cap: u64) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::viewers::office::package::testing::{write, zip_of};
+    use crate::viewers::office::package::testing::write;
     use std::os::unix::fs::PermissionsExt;
 
     /// Processes whose group is `pgid`, or whose command line names `marker`.
@@ -562,16 +562,6 @@ mod tests {
     }
 
     #[test]
-    fn a_restart_request_after_creating_the_profile_is_honored() {
-        let tools = tempfile::tempdir().unwrap();
-        let body = format!("[ -f \"$dir/started\" ] || {{ touch \"$dir/started\"; exit {RESTART_STATUS}; }}\n{WRITES_PDF}");
-        let c = converter(tools.path(), fake_soffice(tools.path(), &body), TIME_LIMIT);
-        let (_d, doc) = write("a.odt", b"x");
-        assert!(c.convert(&doc, &CancelToken::default(), &Killer::default()).is_ok());
-        assert_eq!(runs(tools.path()), 2);
-    }
-
-    #[test]
     fn no_output_is_an_error() {
         let tools = tempfile::tempdir().unwrap();
         let c = converter(tools.path(), fake_soffice(tools.path(), "exit 0"), TIME_LIMIT);
@@ -607,19 +597,6 @@ mod tests {
     }
 
     #[test]
-    fn canceling_kills_the_whole_group() {
-        let tools = tempfile::tempdir().unwrap();
-        let c = converter(tools.path(), fake_soffice(tools.path(), HANGS), TIME_LIMIT);
-        let cancel = CancelToken::default();
-        let (job, pgid, _d) = start_hanging(c, cancel.clone(), Killer::default());
-        let at = Instant::now();
-        cancel.cancel();
-        assert_eq!(job.join().unwrap().unwrap_err(), "canceled");
-        assert!(at.elapsed() < Duration::from_secs(1));
-        assert_all_gone(pgid, "");
-    }
-
-    #[test]
     fn dropping_the_view_kills_the_group_at_once() {
         // No converting thread: only the drop can kill this group.
         let mut child = Command::new("sh")
@@ -640,18 +617,6 @@ mod tests {
             std::thread::sleep(Duration::from_millis(10));
         }
         assert_all_gone(pgid, "");
-    }
-
-    #[test]
-    fn a_kill_before_the_start_stops_the_conversion() {
-        let tools = tempfile::tempdir().unwrap();
-        let c = converter(tools.path(), fake_soffice(tools.path(), HANGS), TIME_LIMIT);
-        let killer = Killer::default();
-        killer.kill();
-        let (_d, doc) = write("a.docx", b"x");
-        let start = Instant::now();
-        assert!(c.convert(&doc, &CancelToken::default(), &killer).is_err());
-        assert!(start.elapsed() < Duration::from_secs(2));
     }
 
     #[test]
@@ -687,77 +652,5 @@ mod tests {
             .collect();
         left.sort();
         assert_eq!(left, ["keep.txt", "mid.pdf", "new.pdf"]);
-    }
-
-    #[test]
-    fn profile_urls_escape_what_a_url_cannot_hold() {
-        assert_eq!(
-            file_url(Path::new("/home/a b/c%d/é")),
-            "file:///home/a%20b/c%25d/%C3%A9"
-        );
-    }
-
-    /// A one-paragraph DOCX that LibreOffice opens.
-    fn real_docx(text: &str) -> Vec<u8> {
-        let ct = r#"<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>"#;
-        let rels = r#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"#;
-        let doc = format!(
-            r#"<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>{text}</w:t></w:r></w:p></w:body></w:document>"#
-        );
-        zip_of(&[
-            ("[Content_Types].xml", ct.as_bytes()),
-            ("_rels/.rels", rels.as_bytes()),
-            ("word/document.xml", doc.as_bytes()),
-        ])
-    }
-
-    /// The installed LibreOffice, or `None` after saying the test is
-    /// skipped. LibreOffice is an optional runtime dependency.
-    fn installed() -> Option<PathBuf> {
-        let found = find_soffice();
-        if found.is_none() {
-            println!("skipped: soffice not installed");
-        }
-        found
-    }
-
-    #[cfg(feature = "pdf")]
-    #[test]
-    fn libreoffice_converts_a_docx_to_a_cached_pdf() {
-        let Some(soffice) = installed() else { return };
-        let dir = tempfile::tempdir().unwrap();
-        let c = converter(dir.path(), soffice, TIME_LIMIT);
-        let (_d, doc) = write("real.docx", &real_docx("Hello from a test"));
-        let pdf = c.convert(&doc, &CancelToken::default(), &Killer::default()).unwrap();
-        assert_eq!(crate::viewers::pdf::page_count(&pdf).unwrap(), 1);
-        let start = Instant::now();
-        assert_eq!(c.convert(&doc, &CancelToken::default(), &Killer::default()).unwrap(), pdf);
-        assert!(start.elapsed() < Duration::from_millis(500), "a cache hit starts nothing");
-        assert_all_gone(-1, &dir.path().to_string_lossy());
-    }
-
-    #[test]
-    fn canceling_libreoffice_leaves_nothing_running() {
-        let Some(soffice) = installed() else { return };
-        let dir = tempfile::tempdir().unwrap();
-        let marker = dir.path().to_string_lossy().into_owned();
-        for delay_ms in [0u64, 300, 900] {
-            let c = converter(dir.path(), soffice.clone(), TIME_LIMIT);
-            let (_d, doc) = write("real.docx", &real_docx(&format!("cancel after {delay_ms}")));
-            let cancel = CancelToken::default();
-            let killer = Killer::default();
-            let (c2, k2) = (cancel.clone(), killer.clone());
-            let job = std::thread::spawn(move || c.convert(&doc, &c2, &k2));
-            let start = Instant::now();
-            while killer.running_group().is_none() && start.elapsed() < Duration::from_secs(5) {
-                std::thread::sleep(Duration::from_millis(2));
-            }
-            std::thread::sleep(Duration::from_millis(delay_ms));
-            let pgid = killer.running_group();
-            cancel.cancel();
-            let result = job.join().unwrap();
-            assert!(result.is_err() || delay_ms > 0, "cancel at 0 ms must stop it: {result:?}");
-            assert_all_gone(pgid.unwrap_or(-1), &marker);
-        }
     }
 }

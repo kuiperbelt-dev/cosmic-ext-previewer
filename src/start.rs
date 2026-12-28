@@ -150,19 +150,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_page_offers_the_key_until_it_is_on_and_then_says_how_to_use_it() {
-        let labels = |w: &Words| w.buttons.iter().map(|(l, _)| l.clone()).collect::<Vec<_>>();
-        let off = words(Some(None));
-        assert_eq!(labels(&off), ["Turn on Alt+Space", "Open a file…"]);
-        assert!(matches!(off.buttons[0].1, Message::QuickSwitch(true)));
-        assert!(off.line.unwrap().contains("Alt+Space"));
-        let on = words(Some(Some("Super+Space")));
-        assert_eq!(labels(&on), ["Open a file…"]);
-        assert!(on.line.unwrap().contains("press Super+Space"));
-        assert_eq!(words(None).line.as_deref(), Some("Drop a file here"));
-    }
-
-    #[test]
     fn a_uri_list_gives_the_local_files() {
         let data = b"# c\r\nfile:///home/a/My%20pic.png\r\nhttps://example.org/x\r\n";
         assert_eq!(

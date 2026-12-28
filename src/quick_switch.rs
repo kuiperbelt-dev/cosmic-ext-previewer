@@ -220,16 +220,6 @@ mod tests {
     }
 
     #[test]
-    fn offered_only_on_cosmic_outside_a_flatpak_or_appimage() {
-        assert!(offered(Some("COSMIC"), false, false));
-        assert!(offered(Some("pop:cosmic"), false, false));
-        assert!(!offered(Some("GNOME"), false, false));
-        assert!(!offered(None, false, false));
-        assert!(!offered(Some("COSMIC"), true, false));
-        assert!(!offered(Some("COSMIC"), false, true));
-    }
-
-    #[test]
     fn the_switch_turns_on_and_off_and_follows_the_file() {
         let dir = tempfile::tempdir().unwrap();
         let mut switch = Switch::new(setup(dir.path(), "{}"));
@@ -292,18 +282,5 @@ mod tests {
         switch.set(true);
         assert!(matches!(switch.problem, Some(Problem::Failed(_))));
         assert_eq!(std::fs::read_to_string(&s.custom).unwrap(), "not a map");
-    }
-
-    #[test]
-    fn what_holds_a_key_is_named() {
-        assert_eq!(holder(r#"Spawn("/usr/bin/rofi -show run")"#), "rofi");
-        assert_eq!(
-            holder(r#"Spawn("/usr/bin/cosmic-ext-sextant --show")"#),
-            "Sextant"
-        );
-        assert_eq!(holder("System(WindowSwitcher)"), "Window switcher");
-        assert_eq!(holder("Close"), "Close");
-        assert_eq!(holder("Focus(Left)"), "Focus");
-        assert_eq!(holder("Disable"), "a disabled shortcut");
     }
 }

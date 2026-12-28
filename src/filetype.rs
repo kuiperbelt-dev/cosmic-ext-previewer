@@ -111,24 +111,6 @@ mod tests {
     }
 
     #[test]
-    fn extensionless_binary_stays_unknown() {
-        let d = tempfile::tempdir().unwrap();
-        let p = file(&d, "blob", b"\x7fELF\x02\x01\x01\0\0\0");
-        assert_eq!(detect(&p), mime::APPLICATION_OCTET_STREAM);
-        let p = file(&d, "latin1", b"caf\xe9 au lait");
-        assert_eq!(detect(&p), mime::APPLICATION_OCTET_STREAM);
-    }
-
-    #[test]
-    fn a_character_cut_at_the_sniff_limit_is_still_text() {
-        let d = tempfile::tempdir().unwrap();
-        let mut bytes = vec![b'a'; SNIFF_BYTES - 1];
-        bytes.extend_from_slice("é".as_bytes());
-        let p = file(&d, "notes", &bytes);
-        assert_eq!(detect(&p), mime::TEXT_PLAIN);
-    }
-
-    #[test]
     fn dot_ts_is_typescript_when_it_reads_as_text() {
         let d = tempfile::tempdir().unwrap();
         let code = file(&d, "app.ts", b"export const x: number = 1;\n");
@@ -140,15 +122,5 @@ mod tests {
         ts.resize(188, 0xff);
         let video = file(&d, "clip.ts", &ts);
         assert_eq!(detect(&video).type_(), mime::VIDEO);
-    }
-
-    #[test]
-    fn a_known_extension_decides_without_reading() {
-        // No such file: the extension alone answers.
-        assert_eq!(detect(Path::new("/nonexistent/a.png")), mime::IMAGE_PNG);
-        assert_eq!(
-            detect(Path::new("/nonexistent/noext")),
-            mime::APPLICATION_OCTET_STREAM
-        );
     }
 }

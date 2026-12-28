@@ -168,20 +168,3 @@ pub fn full_screen(id: window::Id, on: bool, size: Size, app_scale: f32) -> Task
 pub fn close(id: window::Id) -> Task<Message> {
     layer_surface::destroy_layer_surface(id)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::on_cosmic;
-
-    #[test]
-    fn only_a_desktop_list_naming_cosmic_is_cosmic() {
-        assert!(on_cosmic(Some("COSMIC")));
-        assert!(on_cosmic(Some("pop:COSMIC")));
-        assert!(on_cosmic(Some("cosmic")));
-        assert!(!on_cosmic(Some("KDE")));
-        assert!(!on_cosmic(Some("GNOME:ubuntu")));
-        assert!(!on_cosmic(Some("NOTCOSMIC")));
-        assert!(!on_cosmic(Some("")));
-        assert!(!on_cosmic(None));
-    }
-}

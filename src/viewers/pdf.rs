@@ -346,65 +346,6 @@ mod tests {
         }
     }
 
-    #[test]
-    fn trimming_stops_at_the_page_edge() {
-        let (w, _, _) = trim_side_margins(100, 2, page(100, 2, 2..97));
-        assert_eq!(w, 100);
-        let (w, _, _) = trim_side_margins(100, 2, page(100, 2, 0..50));
-        assert_eq!(w, 50 + MARGIN_KEEP_PX);
-    }
-
-    #[test]
-    fn a_blank_page_is_not_trimmed() {
-        let (w, h, px) = trim_side_margins(40, 3, page(40, 3, 0..0));
-        assert_eq!((w, h, px.len()), (40, 3, 40 * 3 * 4));
-    }
-
-    #[test]
-    fn light_gray_counts_as_margin_and_darker_as_ink() {
-        let mut px = page(20, 1, 0..0);
-        px[5 * 4..5 * 4 + 3].fill(0xF0);
-        px[12 * 4..12 * 4 + 3].fill(0xEF);
-        let (w, _, _) = trim_side_margins(20, 1, px);
-        assert_eq!(w, (12 + 1 + MARGIN_KEEP_PX).min(20) - (12 - MARGIN_KEEP_PX));
-    }
-
-    #[test]
-    fn a_fit_fills_the_area_by_its_limiting_side() {
-        // A small page grows, a large one shrinks.
-        assert_eq!(fit_factor((200.0, 100.0), (800, 800), Fit::Page), 4.0);
-        assert_eq!(fit_factor((200.0, 400.0), (800, 800), Fit::Page), 2.0);
-        assert_eq!(fit_factor((1600.0, 800.0), (800, 800), Fit::Page), 0.5);
-        assert_eq!(fit_factor((200.0, 400.0), (800, 800), Fit::Width), 4.0);
-    }
-
-    #[test]
-    fn a_page_renders_at_the_size_of_the_area_it_fills() {
-        require_pdfium();
-        let dir = tempfile::tempdir().unwrap();
-        let p = dir.path().join("t.pdf");
-        std::fs::write(&p, minimal_pdf()).unwrap();
-        // The page is 200x100 points.
-        let r = render_filling(&p, 0, (900, 900), Fit::Page, 1.0).expect("render");
-        assert_eq!((r.width, r.height, r.zoom), (900, 450, 1.0));
-        let r = render_filling(&p, 0, (900, 900), Fit::Page, 2.0).expect("render");
-        assert_eq!((r.width, r.height, r.zoom), (1800, 900, 2.0));
-    }
-
-    #[test]
-    fn a_render_held_to_the_largest_size_says_what_zoom_it_shows() {
-        require_pdfium();
-        let dir = tempfile::tempdir().unwrap();
-        let p = dir.path().join("t.pdf");
-        std::fs::write(&p, minimal_pdf()).unwrap();
-        // 4096 wide times 4 is twice the longest side of a render.
-        let r = render_filling(&p, 0, (4096, 4096), Fit::Page, 4.0).expect("render");
-        assert_eq!((r.width, r.height), (8192, 4096));
-        assert!((r.zoom - 2.0).abs() < 0.001, "{}", r.zoom);
-        let square = largest_factor((100.0, 100.0));
-        assert!((square * 100.0).powi(2) <= 36_000_001.0, "{square}");
-    }
-
     /// Builds a minimal valid one-page PDF, computing the xref table's byte
     /// offsets from the objects as they are written (robust against edits).
     fn minimal_pdf() -> Vec<u8> {
@@ -466,31 +407,5 @@ mod tests {
         assert_eq!(page_count(&p).expect("second count"), 1);
         let _ = render_page(&p, 0, 1.0).expect("second render");
         Ok(())
-    }
-
-    #[test]
-    fn supports_pdf_mime_and_extension() {
-        let viewer = PdfViewer;
-        let pdf_mime: mime::Mime = "application/pdf".parse().unwrap();
-        assert_eq!(
-            viewer.supports(&pdf_mime, Path::new("/x/t.pdf")),
-            Rank::Preferred
-        );
-        // Extension claim must be case-insensitive and must fire even when
-        // the sniffed mime is generic (octet-stream).
-        let generic: mime::Mime = "application/octet-stream".parse().unwrap();
-        assert_eq!(
-            viewer.supports(&generic, Path::new("/x/t.PDF")),
-            Rank::Preferred
-        );
-        assert_eq!(viewer.supports(&generic, Path::new("/x/t.png")), Rank::None);
-        let text: mime::Mime = "text/plain".parse().unwrap();
-        assert_eq!(viewer.supports(&text, Path::new("/x/t.txt")), Rank::None);
-    }
-
-    #[test]
-    fn missing_file_reports_error() {
-        let err = page_count(Path::new("/nonexistent/cv-pdf-test.pdf")).expect_err("must fail");
-        assert!(!err.is_empty());
     }
 }

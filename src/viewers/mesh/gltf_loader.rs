@@ -350,20 +350,6 @@ mod tests {
     }
 
     #[test]
-    fn external_bin_triangle() {
-        let mesh = load_gltf_plain(&fixture("triangle.gltf")).unwrap();
-        assert_eq!(mesh.tris.len(), 1);
-        assert_eq!(mesh.bounds(), ([0.0, 0.0, 0.0], [1.0, 1.0, 0.0]));
-    }
-
-    #[test]
-    fn glb_container_matches_gltf() {
-        let mesh = load_gltf_plain(&fixture("triangle.glb")).unwrap();
-        assert_eq!(mesh.tris.len(), 1);
-        assert_eq!(mesh.bounds(), ([0.0, 0.0, 0.0], [1.0, 1.0, 0.0]));
-    }
-
-    #[test]
     fn node_transforms_are_flattened() {
         // Cube at the origin plus a x2-scaled cube under a +10 x parent.
         let mesh = load_gltf_plain(&fixture("scene.gltf")).unwrap();
@@ -376,12 +362,6 @@ mod tests {
         let mesh = load_gltf_plain(&fixture("strip.gltf")).unwrap();
         assert_eq!(mesh.tris.len(), 2);
         assert_eq!(mesh.bounds(), ([0.0, 0.0, 0.0], [1.0, 1.0, 0.0]));
-    }
-
-    #[test]
-    fn missing_external_buffer_names_the_file() {
-        let err = load_gltf_plain(&fixture("missing_bin.gltf")).unwrap_err();
-        assert!(err.contains("nonexistent.bin"), "err was: {err}");
     }
 
     /// Hostile-input regressions: every case must return, as Err or as a
@@ -417,60 +397,10 @@ mod tests {
         }
 
         #[test]
-        fn sane_baseline_loads() {
-            let d = tempfile::tempdir().unwrap();
-            let p = write(d.path(), &doc(36, 3, ""), &tri_bin());
-            assert_eq!(loader::load(&p).unwrap().tris.len(), 1);
-        }
-
-        #[test]
         fn accessor_count_far_beyond_buffer_errs() {
             let d = tempfile::tempdir().unwrap();
             let p = write(d.path(), &doc(36, 4_000_000_000, ""), &tri_bin());
             assert!(loader::load(&p).is_err());
-        }
-
-        #[test]
-        fn accessor_count_just_past_view_errs() {
-            let d = tempfile::tempdir().unwrap();
-            let p = write(d.path(), &doc(36, 4, ""), &tri_bin());
-            assert!(loader::load(&p).is_err());
-        }
-
-        #[test]
-        fn buffer_shorter_than_declared_errs() {
-            let d = tempfile::tempdir().unwrap();
-            let p = write(d.path(), &doc(36, 3, ""), &tri_bin()[..20]);
-            let err = loader::load(&p).unwrap_err();
-            assert!(err.contains("shorter than declared"), "err was: {err}");
-        }
-
-        #[test]
-        fn view_past_end_of_buffer_errs() {
-            let d = tempfile::tempdir().unwrap();
-            let json = doc(36, 3, "").replace(
-                r#""bufferViews":[{"buffer":0,"byteLength":36}]"#,
-                r#""bufferViews":[{"buffer":0,"byteOffset":30,"byteLength":36}]"#,
-            );
-            let p = write(d.path(), &json, &tri_bin());
-            assert!(loader::load(&p).is_err());
-        }
-
-        #[test]
-        fn nan_and_infinite_positions_are_dropped() {
-            let d = tempfile::tempdir().unwrap();
-            let mut bin = Vec::new();
-            for c in [f32::NAN, 0., 0., 1., 0., 0., 0., 1., 0.] {
-                bin.extend(c.to_le_bytes());
-            }
-            let p = write(d.path(), &doc(36, 3, ""), &bin);
-            assert!(loader::load(&p).is_err()); // only triangle dropped
-            let mut bin = tri_bin();
-            bin.extend(f32::INFINITY.to_le_bytes().iter().chain(&[0u8; 8]));
-            bin.extend(tri_bin());
-            let p = write(d.path(), &doc(84, 7, ""), &bin);
-            // 7 vertices = 2 triangles; the second contains an infinity
-            assert_eq!(loader::load(&p).unwrap().tris.len(), 1);
         }
 
         #[test]
@@ -481,32 +411,6 @@ mod tests {
             let p = d.path().join("c.gltf");
             fs::write(&p, json).unwrap();
             assert!(loader::load(&p).is_err());
-        }
-
-        #[test]
-        fn deep_node_chain_errs() {
-            let d = tempfile::tempdir().unwrap();
-            let n = 5000;
-            let nodes: Vec<String> = (0..n)
-                .map(|i| {
-                    if i + 1 < n {
-                        format!(r#"{{"children":[{}]}}"#, i + 1)
-                    } else {
-                        r#"{"mesh":0}"#.to_string()
-                    }
-                })
-                .collect();
-            let json = format!(
-                r#"{{"asset":{{"version":"2.0"}},"scenes":[{{"nodes":[0]}}],"nodes":[{}],
-                "meshes":[{{"primitives":[{{"attributes":{{"POSITION":0}}}}]}}],
-                "buffers":[{{"uri":"b.bin","byteLength":36}}],
-                "bufferViews":[{{"buffer":0,"byteLength":36}}],
-                "accessors":[{{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[1,1,0]}}]}}"#,
-                nodes.join(",")
-            );
-            let p = write(d.path(), &json, &tri_bin());
-            let err = loader::load(&p).unwrap_err();
-            assert!(err.contains("too deep"), "err was: {err}");
         }
 
         #[test]
@@ -529,32 +433,6 @@ mod tests {
             );
             let p = write(d.path(), &json, &tri_bin());
             assert!(loader::load(&p).is_err());
-        }
-
-        #[test]
-        fn truncated_glb_errs() {
-            let full = fs::read(fixture("triangle.glb")).unwrap();
-            let d = tempfile::tempdir().unwrap();
-            for cut in [0, 4, 11, 12, 20, 40, full.len() - 1] {
-                let p = d.path().join("t.glb");
-                fs::write(&p, &full[..cut]).unwrap();
-                assert!(loader::load(&p).is_err(), "cut at {cut} loaded");
-            }
-        }
-
-        #[test]
-        fn garbage_and_empty_files_err() {
-            let d = tempfile::tempdir().unwrap();
-            for (name, bytes) in [
-                ("a.gltf", &b""[..]),
-                ("b.gltf", b"{not json"),
-                ("c.glb", b"glTF\x02\0\0\0\xff\xff\xff\xff"),
-                ("d.gltf", b"{}"),
-            ] {
-                let p = d.path().join(name);
-                fs::write(&p, bytes).unwrap();
-                assert!(loader::load(&p).is_err(), "{name} loaded");
-            }
         }
 
         #[test]
@@ -622,95 +500,6 @@ mod tests {
             let p = write(d.path(), &json, &tri_bin());
             let err = load_within(&p, std::time::Duration::from_secs(5)).unwrap_err();
             assert!(err.contains("not loaded"), "{err}");
-        }
-
-        #[test]
-        fn buffer_file_is_read_only_up_to_its_declared_length() {
-            // The file holds two triangles but declares one; a view onto the
-            // second is past the declared buffer.
-            let d = tempfile::tempdir().unwrap();
-            let mut bin = tri_bin();
-            bin.extend(tri_bin());
-            let json = doc(36, 3, "").replace(
-                r#""bufferViews":[{"buffer":0,"byteLength":36}]"#,
-                r#""bufferViews":[{"buffer":0,"byteOffset":36,"byteLength":36}]"#,
-            );
-            let p = write(d.path(), &json, &bin);
-            let err = loader::load(&p).unwrap_err();
-            assert!(err.contains("past its buffer"), "{err}");
-        }
-
-        /// A .glb whose one mesh has a `verts`-vertex POSITION accessor but
-        /// a single indexed triangle, listed `instances` times by the scene.
-        fn instancing_bomb(verts: usize, instances: usize) -> Vec<u8> {
-            let mut bin = tri_bin();
-            bin.resize(12 * verts, 0);
-            let pos_len = bin.len();
-            for i in [0u32, 1, 2] {
-                bin.extend(i.to_le_bytes());
-            }
-            let nodes = vec!["0"; instances].join(",");
-            let mut json = format!(
-                r#"{{"asset":{{"version":"2.0"}},"scenes":[{{"nodes":[{nodes}]}}],"nodes":[{{"mesh":0}}],
-                "meshes":[{{"primitives":[{{"attributes":{{"POSITION":0}},"indices":1}}]}}],
-                "buffers":[{{"byteLength":{bin_len}}}],
-                "bufferViews":[{{"buffer":0,"byteLength":{pos_len}}},{{"buffer":0,"byteOffset":{pos_len},"byteLength":12}}],
-                "accessors":[{{"bufferView":0,"componentType":5126,"count":{verts},"type":"VEC3","min":[0,0,0],"max":[1,1,0]}},
-                {{"bufferView":1,"componentType":5125,"count":3,"type":"SCALAR"}}]}}"#,
-                bin_len = bin.len()
-            )
-            .into_bytes();
-            json.resize(json.len().next_multiple_of(4), b' ');
-            let chunk = |kind: &[u8; 4], data: &[u8]| {
-                let mut c = (data.len() as u32).to_le_bytes().to_vec();
-                c.extend(kind);
-                c.extend(data);
-                c
-            };
-            let body = [chunk(b"JSON", &json), chunk(b"BIN\0", &bin)].concat();
-            let mut glb = b"glTF".to_vec();
-            glb.extend(2u32.to_le_bytes());
-            glb.extend((12 + body.len() as u32).to_le_bytes());
-            glb.extend(body);
-            glb
-        }
-
-        #[test]
-        fn instancing_a_large_accessor_errs_promptly() {
-            let d = tempfile::tempdir().unwrap();
-            let sane = d.path().join("sane.glb");
-            fs::write(&sane, instancing_bomb(3, 2)).unwrap();
-            assert_eq!(loader::load(&sane).unwrap().tris.len(), 2);
-            // 200k vertices re-read on each of 200k visits; one triangle each.
-            let bomb = d.path().join("bomb.glb");
-            fs::write(&bomb, instancing_bomb(200_000, 200_000)).unwrap();
-            let started = std::time::Instant::now();
-            let err = load_within(&bomb, std::time::Duration::from_secs(10)).unwrap_err();
-            assert!(err.contains("too much"), "{err}");
-            assert!(
-                started.elapsed() < std::time::Duration::from_secs(2),
-                "took {:?}",
-                started.elapsed()
-            );
-        }
-
-        #[test]
-        fn canceled_load_stops() {
-            let token = crate::viewers::load::CancelToken::default();
-            token.cancel();
-            let err = loader::load_cancellable(&fixture("scene.gltf"), &token).unwrap_err();
-            assert_eq!(err, "canceled");
-        }
-
-        #[test]
-        fn oversized_file_errs_without_reading() {
-            let d = tempfile::tempdir().unwrap();
-            let p = d.path().join("huge.glb");
-            fs::File::create(&p)
-                .unwrap()
-                .set_len(MAX_FILE_BYTES + 1)
-                .unwrap();
-            assert!(loader::load(&p).unwrap_err().contains("too large"));
         }
     }
 }

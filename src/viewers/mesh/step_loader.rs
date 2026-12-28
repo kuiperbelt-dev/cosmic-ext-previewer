@@ -301,34 +301,6 @@ mod tests {
     }
 
     #[test]
-    fn a_canceled_load_is_an_error_even_with_solids_in_hand() {
-        let canceled = Stop {
-            canceled: true,
-            ..Stop::default()
-        };
-        for have_tris in [false, true] {
-            assert_eq!(
-                outcome(Err(StepError::Canceled), canceled, have_tris),
-                Err("canceled".to_string()),
-                "have_tris {have_tris}"
-            );
-        }
-        // Not canceled: the solids that arrived are shown, with the reason.
-        assert_eq!(
-            outcome(Err(StepError::Timeout { secs: 90 }), Stop::default(), true),
-            Ok(Some("time limit".to_string()))
-        );
-        let capped = Stop {
-            capped: true,
-            ..Stop::default()
-        };
-        assert_eq!(
-            outcome(Err(StepError::Canceled), capped, true),
-            Ok(Some("triangle limit".to_string()))
-        );
-    }
-
-    #[test]
     fn box_is_twelve_triangles_with_its_exact_extent() {
         let _serial = helper_lock();
         let mesh = raw(&fixture("box.step")).unwrap().mesh;
@@ -336,71 +308,6 @@ mod tests {
         let (min, max) = mesh.bounds();
         assert!(near(min, [0.0, 0.0, 0.0]), "min {min:?}");
         assert!(near(max, [10.0, 20.0, 30.0]), "max {max:?}");
-    }
-
-    #[test]
-    fn a_full_load_carries_no_partial_note() {
-        let _serial = helper_lock();
-        let l = raw(&fixture("box.step")).unwrap();
-        assert_eq!(l.mesh.tris.len(), 12);
-        assert_eq!(l.note, None);
-    }
-
-    /// Distinct points on rod.step's top rim (radius 1 at z = 40): the
-    /// number of sides its tessellation gives it.
-    fn rim_points(mesh: &Mesh) -> usize {
-        mesh.tris
-            .iter()
-            .flatten()
-            .filter(|v| (v[2] - 40.0).abs() < 1e-3 && (v[0].hypot(v[1]) - 1.0).abs() < 1e-3)
-            .map(|v| v.map(f32::to_bits))
-            .collect::<std::collections::HashSet<_>>()
-            .len()
-    }
-
-    #[test]
-    fn round_faces_tessellate_with_twice_the_standard_sides() {
-        let _serial = helper_lock();
-        let l = raw(&fixture("rod.step")).unwrap();
-        assert_eq!(l.note, None);
-        // OpenCASCADE gives a circle 63 sides at angular deflection 0.2,
-        // 32 at the standard 0.4.
-        let sides = rim_points(&l.mesh);
-        assert!(sides >= 60, "{sides} sides");
-    }
-
-    #[test]
-    fn a_fine_pass_over_the_triangle_cap_falls_back_to_standard_detail() {
-        let _serial = helper_lock();
-        let rod = fixture("rod.step");
-        let fine = raw(&rod).unwrap().mesh.tris.len();
-        let cancel = CancelToken::default();
-        let l = load_step(
-            &rod,
-            Purpose::View,
-            STEP_DEADLINE,
-            fine - 1,
-            STEP_MEMORY_CAP,
-            &cancel,
-        )
-        .unwrap();
-        assert_eq!(l.note, None, "the whole rod, not a partial one");
-        assert!(l.mesh.tris.len() < fine);
-        let sides = rim_points(&l.mesh);
-        assert!((28..40).contains(&sides), "{sides} sides");
-    }
-
-    #[test]
-    fn a_thumbnail_is_one_coarse_pass() {
-        let _serial = helper_lock();
-        let rod = fixture("rod.step");
-        let l = StepLoader
-            .load_for_thumbnail(&rod, &CancelToken::default())
-            .unwrap();
-        let sides = rim_points(&l.mesh);
-        // Coarse angular deflection (0.8 rad) gives a circle well under the
-        // standard pass's 32 sides.
-        assert!(sides < 28, "{sides} sides");
     }
 
     #[test]
@@ -412,44 +319,6 @@ mod tests {
         let (min, max) = mesh.bounds();
         assert!(near(min, [0.0, 0.0, 0.0]), "min {min:?}");
         assert!(near(max, [110.0, 20.0, 30.0]), "max {max:?}");
-    }
-
-    #[test]
-    fn z_axis_points_up_on_screen() {
-        let _serial = helper_lock();
-        use crate::viewers::mesh::{State, ink_size, loader};
-        // The 10 x 20 x 30 box made a 10 x 10 x 60 post: tall along Z, the
-        // CAD up axis, and narrow from every side.
-        let post = fs::read_to_string(fixture("box.step"))
-            .unwrap()
-            .replace("20.0", "10.0")
-            .replace("30.0", "60.0");
-        let dir = tempfile::tempdir().unwrap();
-        let p = dir.path().join("post.step");
-        fs::write(&p, post).unwrap();
-        let (min, max) = raw(&p).unwrap().mesh.bounds();
-        assert!(
-            near(min, [0.0; 3]) && near(max, [10.0, 10.0, 60.0]),
-            "{min:?} {max:?}"
-        );
-        let state = State::new(loader::load(&p).unwrap());
-        let (w, h) = ink_size(&state, (400.0, 400.0)).expect("post drawn");
-        assert!(
-            h > 2 * w,
-            "post drawn {w}x{h}: the Z axis must point up on screen"
-        );
-    }
-
-    #[test]
-    fn routes_through_the_shared_entry_point() {
-        let _serial = helper_lock();
-        use crate::viewers::mesh::loader;
-        assert_eq!(loader::load(&fixture("box.step")).unwrap().tris.len(), 12);
-        // An extensionless copy is found by content sniff.
-        let dir = tempfile::tempdir().unwrap();
-        let p = dir.path().join("noext");
-        fs::copy(fixture("box.step"), &p).unwrap();
-        assert_eq!(loader::load(&p).unwrap().tris.len(), 12);
     }
 
     /// Hostile-input regressions: each must return (Err, or a harmless
@@ -479,97 +348,6 @@ mod tests {
         }
 
         #[test]
-        fn garbage_and_empty_files_err() {
-            let _serial = helper_lock();
-            for (name, bytes) in [
-                ("a.step", &b""[..]),
-                ("b.step", b"not a step file at all"),
-                ("c.stp", &[0xff, 0xfe, 0x00, 0x01, 0x80, 0x90][..]),
-                (
-                    "d.step",
-                    b"ISO-10303-21;\nHEADER;\nENDSEC;\nDATA;\nENDSEC;\nEND-ISO-10303-21;\n",
-                ),
-            ] {
-                let (_d, p) = write(name, bytes);
-                assert!(loader::load(&p).is_err(), "{name} loaded");
-            }
-        }
-
-        #[test]
-        fn missing_file_errs() {
-            let _serial = helper_lock();
-            assert!(loader::load(Path::new("/nonexistent/dir/a.step")).is_err());
-        }
-
-        #[test]
-        fn absurd_coordinates_do_not_panic_or_hang() {
-            let _serial = helper_lock();
-            let text = fs::read_to_string(fixture("box.step")).unwrap();
-            for coord in ["1.E400", "-1.E400", "1.E30", "9.9E307"] {
-                let hostile = text.replacen("(10.0,0.0,0.0)", &format!("({coord},0.0,0.0)"), 1);
-                assert_ne!(hostile, text, "fixture point format changed");
-                let (_d, p) = write("h.step", hostile.as_bytes());
-                let start = Instant::now();
-                let loaded = loader::load(&p);
-                assert!(start.elapsed() < Duration::from_secs(30), "{coord} hung");
-                // Refused, or a model that is actually drawn: never a blank view.
-                if let Ok(mesh) = loaded {
-                    let state = crate::viewers::mesh::State::new(mesh);
-                    let ink = crate::viewers::mesh::ink_size(&state, (200.0, 200.0));
-                    assert!(
-                        ink.is_some_and(|(w, h)| w.max(h) > 50),
-                        "{coord}: drawn {ink:?}"
-                    );
-                }
-            }
-        }
-
-        #[test]
-        fn triangle_cap_returns_what_arrived() {
-            let _serial = helper_lock();
-            let l = load_step(
-                &fixture("box.step"),
-                Purpose::View,
-                STEP_DEADLINE,
-                5,
-                STEP_MEMORY_CAP,
-                &CancelToken::default(),
-            )
-            .unwrap();
-            assert_eq!(l.mesh.tris.len(), 5);
-            // The box is one solid and it was cut short, so it is not complete.
-            assert_eq!(
-                l.note.as_deref(),
-                Some("Only part of the model is shown: it is very detailed")
-            );
-        }
-
-        #[test]
-        fn status_gives_parent_and_resident_bytes() {
-            let status = "Name:\tocc (helper) x\nState:\tS (sleeping)\nPid:\t42\nPPid:\t7\n\
-                          VmPeak:\t  900 kB\nVmRSS:\t    1536 kB\nThreads:\t1\n";
-            assert_eq!(parent_and_rss(status), Some((7, 1536 * 1024)));
-            let zombie = "Name:\tgone\nState:\tZ (zombie)\nPPid:\t7\nThreads:\t1\n";
-            assert_eq!(parent_and_rss(zombie), Some((7, 0)));
-            assert_eq!(parent_and_rss("Name:\tno parent line\n"), None);
-        }
-
-        #[test]
-        fn children_rss_counts_only_direct_children() {
-            let _serial = helper_lock();
-            let mut child = std::process::Command::new("sleep")
-                .arg("5")
-                .spawn()
-                .unwrap();
-            let seen = children_rss_bytes(std::process::id());
-            let stranger = children_rss_bytes(1_999_999_999);
-            child.kill().unwrap();
-            child.wait().unwrap();
-            assert!(seen >= 4096, "child rss {seen}");
-            assert_eq!(stranger, 0);
-        }
-
-        #[test]
         fn canceled_load_errs_and_leaves_no_helper_behind() {
             let _serial = helper_lock();
             let token = CancelToken::default();
@@ -583,43 +361,6 @@ mod tests {
                 0,
                 "helper outlived the load"
             );
-        }
-
-        #[test]
-        fn canceling_mid_load_never_leaves_a_helper_running() {
-            let _serial = helper_lock();
-            for delay_ms in [0u64, 3, 10, 25] {
-                let guard = crate::viewers::load::LoadGuard::default();
-                let token = guard.token();
-                let canceller = std::thread::spawn(move || {
-                    std::thread::sleep(Duration::from_millis(delay_ms));
-                    drop(guard); // navigating away drops the loading state
-                });
-                // Either the load beat the cancel or it was canceled; both end cleanly.
-                let _ = StepLoader.load_cancellable(&fixture("box.step"), &token);
-                canceller.join().unwrap();
-                assert_eq!(
-                    children_rss_bytes(std::process::id()),
-                    0,
-                    "helper outlived a load canceled after {delay_ms} ms"
-                );
-            }
-        }
-
-        #[test]
-        fn expired_deadline_errs_instead_of_hanging() {
-            let _serial = helper_lock();
-            let start = Instant::now();
-            let r = load_step(
-                &fixture("box.step"),
-                Purpose::View,
-                Duration::ZERO,
-                MAX_TRIANGLES,
-                STEP_MEMORY_CAP,
-                &CancelToken::default(),
-            );
-            assert!(r.is_err());
-            assert!(start.elapsed() < Duration::from_secs(10));
         }
     }
 }

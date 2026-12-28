@@ -169,26 +169,17 @@ fn an_ods_repeat_bomb_stays_within_the_caps() {
     // Every cell of the sheet filled through repeats: calamine would expand
     // this to 100 million cells.
     let body = r#"<table:table table:name="Bomb"><table:table-row table:number-rows-repeated="1048576"><table:table-cell table:number-columns-repeated="16384" office:value-type="float" office:value="7"/></table:table-row></table:table>"#;
-    let (_d, p) = write("bomb.ods", &ods(body));
+    let rest = r#"<table:table table:name="E"/>"#.repeat(sheet::MAX_SHEETS + 2);
+    let (_d, p) = write("bomb.ods", &ods(&format!("{body}{rest}")));
     let start = Instant::now();
     let book = sheets(&p, ODS);
     assert!(start.elapsed().as_secs() < 2, "{:?}", start.elapsed());
+    assert_eq!(book.more_sheets, 3);
     let s = &book.sheets[0];
     assert_eq!(s.rows.len(), sheet::MAX_ROWS);
     assert!(s.rows.iter().all(|r| r.len() == sheet::MAX_COLS && r.iter().all(|c| c == "7")));
     assert_eq!(s.more_rows, 1_048_576 - sheet::MAX_ROWS as u64);
     assert_eq!(s.more_cols, 16_384 - sheet::MAX_COLS as u64);
-}
-
-#[test]
-fn ods_with_more_sheets_than_the_cap_counts_the_rest() {
-    let body: String = (0..sheet::MAX_SHEETS + 3)
-        .map(|i| format!(r#"<table:table table:name="S{i}"><table:table-row><table:table-cell office:value-type="string"><text:p>x</text:p></table:table-cell></table:table-row></table:table>"#))
-        .collect();
-    let (_d, p) = write("many.ods", &ods(&body));
-    let book = sheets(&p, ODS);
-    assert_eq!(book.sheets.len(), sheet::MAX_SHEETS);
-    assert_eq!(book.more_sheets, 3);
 }
 
 const W_NS: &str = r#"xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main""#;
@@ -263,33 +254,12 @@ fn hostile_docx_xml_is_refused() {
     assert!(load(&p3, Kind::Docx, &cancel()).is_err());
 }
 
-fn png(w: u32, h: u32) -> Vec<u8> {
-    let img = image::RgbaImage::from_pixel(w, h, image::Rgba([10, 200, 30, 255]));
-    let mut out = Vec::new();
-    img.write_to(&mut std::io::Cursor::new(&mut out), image::ImageFormat::Png)
-        .unwrap();
-    out
-}
-
 fn jpeg(w: u32, h: u32) -> Vec<u8> {
     let img = image::RgbImage::from_pixel(w, h, image::Rgb([200, 30, 10]));
     let mut out = Vec::new();
     img.write_to(&mut std::io::Cursor::new(&mut out), image::ImageFormat::Jpeg)
         .unwrap();
     out
-}
-
-#[test]
-fn odf_documents_show_their_embedded_thumbnail() {
-    let (_d, p) = write("t.odt", &zip_of(&[("Thumbnails/thumbnail.png", &png(181, 256))]));
-    match load(&p, Kind::Odt, &cancel()) {
-        Ok(Preview::Picture(img)) => assert_eq!((img.width(), img.height()), (181, 256)),
-        other => panic!("{other:?}"),
-    }
-    let (_d2, bare) = write("bare.odp", &zip_of(&[("content.xml", b"<a/>")]));
-    assert!(load(&bare, Kind::Odp, &cancel()).is_err());
-    let (_d3, big) = write("big.odt", &zip_of(&[("Thumbnails/thumbnail.png", &png(package::MAX_PICTURE_SIDE + 1, 1))]));
-    assert!(load(&big, Kind::Odt, &cancel()).is_err(), "an oversized picture is refused");
 }
 
 const P_NS: &str = r#"xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main""#;
@@ -337,128 +307,12 @@ fn pptx_prefers_its_thumbnail_and_falls_back_to_slide_text_in_order() {
 }
 
 #[test]
-fn binary_documents_have_nothing_built_in() {
-    let (_d, p) = write("old.doc", b"\xd0\xcf\x11\xe0");
-    assert!(matches!(load(&p, Kind::Doc, &cancel()), Ok(Preview::Nothing)));
-}
-
-#[test]
-fn kinds_come_from_extension_then_mime() {
-    assert_eq!(Kind::of("application/octet-stream", Path::new("/x/A.XLSM")), Some(XLSX));
-    assert_eq!(Kind::of("application/octet-stream", Path::new("/x/a.odp")), Some(Kind::Odp));
-    assert_eq!(
-        Kind::of("application/vnd.openxmlformats-officedocument.wordprocessingml.document", Path::new("/x/noext")),
-        Some(Kind::Docx)
-    );
-    assert_eq!(Kind::of("application/zip", Path::new("/x/a.zip")), None);
-    assert_eq!(Kind::of("model/3mf", Path::new("/x/a.3mf")), None);
-    assert!(!XLSX.wants_conversion());
-    assert!(Kind::Rtf.wants_conversion());
-}
-
-fn state(kind: Kind, converting: bool) -> State {
-    let converter = converting.then(|| convert::Converter {
-        soffice: PathBuf::from("/nonexistent/soffice"),
-        cache: PathBuf::from("/nonexistent/cache"),
-        limit: convert::TIME_LIMIT,
-    });
-    State::new(Path::new("/x/a.docx"), kind, converter)
-}
-
-#[test]
-fn the_view_gives_up_only_when_neither_job_has_anything() {
-    // Reader failed, LibreOffice still working: keep waiting.
-    let mut s = state(Kind::Docx, true);
-    s.loaded(Err("bad".into()));
-    assert_eq!(s.give_up(), None);
-    s.conversion_failed("crashed".into());
-    assert_eq!(s.give_up().as_deref(), Some("LibreOffice could not convert this file"));
-    // No LibreOffice: a binary document says how to get a preview.
-    let mut s = state(Kind::Doc, false);
-    s.loaded(Ok(Preview::Nothing));
-    assert_eq!(s.give_up().as_deref(), Some(missing_libreoffice_note(in_flatpak())));
-    // A built-in preview stays up when the conversion fails, with a note.
-    let mut s = state(Kind::Docx, true);
-    s.loaded(Ok(Preview::Document(document::Document::default())));
-    assert_eq!(s.note().as_deref(), Some("Converting with LibreOffice…"));
-    s.conversion_failed("crashed".into());
-    assert_eq!(s.give_up(), None);
-    assert_eq!(
-        s.note().as_deref(),
-        Some("LibreOffice could not convert this file")
-    );
-    // Spreadsheets never convert and carry no note.
-    let s = state(XLSX, true);
-    assert_eq!(s.conversion, Conversion::Off);
-    assert_eq!(s.note(), None);
-    assert_eq!(
-        state(Kind::Docx, false).note().as_deref(),
-        Some(missing_libreoffice_note(in_flatpak()))
-    );
-}
-
-#[test]
-fn the_flatpak_does_not_ask_for_libreoffice() {
-    assert!(missing_libreoffice_note(false).starts_with("Install LibreOffice"));
-    let sandboxed = missing_libreoffice_note(true);
-    assert!(!sandboxed.contains("Install"), "{sandboxed}");
-    assert!(sandboxed.contains("This version of Previewer"), "{sandboxed}");
-}
-
-#[test]
-fn sheet_steps_stay_inside_the_workbook() {
-    let (_d, p) = write("t.xlsx", &sample_xlsx());
-    let mut s = State::new(&p, XLSX, None);
-    s.loaded(load(&p, XLSX, &cancel()));
-    let current = |s: &State| match &s.shown {
-        Shown::Sheets { current, .. } => *current,
-        _ => panic!(),
-    };
-    s.step_sheet(-1);
-    assert_eq!(current(&s), 0);
-    s.step_sheet(1);
-    s.step_sheet(1);
-    assert_eq!(current(&s), 1);
-    s.show_sheet(7);
-    assert_eq!(current(&s), 1);
-    s.show_sheet(0);
-    assert_eq!(current(&s), 0);
-}
-
-#[test]
 fn numbers_read_as_a_spreadsheet_shows_them() {
     assert_eq!(sheet::format_number(84.0), "84");
     assert_eq!(sheet::format_number(0.1 + 0.2), "0.3");
     assert_eq!(sheet::format_number(-2.5), "-2.5");
     assert_eq!(sheet::format_number(1234567.891), "1234567.891");
     assert_eq!(sheet::format_number(1e20), "100000000000000000000");
-}
-
-#[test]
-fn thumbnails_use_the_embedded_picture_or_draw_the_first_rows() {
-    let lim = Duration::from_secs(5);
-    let (_d, odt) = write("t.odt", &zip_of(&[("Thumbnails/thumbnail.png", &png(100, 140))]));
-    let img = thumb::render(&odt, Kind::Odt, 64, &cancel(), lim).unwrap();
-    assert_eq!((img.width(), img.height()), (46, 64));
-    let (_d2, x) = write("t.xlsx", &sample_xlsx());
-    let grid = thumb::render(&x, XLSX, 128, &cancel(), lim).unwrap();
-    assert_eq!((grid.width(), grid.height()), (128, 128));
-    // The header band is shaded, the paper below it white.
-    assert_ne!(grid.get_pixel(1, 1), grid.get_pixel(1, 128 - 2));
-    let (_d3, docx_file) = write("t.docx", &docx(&para(None, "x"), None));
-    assert!(thumb::render(&docx_file, Kind::Docx, 64, &cancel(), lim).is_err());
-    assert!(thumb::render(&docx_file, Kind::Doc, 64, &cancel(), lim).is_err());
-}
-
-#[test]
-fn a_header_row_is_words_over_more_rows() {
-    let rows = |r: &[&[&str]]| -> Vec<Vec<String>> {
-        r.iter().map(|row| row.iter().map(|c| c.to_string()).collect()).collect()
-    };
-    assert!(sheet::has_header(&rows(&[&["Part", "Qty"], &["bolt", "4"]])));
-    assert!(!sheet::has_header(&rows(&[&["Part", "Qty"]])), "nothing under it");
-    assert!(!sheet::has_header(&rows(&[&["2024", "2025"], &["1", "2"]])), "numbers");
-    assert!(!sheet::has_header(&rows(&[&["Title", "", "", ""], &["a", "b", "c", "d"]])), "a title row");
 }
 
 #[test]

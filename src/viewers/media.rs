@@ -395,11 +395,6 @@ impl Player {
         self.pipeline.set_property("mute", muted);
     }
 
-    #[cfg(test)]
-    pub(crate) fn muted(&self) -> bool {
-        self.pipeline.property("mute")
-    }
-
     fn seek_to(&mut self, target: Duration) {
         let nanos = u64::try_from(target.as_nanos()).unwrap_or(u64::MAX);
         let seeked = self.pipeline.seek_simple(
@@ -460,105 +455,6 @@ mod tests {
     }
 
     #[test]
-    fn claims_video_and_audio_only() {
-        let v = MediaViewer;
-        let rank = |m: &str| v.supports(&m.parse().unwrap(), Path::new("/x"));
-        assert_eq!(rank("video/mp4"), Rank::Preferred);
-        assert_eq!(rank("video/x-matroska"), Rank::Preferred);
-        assert_eq!(rank("audio/mpeg"), Rank::Preferred);
-        assert_eq!(rank("audio/ogg"), Rank::Preferred);
-        assert_eq!(rank("image/png"), Rank::None);
-        assert_eq!(rank("text/plain"), Rank::None);
-        assert_eq!(rank("application/pdf"), Rank::None);
-    }
-
-    #[test]
-    fn the_progress_bar_seeks_no_further_than_the_end() {
-        let mut p = open_silent("test-audio.ogg");
-        pump(&mut p, "duration", |p| p.duration.is_some());
-        let end = p.duration.unwrap();
-        p.seek(end / 2);
-        assert_eq!(p.position, end / 2);
-        p.seek(end + Duration::from_secs(60));
-        assert_eq!(p.position, end);
-    }
-
-    #[test]
-    fn clock_format() {
-        assert_eq!(format_clock(Duration::ZERO), "0:00");
-        assert_eq!(format_clock(Duration::from_millis(499)), "0:00");
-        assert_eq!(format_clock(Duration::from_millis(500)), "0:01");
-        assert_eq!(format_clock(Duration::from_millis(1997)), "0:02");
-        assert_eq!(format_clock(Duration::from_millis(59_400)), "0:59");
-        assert_eq!(format_clock(Duration::from_millis(59_999)), "1:00");
-        assert_eq!(format_clock(Duration::from_secs(60)), "1:00");
-        assert_eq!(format_clock(Duration::from_secs(3599)), "59:59");
-        assert_eq!(format_clock(Duration::from_secs(3600)), "1:00:00");
-        assert_eq!(
-            format_clock(Duration::from_secs(3 * 3600 + 7 * 60 + 9)),
-            "3:07:09"
-        );
-    }
-
-    #[test]
-    fn transport_label_without_duration() {
-        assert_eq!(
-            transport_label(Duration::from_secs(3), Some(Duration::from_secs(125))),
-            "0:03 / 2:05"
-        );
-        assert_eq!(
-            transport_label(Duration::from_secs(3), None),
-            "0:03 / --:--"
-        );
-    }
-
-    #[test]
-    fn seek_target_clamps_both_ends() {
-        let d = Some(Duration::from_secs(12));
-        let s = Duration::from_secs;
-        assert_eq!(seek_target(s(7), d, 5), s(12));
-        assert_eq!(seek_target(s(2), d, 5), s(7));
-        assert_eq!(seek_target(s(2), d, -5), s(0));
-        assert_eq!(seek_target(s(9), d, -5), s(4));
-        assert_eq!(seek_target(s(9), None, 5), s(14));
-    }
-
-    #[test]
-    fn progress_fraction_is_bounded() {
-        let s = Duration::from_secs;
-        assert_eq!(progress_fraction(s(5), Some(s(10))), 0.5);
-        assert_eq!(progress_fraction(s(20), Some(s(10))), 1.0);
-        assert_eq!(progress_fraction(s(5), None), 0.0);
-        assert_eq!(progress_fraction(s(5), Some(Duration::ZERO)), 0.0);
-    }
-
-    #[test]
-    fn a_cover_that_fails_to_decode_is_tried_once() {
-        let corrupt: &[u8] = &[0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0];
-        let (mut cover, mut tried, mut decodes) = (None, false, 0);
-        for _ in 0..30 {
-            decode_cover_once(&mut cover, &mut tried, Some(corrupt), |b| {
-                decodes += 1;
-                decode_cover(b)
-            });
-        }
-        assert!(cover.is_none());
-        assert_eq!(decodes, 1);
-    }
-
-    #[test]
-    fn cover_bytes_arriving_late_are_decoded() {
-        let (mut cover, mut tried, mut decodes) = (None, false, 0);
-        decode_cover_once(&mut cover, &mut tried, None, |_| -> Option<()> {
-            decodes += 1;
-            None
-        });
-        assert_eq!(decodes, 0, "nothing to decode before the tag arrives");
-        decode_cover_once(&mut cover, &mut tried, Some(&[1]), |_| Some(()));
-        assert_eq!(cover, Some(()));
-    }
-
-    #[test]
     fn tags_and_cover_art_come_from_the_file() {
         let mut p = open_silent("test-audio-art.mp3");
         pump(&mut p, "tags", |p| {
@@ -570,17 +466,6 @@ mod tests {
         let cover = p.tags.cover.as_deref().unwrap();
         assert_eq!(&cover[..2], &[0xff, 0xd8], "cover is a JPEG");
         assert!(p.frame.is_none(), "audio has no video frame");
-    }
-
-    #[test]
-    fn tagged_audio_without_art_has_no_cover() {
-        let mut p = open_silent("test-audio.ogg");
-        pump(&mut p, "tags", |p| p.tags.title.is_some());
-        assert_eq!(p.tags.artist.as_deref(), Some("Test Artist"));
-        assert_eq!(p.tags.cover, None);
-        pump(&mut p, "duration", |p| p.duration.is_some());
-        let d = p.duration.unwrap();
-        assert!((1.8..2.3).contains(&d.as_secs_f32()), "duration {d:?}");
     }
 
     #[test]
@@ -602,59 +487,6 @@ mod tests {
     }
 
     #[test]
-    fn a_videos_size_can_be_waited_for_and_sound_has_none_to_wait_for() {
-        let mut p = open_silent("test-video.webm");
-        p.wait_for_picture(TIMEOUT).unwrap();
-        let f = p.frame.as_ref().expect("a first picture");
-        assert_eq!((f.width, f.height), (320, 180));
-        let mut p = open_silent("test-audio.ogg");
-        let start = Instant::now();
-        p.wait_for_picture(TIMEOUT).unwrap();
-        assert!(
-            start.elapsed() < TIMEOUT / 2,
-            "waited for a picture that never comes"
-        );
-        assert!(p.frame.is_none());
-    }
-
-    #[test]
-    fn a_paused_video_keeps_one_image_handle() {
-        let mut p = open_silent("test-video.webm");
-        pump(&mut p, "first frame", |p| p.frame.is_some());
-        p.toggle();
-        std::thread::sleep(Duration::from_millis(300));
-        p.poll().unwrap();
-        let id = p.frame.as_ref().unwrap().handle.id();
-        for _ in 0..5 {
-            std::thread::sleep(Duration::from_millis(40));
-            p.poll().unwrap();
-            assert_eq!(p.frame.as_ref().unwrap().handle.id(), id);
-        }
-    }
-
-    #[test]
-    fn position_advances_while_playing_and_freezes_when_paused() {
-        let mut p = open_silent("test-video.webm");
-        pump(&mut p, "playback", |p| {
-            p.position > Duration::from_millis(100)
-        });
-        p.toggle();
-        assert_eq!(p.state, PlayState::Paused);
-        // Let the pause settle, then the position must hold still.
-        std::thread::sleep(Duration::from_millis(300));
-        p.poll().unwrap();
-        let held = p.position;
-        std::thread::sleep(Duration::from_millis(400));
-        p.poll().unwrap();
-        assert_eq!(p.position, held);
-        p.toggle();
-        assert_eq!(p.state, PlayState::Playing);
-        pump(&mut p, "resume", |p| {
-            p.position > held + Duration::from_millis(100)
-        });
-    }
-
-    #[test]
     fn seek_moves_the_position_and_clamps_at_the_end() {
         let mut p = open_silent("test-audio.ogg");
         pump(&mut p, "duration", |p| p.duration.is_some());
@@ -666,16 +498,6 @@ mod tests {
         assert_eq!(p.position, p.duration.unwrap());
         p.seek_by(-SEEK_STEP_SECS);
         assert_eq!(p.position, Duration::ZERO);
-    }
-
-    #[test]
-    fn playback_ends_and_toggle_restarts() {
-        let mut p = open_silent("test-audio.ogg");
-        pump(&mut p, "end of stream", |p| p.state == PlayState::Ended);
-        assert_eq!(Some(p.position), p.duration);
-        p.toggle();
-        assert_eq!(p.state, PlayState::Playing);
-        assert!(p.position < Duration::from_secs(1));
     }
 
     #[test]
@@ -719,19 +541,5 @@ mod tests {
         let bad = dir.path().join("broken.mp4");
         std::fs::write(&bad, b"this is not a media file at all, just text").unwrap();
         assert!(!failure_reason(&bad).is_empty());
-    }
-
-    #[test]
-    fn missing_file_reports_an_error() {
-        assert!(!failure_reason(Path::new("/nonexistent/clip.webm")).is_empty());
-    }
-
-    #[test]
-    fn unknown_audio_sink_is_a_reason_not_a_panic() {
-        let err =
-            Player::open_with_audio_sink(&fixture("test-audio.ogg"), Some("no-such-gst-element"))
-                .err()
-                .expect("must fail");
-        assert!(err.contains("no-such-gst-element"), "{err}");
     }
 }

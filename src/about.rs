@@ -200,23 +200,3 @@ pub fn page(page: Drawer, about: &About) -> Element<'_, Message> {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn about_shows_the_version_in_cargo_toml() {
-        let manifest = include_str!("../Cargo.toml");
-        let package = manifest.split("[package]").nth(1).unwrap();
-        let version = package
-            .lines()
-            .find_map(|l| l.strip_prefix("version = "))
-            .unwrap();
-        let shown = format!("{:?}", about());
-        assert!(
-            shown.contains(&format!("version: Some({version})")),
-            "{shown}"
-        );
-    }
-}

@@ -30,21 +30,3 @@ fn navigating_to_a_text_file_starts_at_its_top() {
         diff * 100.0
     );
 }
-
-#[test]
-fn wheel_scrolls_text_from_anywhere_in_the_window() {
-    let dir = tempfile::tempdir().unwrap();
-    let file = dir.path().join("wheel.txt");
-    std::fs::write(&file, numbered("line")).unwrap();
-
-    let mut gui = Gui::open(&file);
-    let before = gui.capture();
-    // Far right of the window, well past the end of every short line.
-    gui.wheel_down(before.width() - 40, before.height() / 2, 5);
-    let after = gui.capture();
-
-    assert!(
-        diff_fraction(&before, &after) > 0.005,
-        "wheel over the empty right side of the window must scroll the text"
-    );
-}

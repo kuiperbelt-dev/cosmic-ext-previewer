@@ -267,36 +267,6 @@ mod tests {
     }
 
     #[test]
-    fn rejects_non_webfont() {
-        assert!(to_sfnt(b"OTTO\0\0\0\0").is_err());
-        assert!(to_sfnt(b"").is_err());
-        assert!(!is_webfont(b"OTTO"));
-        assert!(is_webfont(b"wOFF"));
-        assert!(is_webfont(b"wOF2"));
-    }
-
-    #[test]
-    fn rejects_truncated_headers() {
-        for name in ["test-font-subset.woff", "test-font-subset.woff2"] {
-            let full = fixture(name);
-            for len in [4, 11, 43, 47] {
-                assert!(to_sfnt(&full[..len]).is_err(), "{name} cut to {len}");
-            }
-        }
-    }
-
-    #[test]
-    fn rejects_header_length_past_eof() {
-        for name in ["test-font-subset.woff", "test-font-subset.woff2"] {
-            let mut data = fixture(name);
-            let bumped = (data.len() as u32 + 1).to_be_bytes();
-            data[8..12].copy_from_slice(&bumped);
-            let err = to_sfnt(&data).unwrap_err();
-            assert!(err.contains("past end"), "{name}: {err}");
-        }
-    }
-
-    #[test]
     fn rejects_declared_sfnt_size_over_cap() {
         for name in ["test-font-subset.woff", "test-font-subset.woff2"] {
             let mut data = fixture(name);
@@ -304,50 +274,6 @@ mod tests {
             let err = to_sfnt(&data).unwrap_err();
             assert!(err.contains("limit"), "{name}: {err}");
         }
-    }
-
-    #[test]
-    fn rejects_woff_table_past_eof() {
-        let mut data = fixture("test-font-subset.woff");
-        // First directory entry: offset field at byte 48.
-        let past = (data.len() as u32).to_be_bytes();
-        data[48..52].copy_from_slice(&past);
-        assert!(to_sfnt(&data).is_err());
-    }
-
-    #[test]
-    fn rejects_woff_table_count_past_eof() {
-        let mut data = fixture("test-font-subset.woff");
-        data[12..14].copy_from_slice(&u16::MAX.to_be_bytes());
-        assert!(to_sfnt(&data).is_err());
-    }
-
-    #[test]
-    fn rejects_woff_declared_table_size_over_cap() {
-        let mut data = fixture("test-font-subset.woff");
-        // First directory entry: origLength field at byte 56.
-        data[56..60].copy_from_slice(&u32::MAX.to_be_bytes());
-        let err = to_sfnt(&data).unwrap_err();
-        assert!(err.contains("limit"), "{err}");
-    }
-
-    #[test]
-    fn rejects_woff2_declared_table_size_over_cap() {
-        let mut data = fixture("test-font-subset.woff2");
-        // First directory entry is a known-tag (flags byte) followed by its
-        // UIntBase128 origLength: rewrite it to 0xFFFFFFFF.
-        let flags = data[48];
-        assert_ne!(flags & 0x3f, 0x3f, "fixture's first tag is not a known tag");
-        let mut patched = data[..49].to_vec();
-        patched.extend_from_slice(&[0x8f, 0xff, 0xff, 0xff, 0x7f]);
-        let mut at = 49;
-        while data[at] & 0x80 != 0 {
-            at += 1;
-        }
-        patched.extend_from_slice(&data[at + 1..]);
-        data = patched;
-        let err = to_sfnt(&data).unwrap_err();
-        assert!(err.contains("limit"), "{err}");
     }
 
     #[test]

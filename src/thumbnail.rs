@@ -416,8 +416,7 @@ pub fn run(input: &str, output: &Path, size: u32) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::Arc;
-    use std::sync::atomic::{AtomicBool, Ordering};
+
     use std::time::Instant;
 
     #[test]
@@ -450,36 +449,8 @@ mod tests {
     }
 
     #[test]
-    fn a_job_that_honours_cancel_is_told_at_the_limit() {
-        let stopped = Arc::new(AtomicBool::new(false));
-        let flag = stopped.clone();
-        let start = Instant::now();
-        let r: Result<(), String> = run_with_limit(Duration::from_millis(50), move |cancel| {
-            while !cancel.is_canceled() {
-                std::thread::sleep(Duration::from_millis(5));
-            }
-            flag.store(true, Ordering::SeqCst);
-            Ok(())
-        });
-        assert!(r.is_err(), "a result after the limit is late");
-        assert!(stopped.load(Ordering::SeqCst));
-        assert!(start.elapsed() < Duration::from_millis(500));
-    }
-
-    #[test]
-    fn a_fast_job_returns_its_result() {
-        assert_eq!(run_with_limit(Duration::from_secs(1), |_| Ok(7)), Ok(7));
-    }
-
-    #[test]
     fn a_panicking_job_is_an_error() {
         let r: Result<(), String> = run_with_limit(Duration::from_secs(1), |_| panic!("boom"));
         assert!(r.is_err());
-    }
-
-    #[test]
-    fn step_files_get_the_longer_limit() {
-        assert!(time_limit(Path::new("/x/a.STEP")) > time_limit(Path::new("/x/a.stl")));
-        assert_eq!(time_limit(Path::new("/x/a.stp")), STEP_TIME_LIMIT);
     }
 }

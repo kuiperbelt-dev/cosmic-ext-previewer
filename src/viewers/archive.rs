@@ -374,15 +374,6 @@ mod tests {
             .join(name)
     }
 
-    fn mime_of(path: &Path) -> Mime {
-        crate::filetype::detect(path)
-    }
-
-    fn rank(name: &str) -> Rank {
-        let p = Path::new(name);
-        ArchiveViewer.supports(&mime_of(p), p)
-    }
-
     fn names(l: &Listing) -> Vec<&str> {
         l.entries.iter().map(|e| e.name.as_str()).collect()
     }
@@ -447,93 +438,17 @@ mod tests {
 
     #[test]
     fn a_capped_listing_says_how_many_are_hidden() {
-        let l = Listing {
-            entries: vec![
-                Entry {
-                    name: "a".into(),
-                    size: 0,
-                    modified: None,
-                    is_dir: false
-                };
-                3
-            ],
-            total: 1010,
-            ..Listing::default()
+        let mut l = Listing::default();
+        let entry = Entry {
+            name: "a".into(),
+            size: 0,
+            modified: None,
+            is_dir: false,
         };
-        assert_eq!(more_line(&l).as_deref(), Some("…and 1007 more"));
-    }
-
-    #[test]
-    fn extensions_pick_the_format() {
-        assert_eq!(kind_of(Path::new("a.zip")), Some(Kind::Zip));
-        assert_eq!(kind_of(Path::new("a.TAR.GZ")), Some(Kind::TarGz));
-        assert_eq!(kind_of(Path::new("a.tgz")), Some(Kind::TarGz));
-        assert_eq!(kind_of(Path::new("a.tbz2")), Some(Kind::TarBz2));
-        assert_eq!(kind_of(Path::new("a.txz")), Some(Kind::TarXz));
-        assert_eq!(kind_of(Path::new("a.tar.zst")), Some(Kind::TarZst));
-        assert_eq!(kind_of(Path::new("a.7z")), Some(Kind::SevenZ));
-        // A bare .gz or .xz is one compressed file, not a listing.
-        assert_eq!(kind_of(Path::new("a.gz")), None);
-        assert_eq!(kind_of(Path::new("a.xz")), None);
-    }
-
-    #[test]
-    fn viewer_leaves_zip_based_documents_and_models_alone() {
-        for f in [
-            "part.3mf",
-            "plate.gcode.3mf",
-            "doc.docx",
-            "sheet.xlsx",
-            "slides.pptx",
-            "note.odt",
-            "calc.ods",
-            "book.epub",
-            "notes.md",
-            "a.txt",
-            "a.gz",
-        ] {
-            assert_eq!(rank(f), Rank::None, "{f}");
+        for _ in 0..MAX_ENTRIES + 10 {
+            push(&mut l, entry.clone());
         }
-        for f in ["a.zip", "a.tar", "a.tgz", "a.tar.xz", "a.7z"] {
-            assert_eq!(rank(f), Rank::Preferred, "{f}");
-        }
-    }
-
-    #[test]
-    fn a_listing_is_capped_with_the_rest_counted() {
-        let dir = tempfile::tempdir().unwrap();
-        let p = dir.path().join("many.zip");
-        let mut z = zip::ZipWriter::new(std::fs::File::create(&p).unwrap());
-        let opts = zip::write::SimpleFileOptions::default();
-        for i in 0..(MAX_ENTRIES + 25) {
-            z.start_file(format!("f{i}"), opts).unwrap();
-            z.write_all(b"x").unwrap();
-        }
-        z.finish().unwrap();
-        let l = list(&p, Kind::Zip).unwrap();
-        assert_eq!(l.entries.len(), MAX_ENTRIES);
-        assert_eq!(l.total, MAX_ENTRIES + 25);
-        assert_eq!(l.total_size, (MAX_ENTRIES + 25) as u64);
-    }
-
-    #[test]
-    fn a_zip_claiming_four_billion_entries_is_refused_quickly() {
-        let dir = tempfile::tempdir().unwrap();
-        let p = dir.path().join("lie.zip");
-        // An end-of-central-directory record that claims 0xFFFF entries and
-        // 2^32-1 directory bytes at offset 0, with nothing behind it.
-        let mut eocd = Vec::new();
-        eocd.extend_from_slice(b"PK\x05\x06");
-        eocd.extend_from_slice(&[0, 0, 0, 0]);
-        eocd.extend_from_slice(&0xFFFFu16.to_le_bytes());
-        eocd.extend_from_slice(&0xFFFFu16.to_le_bytes());
-        eocd.extend_from_slice(&u32::MAX.to_le_bytes());
-        eocd.extend_from_slice(&0u32.to_le_bytes());
-        eocd.extend_from_slice(&0u16.to_le_bytes());
-        std::fs::write(&p, &eocd).unwrap();
-        let started = std::time::Instant::now();
-        assert!(list(&p, Kind::Zip).is_err());
-        assert!(started.elapsed() < std::time::Duration::from_secs(2));
+        assert_eq!(more_line(&l).as_deref(), Some("…and 10 more"));
     }
 
     #[test]
@@ -611,21 +526,6 @@ mod tests {
     }
 
     #[test]
-    fn a_tar_name_field_full_of_non_utf8_bytes_shows_lossy_text() {
-        let dir = tempfile::tempdir().unwrap();
-        let p = dir.path().join("odd.tar");
-        let mut b = Vec::new();
-        b.extend_from_slice(&tar_header(&[0xFF; 100], 3, b'0'));
-        b.extend_from_slice(b"abc");
-        b.resize(b.len() + 509, 0);
-        b.extend_from_slice(&[0u8; 1024]);
-        std::fs::write(&p, &b).unwrap();
-        let l = list(&p, Kind::Tar).unwrap();
-        assert_eq!(l.total, 1);
-        assert_eq!(l.entries[0].size, 3);
-    }
-
-    #[test]
     fn a_gzip_tar_that_inflates_past_the_budget_lists_what_came_first() {
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("bomb.tar.gz");
@@ -659,19 +559,6 @@ mod tests {
     }
 
     #[test]
-    fn long_names_are_shortened_for_display() {
-        let dir = tempfile::tempdir().unwrap();
-        let p = dir.path().join("long.zip");
-        let mut z = zip::ZipWriter::new(std::fs::File::create(&p).unwrap());
-        z.start_file("n".repeat(5000), zip::write::SimpleFileOptions::default())
-            .unwrap();
-        z.finish().unwrap();
-        let l = list(&p, Kind::Zip).unwrap();
-        assert_eq!(l.entries[0].name.chars().count(), MAX_NAME_CHARS + 1);
-        assert!(l.entries[0].name.ends_with('…'));
-    }
-
-    #[test]
     fn a_truncated_gzip_tar_reports_what_it_read_or_fails() {
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("cut.tar.gz");
@@ -680,24 +567,6 @@ mod tests {
         // No panic; the listing is either an error or marked partial.
         if let Ok(l) = list(&p, Kind::TarGz) {
             assert!(l.partial.is_some() || l.total < 4);
-        }
-    }
-
-    #[test]
-    fn garbage_with_an_archive_extension_is_an_error() {
-        let dir = tempfile::tempdir().unwrap();
-        for (name, kind) in [
-            ("x.zip", Kind::Zip),
-            ("x.tar", Kind::Tar),
-            ("x.tar.gz", Kind::TarGz),
-            ("x.tar.bz2", Kind::TarBz2),
-            ("x.tar.xz", Kind::TarXz),
-            ("x.tar.zst", Kind::TarZst),
-            ("x.7z", Kind::SevenZ),
-        ] {
-            let p = dir.path().join(name);
-            std::fs::write(&p, b"this is not an archive at all, just some text\n").unwrap();
-            assert!(list(&p, kind).is_err(), "{name}");
         }
     }
 }

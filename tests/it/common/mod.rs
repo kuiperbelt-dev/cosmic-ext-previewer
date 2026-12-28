@@ -242,28 +242,10 @@ impl Gui {
         );
     }
 
-    /// Sends several keys back to back, as fast as xdotool can, without
-    /// waiting for the window in between.
-    pub fn keys_at_once(&mut self, keys: &[&str]) {
-        let mut args = vec!["key", "--clearmodifiers", "--delay", "0"];
-        args.extend_from_slice(keys);
-        run(&self.xvfb.display, "xdotool", &args);
-    }
-
-    /// What the previewer has written to stderr so far.
-    pub fn log(&self) -> String {
-        std::fs::read_to_string(&self.stderr).unwrap_or_default()
-    }
-
     /// Scrolls the wheel down `clicks` times with the pointer at window
     /// coordinate (`x`, `y`).
     pub fn wheel_down(&mut self, x: u32, y: u32, clicks: u32) {
         self.wheel(x, y, "5", clicks);
-    }
-
-    /// Scrolls the wheel up `clicks` times at window coordinate (`x`, `y`).
-    pub fn wheel_up(&mut self, x: u32, y: u32, clicks: u32) {
-        self.wheel(x, y, "4", clicks);
     }
 
     fn wheel(&mut self, x: u32, y: u32, button: &str, clicks: u32) {
@@ -301,42 +283,6 @@ impl Gui {
         self.settle();
     }
 
-    /// Presses the left button at window coordinate (`x`, `y`) and moves
-    /// by (`dx`, `dy`), leaving the button held.
-    pub fn press_and_move(&mut self, x: u32, y: u32, dx: i32, dy: i32) {
-        self.pointer_to(x, y);
-        run(&self.xvfb.display, "xdotool", &["mousedown", "1"]);
-        let (dx, dy) = (dx.to_string(), dy.to_string());
-        run(
-            &self.xvfb.display,
-            "xdotool",
-            &["mousemove_relative", "--", &dx, &dy],
-        );
-    }
-
-    /// Releases the left button.
-    pub fn release(&mut self) {
-        run(&self.xvfb.display, "xdotool", &["mouseup", "1"]);
-        self.settle();
-    }
-
-    /// CPU time the previewer has used so far, user plus system.
-    pub fn cpu_time(&self) -> Duration {
-        let stat = std::fs::read_to_string(format!("/proc/{}/stat", self.app.id()))
-            .expect("read the previewer's /proc stat");
-        // Fields after the parenthesised command name; utime and stime are
-        // the 14th and 15th fields of the whole line.
-        let rest = &stat[stat.rfind(')').expect("stat has a command name") + 2..];
-        let fields: Vec<&str> = rest.split_whitespace().collect();
-        let ticks: u64 = fields[11].parse::<u64>().unwrap() + fields[12].parse::<u64>().unwrap();
-        let out = Command::new("getconf")
-            .arg("CLK_TCK")
-            .output()
-            .expect("getconf must be installed");
-        let per_sec: u64 = String::from_utf8_lossy(&out.stdout).trim().parse().unwrap();
-        Duration::from_secs_f64(ticks as f64 / per_sec as f64)
-    }
-
     /// The window's size as the X server has it.
     pub fn geometry(&self) -> (u32, u32) {
         let out = run(
@@ -351,41 +297,6 @@ impl Gui {
             .unwrap_or_else(|| panic!("no geometry in {text:?}"));
         let (w, h) = size.split_once('x').expect("WxH");
         (w.parse().unwrap(), h.parse().unwrap())
-    }
-
-    /// The window's position on the screen, from xdotool.
-    pub fn position(&self) -> (i32, i32) {
-        let out = run(
-            &self.xvfb.display,
-            "xdotool",
-            &["getwindowgeometry", &self.window],
-        );
-        let text = String::from_utf8_lossy(&out.stdout);
-        let at = text
-            .lines()
-            .find_map(|l| l.trim().strip_prefix("Position: "))
-            .unwrap_or_else(|| panic!("no position in {text:?}"));
-        let at = at.split_whitespace().next().expect("X,Y");
-        let (x, y) = at.split_once(',').expect("X,Y");
-        (x.parse().unwrap(), y.parse().unwrap())
-    }
-
-    /// The window's center on the screen.
-    pub fn center(&self) -> (i32, i32) {
-        let (x, y) = self.position();
-        let (w, h) = self.geometry();
-        (x + w as i32 / 2, y + h as i32 / 2)
-    }
-
-    /// Moves the window from outside, as a user dragging it would.
-    pub fn move_window(&mut self, x: i32, y: i32) {
-        let (x, y) = (x.to_string(), y.to_string());
-        run(
-            &self.xvfb.display,
-            "xdotool",
-            &["windowmove", "--sync", &self.window, &x, &y],
-        );
-        self.settle();
     }
 
     /// Polls the window's size until `ready` accepts it (10 s cap) and
@@ -403,51 +314,6 @@ impl Gui {
             );
             std::thread::sleep(Duration::from_millis(50));
         }
-    }
-
-    /// Resizes the window from outside, as a user dragging its edge would.
-    pub fn resize_window(&mut self, width: u32, height: u32) {
-        let (w, h) = (width.to_string(), height.to_string());
-        run(
-            &self.xvfb.display,
-            "xdotool",
-            &["windowsize", "--sync", &self.window, &w, &h],
-        );
-        self.settle();
-    }
-
-    /// Maximizes the window, or ends that, as a window manager would: sets
-    /// or clears `_NET_WM_STATE`, then gives the window `size`.
-    pub fn set_maximized(&mut self, on: bool, size: (u32, u32)) {
-        use x11rb::protocol::xproto::{AtomEnum, ConnectionExt, PropMode};
-        use x11rb::wrapper::ConnectionExt as _;
-        let (conn, _) = x11rb::connect(Some(&self.xvfb.display)).expect("the test display");
-        let atom = |name: &str| {
-            conn.intern_atom(false, name.as_bytes())
-                .unwrap()
-                .reply()
-                .unwrap()
-                .atom
-        };
-        let state = if on {
-            vec![
-                atom("_NET_WM_STATE_MAXIMIZED_VERT"),
-                atom("_NET_WM_STATE_MAXIMIZED_HORZ"),
-            ]
-        } else {
-            Vec::new()
-        };
-        let window: u32 = self.window.parse().unwrap();
-        conn.change_property32(
-            PropMode::REPLACE,
-            window,
-            atom("_NET_WM_STATE"),
-            AtomEnum::ATOM,
-            &state,
-        )
-        .unwrap();
-        conn.sync().unwrap();
-        self.resize_window(size.0, size.1);
     }
 
     /// The window's current title.
@@ -557,19 +423,4 @@ pub fn diff_fraction(a: &image::RgbaImage, b: &image::RgbaImage) -> f64 {
     assert_eq!(a.dimensions(), b.dimensions(), "captures differ in size");
     let differing = a.pixels().zip(b.pixels()).filter(|(p, q)| p != q).count();
     differing as f64 / (a.width() * a.height()) as f64
-}
-
-/// Fails when anything is drawn in the strip just above the window's bottom
-/// edge, where a horizontal scrollbar sits.
-pub fn assert_nothing_along_the_bottom(img: &image::RgbaImage) {
-    let (w, h) = img.dimensions();
-    let background = *img.get_pixel(w / 2, h - 30);
-    let drawn = (h - 24..h - 10)
-        .flat_map(|y| (24..w - 24).map(move |x| (x, y)))
-        .filter(|&(x, y)| *img.get_pixel(x, y) != background)
-        .count();
-    assert_eq!(
-        drawn, 0,
-        "pixels drawn along the bottom of a {w}x{h} window"
-    );
 }

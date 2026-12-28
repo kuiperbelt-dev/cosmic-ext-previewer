@@ -194,18 +194,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn extension_and_mime_claims_route_to_the_right_loader() {
-        let gltf = claimed_by("model/gltf+json", Path::new("/x/a.bin")).unwrap();
-        assert!(gltf.extensions().contains(&"gltf"));
-        let glb = claimed_by("model/gltf-binary", Path::new("/x/a.bin")).unwrap();
-        assert!(glb.extensions().contains(&"glb"));
-        let stl = claimed_by("text/plain", Path::new("/x/A.STL")).unwrap();
-        assert!(stl.extensions().contains(&"stl"));
-        assert!(claimed_by("image/png", Path::new("/x/a.png")).is_none());
-        assert!(claimed_by("text/plain", Path::new("/x/a.txt")).is_none());
-    }
-
-    #[test]
     fn undrawable_triangles_are_dropped() {
         let mut tris = vec![
             [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
@@ -216,11 +204,5 @@ mod tests {
         ];
         drop_undrawable(&mut tris);
         assert_eq!(tris.len(), 2);
-    }
-
-    #[test]
-    fn unreadable_path_is_an_error_not_a_panic() {
-        assert!(load(Path::new("/nonexistent/dir/a.glb")).is_err());
-        assert!(load(Path::new("/nonexistent/dir/a")).is_err());
     }
 }

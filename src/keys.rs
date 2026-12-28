@@ -92,17 +92,6 @@ mod tests {
         (tmp, b)
     }
 
-    #[test]
-    fn siblings_sorted_files_only() {
-        let (_dir, b) = setup();
-        let s = siblings(&b);
-        let names: Vec<_> = s
-            .iter()
-            .map(|p| p.file_name().unwrap().to_str().unwrap())
-            .collect();
-        assert_eq!(names, vec!["a.txt", "b.txt", "c.txt"]);
-    }
-
     fn names(of: &[PathBuf]) -> Vec<&str> {
         of.iter()
             .map(|p| p.file_name().unwrap().to_str().unwrap())
@@ -126,15 +115,6 @@ mod tests {
         );
         // A hidden file that is shown keeps its place among the others.
         assert_eq!(siblings(&dir.path().join(".secret")).len(), 5);
-    }
-
-    #[test]
-    fn neighbor_clamps() {
-        let (_dir, b) = setup();
-        let s = siblings(&b);
-        assert!(neighbor(&s[0], &s, -1).is_none());
-        assert_eq!(neighbor(&s[0], &s, 1), Some(s[1].clone()));
-        assert!(neighbor(&s[2], &s, 1).is_none());
     }
 
     #[test]

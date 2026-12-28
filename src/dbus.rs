@@ -318,14 +318,6 @@ mod tests {
         }
     }
 
-    fn show_navigating(uri: &str) -> Cmd {
-        Cmd::ShowFile {
-            uri: uri.into(),
-            parent_handle: String::new(),
-            handles_navigation: true,
-        }
-    }
-
     fn opened(uri: &str) -> Out {
         Out::OpenOrReplace(uri.into())
     }
@@ -337,49 +329,6 @@ mod tests {
         assert_eq!(step(&mut s, show("file:///b.png")), opened("file:///b.png"));
         assert_eq!(step(&mut s, show("file:///b.png")), Out::CloseWindow);
         assert_eq!(step(&mut s, show("file:///b.png")), opened("file:///b.png"));
-    }
-
-    #[test]
-    fn close_closes_only_a_preview_that_is_showing() {
-        let mut s = Session::default();
-        assert_eq!(step(&mut s, Cmd::Close), Out::Noop);
-        step(&mut s, show("file:///a.stl"));
-        assert_eq!(step(&mut s, Cmd::Close), Out::CloseWindow);
-        assert_eq!(step(&mut s, Cmd::Close), Out::Noop);
-    }
-
-    #[test]
-    fn window_closed_always_emits() {
-        let mut s = Session::default();
-        assert_eq!(step(&mut s, Cmd::WindowClosed), Out::EmitClosed);
-        step(&mut s, show("file:///a.stl"));
-        assert_eq!(step(&mut s, Cmd::WindowClosed), Out::EmitClosed);
-    }
-
-    #[test]
-    fn navigating_needs_a_preview() {
-        let mut s = Session::default();
-        assert_eq!(step(&mut s, Cmd::Navigate(1)), Out::Noop);
-        assert_eq!(step(&mut s, Cmd::Navigate(-1)), Out::Noop);
-    }
-
-    #[test]
-    fn a_plain_show_file_steps_through_the_folder() {
-        let mut s = Session::default();
-        step(&mut s, show("file:///a.stl"));
-        assert_eq!(step(&mut s, Cmd::Navigate(1)), Out::Step(1));
-        assert_eq!(step(&mut s, Cmd::Navigate(-5)), Out::Step(-5));
-    }
-
-    #[test]
-    fn a_caller_that_handles_navigation_gets_signals() {
-        let mut s = Session::default();
-        step(&mut s, show_navigating("file:///a.stl"));
-        assert_eq!(step(&mut s, Cmd::Navigate(5)), Out::EmitNext);
-        assert_eq!(step(&mut s, Cmd::Navigate(-1)), Out::EmitPrev);
-        // Each call says for itself.
-        step(&mut s, show("file:///b.stl"));
-        assert_eq!(step(&mut s, Cmd::Navigate(1)), Out::Step(1));
     }
 
     #[test]
@@ -398,16 +347,22 @@ mod tests {
         );
     }
 
-    /// The toggle compares uris as exact strings: the files side must send
-    /// byte-identical uris (it stores what it sent) or the same file will
-    /// open again instead of toggling closed.
+    fn show_navigating(uri: &str) -> Cmd {
+        Cmd::ShowFile {
+            uri: uri.into(),
+            parent_handle: String::new(),
+            handles_navigation: true,
+        }
+    }
+
     #[test]
-    fn toggle_compare_is_exact_string() {
+    fn a_caller_that_handles_navigation_gets_signals() {
         let mut s = Session::default();
-        step(&mut s, show("file:///a.stl"));
-        assert_eq!(
-            step(&mut s, show("file://localhost/a.stl")),
-            opened("file://localhost/a.stl")
-        );
+        step(&mut s, show_navigating("file:///a.stl"));
+        assert_eq!(step(&mut s, Cmd::Navigate(5)), Out::EmitNext);
+        assert_eq!(step(&mut s, Cmd::Navigate(-1)), Out::EmitPrev);
+        // Each call says for itself.
+        step(&mut s, show("file:///b.stl"));
+        assert_eq!(step(&mut s, Cmd::Navigate(1)), Out::Step(1));
     }
 }

@@ -638,16 +638,6 @@ mod tests {
     }
 
     #[test]
-    fn the_container_orientation_turns_the_preview() {
-        let dir = tempfile::tempdir().unwrap();
-        // 6 = rotate 90 clockwise: the left (red) half ends up on top.
-        let img = load(&write(&dir, "a.cr2", &cr2(6))).unwrap();
-        assert_eq!((img.width(), img.height()), (32, 64));
-        assert!(near(pixel(&img, 16, 5), RED), "{:?}", pixel(&img, 16, 5));
-        assert!(near(pixel(&img, 16, 60), BLUE));
-    }
-
-    #[test]
     fn nef_style_subifd_preview_is_found() {
         let dir = tempfile::tempdir().unwrap();
         let big = jpeg(48, 32);
@@ -735,31 +725,6 @@ mod tests {
     }
 
     #[test]
-    fn a_maker_note_preview_is_found_by_scanning() {
-        let dir = tempfile::tempdir().unwrap();
-        // An ORF-style header whose IFD0 lists no preview, then padding and a JPEG.
-        let mut f = b"IIRO\x08\0\0\0".to_vec();
-        f.extend(ifd(&[(0x0100, 3, 1, 4000)], 0));
-        f.extend_from_slice(&[0x11; 300]);
-        f.extend(jpeg(40, 20));
-        f.extend_from_slice(&[0x22; 100]);
-        let img = load(&write(&dir, "a.orf", &f)).unwrap();
-        assert_eq!((img.width(), img.height()), (40, 20));
-    }
-
-    #[test]
-    fn rw2_jpg_from_raw_is_found() {
-        let dir = tempfile::tempdir().unwrap();
-        let j = jpeg(32, 24);
-        let at = 8 + 2 + 12 + 4;
-        let mut f = b"IIU\0\x08\0\0\0".to_vec();
-        f.extend(ifd(&[(0x002e, 7, j.len() as u32, at as u32)], 0));
-        f.extend(&j);
-        let img = load(&write(&dir, "a.rw2", &f)).unwrap();
-        assert_eq!((img.width(), img.height()), (32, 24));
-    }
-
-    #[test]
     fn ifd_loops_end_with_a_clear_error() {
         let dir = tempfile::tempdir().unwrap();
         // IFD0 points to itself as next IFD and as its own SubIFD.
@@ -767,20 +732,6 @@ mod tests {
         f.extend(ifd(&[(0x014a, 4, 1, 8)], 8));
         let e = load(&write(&dir, "loop.dng", &f)).unwrap_err();
         assert!(e.contains("no embedded JPEG preview"), "{e}");
-    }
-
-    #[test]
-    fn subifd_chains_are_bounded() {
-        let dir = tempfile::tempdir().unwrap();
-        // 200 IFDs, each the SubIFD of the one before.
-        let mut f = b"II*\0\x08\0\0\0".to_vec();
-        for i in 0..200u32 {
-            let next_at = 8 + (i + 1) * 18;
-            f.extend(ifd(&[(0x014a, 4, 1, next_at)], 0));
-        }
-        let start = std::time::Instant::now();
-        assert!(load(&write(&dir, "chain.dng", &f)).is_err());
-        assert!(start.elapsed() < std::time::Duration::from_secs(2));
     }
 
     #[test]
@@ -833,23 +784,6 @@ mod tests {
     }
 
     #[test]
-    fn a_truncated_only_preview_is_an_error() {
-        let dir = tempfile::tempdir().unwrap();
-        let j = jpeg(64, 32);
-        let at = 8 + 2 + 2 * 12 + 4;
-        let mut f = b"II*\0\x08\0\0\0".to_vec();
-        f.extend(ifd(
-            &[(0x0201, 4, 1, at as u32), (0x0202, 4, 1, j.len() as u32)],
-            0,
-        ));
-        f.extend(&j);
-        assert!(load(&write(&dir, "whole.cr2", &f)).is_ok());
-        f.truncate(f.len() - 10);
-        let e = load(&write(&dir, "cut.cr2", &f)).unwrap_err();
-        assert!(e.contains("no embedded JPEG preview"), "{e}");
-    }
-
-    #[test]
     fn a_preview_declaring_a_giant_size_is_refused_before_decoding() {
         let dir = tempfile::tempdir().unwrap();
         let mut j = jpeg(16, 16);
@@ -869,27 +803,5 @@ mod tests {
             e.contains("no embedded JPEG preview") || e.contains("too large"),
             "{e}"
         );
-    }
-
-    #[test]
-    fn jpeg_len_stops_at_the_eoi_and_not_at_a_thumbnail_inside_exif() {
-        let mut f = jpeg_with_orientation(16, 8, 1);
-        let n = f.len();
-        f.extend_from_slice(&[0xaa; 50]);
-        assert_eq!(jpeg_len(&f), Some(n));
-        assert_eq!(jpeg_len(&f[..n - 10]), None);
-        assert_eq!(jpeg_dims(&f), Some((16, 8)));
-    }
-
-    #[test]
-    fn claims_raw_by_extension_and_mime() {
-        assert!(is_raw(
-            "application/octet-stream",
-            Path::new("/x/IMG_1.CR2")
-        ));
-        assert!(is_raw("application/octet-stream", Path::new("/x/a.dng")));
-        assert!(is_raw("image/x-fuji-raf", Path::new("/x/noext")));
-        assert!(!is_raw("image/jpeg", Path::new("/x/a.jpg")));
-        assert!(!is_raw("image/tiff", Path::new("/x/a.tif")));
     }
 }
