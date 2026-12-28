@@ -87,7 +87,7 @@ impl State {
         if is_markdown {
             state.markdown = markdown::parse(&state.content);
             if state.markdown.is_none() {
-                state.note = Some("Too deeply nested to render; showing the text.".into());
+                state.note = Some("Too complex to format, shown as plain text".into());
             }
         }
         state

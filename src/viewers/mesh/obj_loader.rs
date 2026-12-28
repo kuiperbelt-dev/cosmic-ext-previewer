@@ -127,7 +127,7 @@ pub fn parse(data: &[u8], limits: &Limits, cancel: &CancelToken) -> Result<Loade
     if tris.is_empty() {
         return Err("no faces in this OBJ".to_string());
     }
-    let note = partial.then(|| format!("partial: first {} triangles", tris.len()));
+    let note = partial.then(|| "Only part of the model is shown: it is very detailed".to_string());
     Ok(Loaded {
         mesh: Mesh { tris },
         note,
@@ -229,7 +229,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(l.mesh.tris.len(), 10);
-        assert!(l.note.unwrap().contains("partial"));
+        assert!(l.note.unwrap().contains("Only part"));
     }
 
     #[test]
@@ -249,7 +249,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(l.mesh.tris.len(), 1);
-        assert!(l.note.unwrap().contains("partial"));
+        assert!(l.note.unwrap().contains("Only part"));
     }
 
     #[test]

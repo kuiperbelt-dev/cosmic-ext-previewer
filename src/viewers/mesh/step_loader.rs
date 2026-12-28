@@ -146,7 +146,15 @@ fn load_step(
     }
     let note = cut.map(|why| {
         let total = listed.max(completed);
-        format!("partial: {completed} of {total} solids complete ({why})")
+        say!(
+            "[{}] cosmic-ext-previewer: STEP: {completed} of {total} solids complete ({why})",
+            jiff::Zoned::now().strftime("%H:%M:%S%.3f")
+        );
+        if why.ends_with("limit") {
+            "Only part of the model is shown: it is very detailed".to_string()
+        } else {
+            "Only part of the model is shown: some of it can’t be drawn".to_string()
+        }
     });
     Ok(Loaded {
         mesh: Mesh { tris },
@@ -532,7 +540,7 @@ mod tests {
             // The box is one solid and it was cut short, so it is not complete.
             assert_eq!(
                 l.note.as_deref(),
-                Some("partial: 0 of 1 solids complete (triangle limit)")
+                Some("Only part of the model is shown: it is very detailed")
             );
         }
 

@@ -2,6 +2,7 @@
 
 ## 0.2.7 (not released yet)
 
+- Messages in plain words.
 - Previewer has a new icon. Your pin, Alt+Space, default app choices and programs that ask it for previews keep working.
 - On COSMIC, Alt+Space in Files opens the preview floating in the middle of the screen.
 - The switch for it is called Alt+Space in Files, and the start window says what it does. It was named Quick preview.
