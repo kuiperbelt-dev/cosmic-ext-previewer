@@ -154,7 +154,7 @@
   </provides>
 
   <releases>
-    <release version="0.2.7" date="2026-12-26">
+    <release version="0.2.7" date="2026-12-27">
       <description>
         <ul>
           <li>Previewer has a new icon</li>

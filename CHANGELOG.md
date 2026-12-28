@@ -1,6 +1,6 @@
 # Previewer changelog
 
-## 0.2.7 (not released yet)
+## 0.2.7 (2026-12-27)
 
 - Messages in plain words.
 - Previewer has a new icon. Your pin, Alt+Space, default app choices and programs that ask it for previews keep working.

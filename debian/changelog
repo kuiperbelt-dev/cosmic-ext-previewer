@@ -7,7 +7,7 @@ cosmic-ext-previewer (0.2.7) unstable; urgency=medium
   * Keyboard shortcuts and About no longer stay on screen after you close them.
   * About has a link to send feedback.
 
- -- Preston Brown <7024735+prestonbrown@users.noreply.github.com>  Sat, 26 Dec 2026 23:35:00 -0500
+ -- Preston Brown <7024735+prestonbrown@users.noreply.github.com>  Sun, 27 Dec 2026 23:31:50 -0500
 
 cosmic-ext-previewer (0.2.6) unstable; urgency=medium
 
