@@ -246,7 +246,6 @@ pub fn subscription() -> cosmic::iced::Subscription<crate::app::Message> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    
 
     #[tokio::test(flavor = "current_thread")]
     async fn toggle_closes_the_window_the_service_shows() {

@@ -4065,7 +4065,6 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-    
 
     /// Opens `path` as the app would: the chosen viewer, after any
     /// background decode has landed.

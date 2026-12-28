@@ -413,8 +413,6 @@ pub(crate) fn ink_size(state: &State, viewport: (f32, f32)) -> Option<(u32, u32)
 #[cfg(test)]
 mod tests {
     use super::*;
-    
-    
 
     fn longest_side_fraction(mesh: &Mesh, cam: &Camera, vp: (f32, f32)) -> f32 {
         let (lo, hi) = parse::bounds(mesh.tris.iter().flatten().map(|v| {

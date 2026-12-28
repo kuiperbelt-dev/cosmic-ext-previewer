@@ -154,7 +154,6 @@ impl<'a> markdown::Viewer<'a, Uri, cosmic::Theme, cosmic::Renderer> for Code {
 #[cfg(test)]
 mod tests {
     use super::*;
-    
 
     fn kinds(items: &[Item]) -> Vec<&'static str> {
         items

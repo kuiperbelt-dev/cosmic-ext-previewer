@@ -543,7 +543,7 @@ fn load_3mf(path: &Path, cancel: &CancelToken) -> Result<Mesh, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    
+
     use std::io::Write;
     use std::time::{Duration, Instant};
 

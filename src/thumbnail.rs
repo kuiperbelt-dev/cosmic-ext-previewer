@@ -416,8 +416,7 @@ pub fn run(input: &str, output: &Path, size: u32) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    
-    
+
     use std::time::Instant;
 
     #[test]
