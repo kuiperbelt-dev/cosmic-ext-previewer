@@ -35,7 +35,7 @@ fn xlsx(sheet1: &str, sheet2: &str, strings: &str) -> Vec<u8> {
     ])
 }
 
-fn sample_xlsx() -> Vec<u8> {
+pub(crate) fn sample_xlsx() -> Vec<u8> {
     let s1 = sheet_xml(concat!(
         r#"<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c><c r="C1" t="s"><v>2</v></c></row>"#,
         r#"<row r="2"><c r="A2" t="s"><v>3</v></c><c r="B2"><v>42</v></c><c r="C2"><f>B2*2</f><v>84</v></c></row>"#,
