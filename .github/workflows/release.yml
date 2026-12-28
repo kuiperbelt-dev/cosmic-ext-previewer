@@ -1,8 +1,10 @@
 name: Release
 
+# A v* tag builds and publishes. A manual run builds the same files and publishes nothing.
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -157,6 +159,7 @@ jobs:
   # One job attaches every file, with one SHA256SUMS covering all of them.
   publish:
     needs: [deb, appimage, flatpak]
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
