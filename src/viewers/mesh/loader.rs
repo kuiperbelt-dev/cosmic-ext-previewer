@@ -19,7 +19,7 @@ use std::path::Path;
 #[derive(Clone, Debug)]
 pub struct Loaded {
     pub mesh: Mesh,
-    /// Shown with the model, e.g. "partial: 12 of 355 solids complete".
+    /// Shown with the model, e.g. "Only part of the model is shown: it is very detailed".
     pub note: Option<String>,
 }
 

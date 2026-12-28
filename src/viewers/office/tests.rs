@@ -402,7 +402,7 @@ fn the_flatpak_does_not_ask_for_libreoffice() {
     assert!(missing_libreoffice_note(false).starts_with("Install LibreOffice"));
     let sandboxed = missing_libreoffice_note(true);
     assert!(!sandboxed.contains("Install"), "{sandboxed}");
-    assert!(sandboxed.contains("Flatpak"), "{sandboxed}");
+    assert!(sandboxed.contains("This version of Previewer"), "{sandboxed}");
 }
 
 #[test]

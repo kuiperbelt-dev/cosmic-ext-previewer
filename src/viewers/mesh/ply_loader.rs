@@ -411,14 +411,14 @@ pub fn parse(data: &[u8], limits: &Limits, cancel: &CancelToken) -> Result<Loade
             }
         }
         if tris.len() >= limits.max_tris {
-            partial = Some("triangle limit");
+            partial = Some("it is very detailed");
             break;
         }
     }
     if tris.is_empty() {
         return Err("no faces in this PLY".to_string());
     }
-    let note = partial.map(|why| format!("partial: {} triangles ({why})", tris.len()));
+    let note = partial.map(|why| format!("Only part of the model is shown: {why}"));
     Ok(Loaded {
         mesh: Mesh { tris },
         note,
@@ -601,7 +601,7 @@ mod tests {
         d.truncate(d.len() - 6);
         let l = run(&d).unwrap();
         assert_eq!(l.mesh.tris.len(), 1);
-        assert!(l.note.unwrap().contains("partial"));
+        assert!(l.note.unwrap().contains("Only part"));
     }
 
     #[test]
@@ -685,7 +685,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(l.mesh.tris.len(), 5);
-        assert!(l.note.unwrap().contains("partial"));
+        assert!(l.note.unwrap().contains("Only part"));
         assert!(
             parse(
                 &d,

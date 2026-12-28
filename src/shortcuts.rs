@@ -190,7 +190,7 @@ const BINDINGS: &[Binding] = &[
     ),
     typed(
         VIEW,
-        "Markdown: rendered or source",
+        "Markdown: formatted or plain text",
         &["m"],
         Action::Viewer('m'),
     ),
@@ -344,7 +344,7 @@ mod tests {
                     ("Fit to window, or page to width", "F"),
                     ("Reset the view", "R"),
                     ("Model: wireframe on or off", "W"),
-                    ("Markdown: rendered or source", "M"),
+                    ("Markdown: formatted or plain text", "M"),
                     ("Previous or next page, slide or sheet", "Comma, Period"),
                 ]),
             ),

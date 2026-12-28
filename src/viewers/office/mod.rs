@@ -25,7 +25,7 @@ pub const READ_LIMIT: Duration = Duration::from_secs(10);
 pub const INSTALL_NOTE: &str = "Install LibreOffice for a full preview";
 /// The same note inside the Flatpak sandbox, where a LibreOffice installed
 /// on the system cannot be run.
-pub const SANDBOX_NOTE: &str = "Full previews need LibreOffice, which the Flatpak cannot run";
+pub const SANDBOX_NOTE: &str = "This version of Previewer can’t show the whole document";
 
 /// The note for a document shown without LibreOffice.
 pub fn missing_libreoffice_note(in_flatpak: bool) -> &'static str {

@@ -88,7 +88,7 @@ pub const TOO_LARGE: &str = "This file is too large to preview";
 pub const WRONG_PASSWORD: &str = "Wrong password";
 pub const EMPTY: &str = "This file is empty";
 const NOTHING_TO_SHOW: &str = "Nothing to show in this file";
-const NO_CODEC: &str = "A codec for this file is missing";
+const NO_CODEC: &str = "This computer has no support for this kind of video or sound";
 const NO_PLAYBACK: &str = "Cannot play audio or video";
 const NO_PDF: &str = "Cannot open PDF files";
 pub const NOT_CONVERTED: &str = "LibreOffice could not convert this file";
@@ -360,7 +360,7 @@ mod tests {
             ("no embedded JPEG preview", "Nothing to show in this file"),
             (
                 "Your GStreamer installation is missing a plug-in.",
-                "A codec for this file is missing",
+                "This computer has no support for this kind of video or sound",
             ),
             (
                 "GStreamer unavailable: init failed",

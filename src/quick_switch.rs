@@ -79,7 +79,7 @@ impl Switch {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
             Err(e) => {
                 self.key = None;
-                self.problem = Some(Problem::Failed(e.to_string()));
+                self.problem = Some(unreadable(&e));
                 return;
             }
         };
@@ -87,7 +87,7 @@ impl Switch {
             Ok(key) => self.key = key,
             Err(e) => {
                 self.key = None;
-                self.problem = Some(Problem::Failed(e.to_string()));
+                self.problem = Some(unreadable(&e));
             }
         }
     }
@@ -105,7 +105,7 @@ impl Switch {
     pub fn use_key(&mut self, key: &str) {
         match Binding::parse(key) {
             Ok(key) => self.turn_on(Some(&key)),
-            Err(e) => self.problem = Some(Problem::Failed(e.to_string())),
+            Err(e) => self.problem = Some(unchanged(&e.to_string())),
         }
     }
 
@@ -125,6 +125,35 @@ impl Switch {
     }
 }
 
+fn log(raw: &str) {
+    say!(
+        "[{}] cosmic-ext-previewer: {raw}",
+        jiff::Zoned::now().strftime("%H:%M:%S%.3f")
+    );
+}
+
+fn unreadable(raw: &dyn std::fmt::Display) -> Problem {
+    log(&format!("cannot read the custom shortcuts: {raw}"));
+    Problem::Failed(
+        "COSMIC’s shortcuts can’t be read. Set the key in COSMIC Settings, under Keyboard.".into(),
+    )
+}
+
+/// `raw` is the system's text, which names a full disk or a refused write.
+fn unchanged(raw: &str) -> Problem {
+    log(&format!("the preview key was not changed: {raw}"));
+    let why = if raw.contains("No space left") {
+        "The disk is full. "
+    } else if raw.contains("Permission denied") {
+        "The shortcuts file may not be written. "
+    } else {
+        ""
+    };
+    Problem::Failed(format!(
+        "The key could not be changed. {why}Set it in COSMIC Settings, under Keyboard."
+    ))
+}
+
 fn problem(error: shortcut::Failure) -> Problem {
     match error {
         shortcut::Failure::Refused(ShortcutError::Conflict {
@@ -137,7 +166,8 @@ fn problem(error: shortcut::Failure) -> Problem {
             by: holder(&action),
             others: suggestions,
         },
-        other => Problem::Failed(other.to_string()),
+        shortcut::Failure::Refused(e @ ShortcutError::Parse(_)) => unreadable(&e),
+        other => unchanged(&other.to_string()),
     }
 }
 

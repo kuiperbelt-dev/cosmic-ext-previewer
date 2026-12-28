@@ -87,7 +87,7 @@ pub fn view<'a, M: 'a>(
     let mut list = widget::column::with_capacity(l.entries.len() + 4).spacing(spacing.space_xxxs);
     list = list.push(widget::text::heading(summary(l)));
     if let Some(why) = &l.partial {
-        list = list.push(widget::text(format!("Listing incomplete: {why}.")));
+        list = list.push(widget::text(format!("Only part of the list is shown: {why}.")));
     }
     list = list.push(widget::divider::horizontal::light());
     for e in &l.entries {
@@ -331,11 +331,12 @@ fn list_tar<R: Read>(reader: R) -> Result<Listing, String> {
         let entry = match entry {
             Ok(e) => e,
             Err(e) if e.kind() == io::ErrorKind::TimedOut => {
-                listing.partial = Some("scan stopped at its time or size limit".into());
+                listing.partial = Some("the file is very large".into());
                 break;
             }
             Err(e) if listing.total > 0 => {
-                listing.partial = Some(format!("archive ends early: {e}"));
+                say!("[{}] cosmic-ext-previewer: archive ends early: {e}", jiff::Zoned::now().strftime("%H:%M:%S%.3f"));
+                listing.partial = Some("the file is damaged".into());
                 break;
             }
             Err(e) => return Err(e.to_string()),
