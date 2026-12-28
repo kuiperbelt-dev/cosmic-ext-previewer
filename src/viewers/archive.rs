@@ -438,20 +438,17 @@ mod tests {
 
     #[test]
     fn a_capped_listing_says_how_many_are_hidden() {
-        let l = Listing {
-            entries: vec![
-                Entry {
-                    name: "a".into(),
-                    size: 0,
-                    modified: None,
-                    is_dir: false
-                };
-                3
-            ],
-            total: 1010,
-            ..Listing::default()
+        let mut l = Listing::default();
+        let entry = Entry {
+            name: "a".into(),
+            size: 0,
+            modified: None,
+            is_dir: false,
         };
-        assert_eq!(more_line(&l).as_deref(), Some("…and 1007 more"));
+        for _ in 0..MAX_ENTRIES + 10 {
+            push(&mut l, entry.clone());
+        }
+        assert_eq!(more_line(&l).as_deref(), Some("…and 10 more"));
     }
 
     #[test]

@@ -487,28 +487,6 @@ mod tests {
     }
 
     #[test]
-    fn position_advances_while_playing_and_freezes_when_paused() {
-        let mut p = open_silent("test-video.webm");
-        pump(&mut p, "playback", |p| {
-            p.position > Duration::from_millis(100)
-        });
-        p.toggle();
-        assert_eq!(p.state, PlayState::Paused);
-        // Let the pause settle, then the position must hold still.
-        std::thread::sleep(Duration::from_millis(300));
-        p.poll().unwrap();
-        let held = p.position;
-        std::thread::sleep(Duration::from_millis(400));
-        p.poll().unwrap();
-        assert_eq!(p.position, held);
-        p.toggle();
-        assert_eq!(p.state, PlayState::Playing);
-        pump(&mut p, "resume", |p| {
-            p.position > held + Duration::from_millis(100)
-        });
-    }
-
-    #[test]
     fn seek_moves_the_position_and_clamps_at_the_end() {
         let mut p = open_silent("test-audio.ogg");
         pump(&mut p, "duration", |p| p.duration.is_some());

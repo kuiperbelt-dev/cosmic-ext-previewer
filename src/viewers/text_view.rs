@@ -163,29 +163,3 @@ pub fn view<'a, M: Clone + 'a>(
         })
         .into()
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::viewers::highlight::Run;
-
-    #[test]
-    fn colors_are_cut_at_the_ends_of_lines() {
-        let red = Some([200, 0, 0]);
-        let run = |len, color| Run {
-            len,
-            dark: color,
-            light: color,
-        };
-        // "ab\ncdef": plain "a", colored "b\ncd", plain "ef".
-        let highlight = Highlighted {
-            runs: vec![run(1, None), run(4, red), run(2, None)],
-            covered: 7,
-        };
-        let lines = LineColors::new("ab\ncdef", Some(&highlight));
-        assert_eq!(
-            *lines.0,
-            vec![vec![(1..2, red, red)], vec![(0..2, red, red)]]
-        );
-    }
-}

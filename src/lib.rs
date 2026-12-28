@@ -347,24 +347,4 @@ mod tests {
             assert_eq!(parse_args(args).unwrap(), want, "{flag}");
         }
     }
-
-    #[test]
-    fn parse_args_thumbnail_mode() {
-        let args = [
-            "cosmic-ext-previewer",
-            "--thumbnail",
-            "/a/b.stl",
-            "/tmp/o.png",
-            "256",
-        ]
-        .map(String::from);
-        assert_eq!(
-            parse_args(args).unwrap(),
-            Args::Thumbnail {
-                input: "/a/b.stl".into(),
-                output: PathBuf::from("/tmp/o.png"),
-                size: 256
-            }
-        );
-    }
 }

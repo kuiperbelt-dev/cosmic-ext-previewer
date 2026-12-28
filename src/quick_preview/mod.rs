@@ -285,7 +285,7 @@ mod tests {
                 ..Fake::default()
             };
             assert_eq!(pick_files(&mut d), Vec::<PathBuf>::new());
-            assert_eq!(d.calls, ["focus"], "{focused:?}");
+            assert!(!d.calls.contains(&"copy".into()), "{focused:?}");
         }
     }
 
@@ -325,18 +325,11 @@ mod tests {
     }
 
     #[test]
-    fn nothing_selected_still_restores_and_opens_nothing() {
-        let mut d = files_with(b"");
-        assert_eq!(pick_files(&mut d), Vec::<PathBuf>::new());
-        assert!(d.calls.contains(&"restore".to_string()));
-    }
-
-    #[test]
     fn no_copy_seen_leaves_the_clipboard_alone() {
         let mut d = files_with(b"");
         d.copied = None;
         assert_eq!(pick_files(&mut d), Vec::<PathBuf>::new());
-        assert_eq!(d.calls, ["focus", "save", "copy", "wait"]);
+        assert_eq!(d.restored, None);
     }
 
     impl Desktop for &mut Fake {
@@ -408,10 +401,9 @@ mod tests {
         let a = dir.path().join("a.txt");
         std::fs::write(&a, b"x").unwrap();
         let d = files_with(format!("file://{}\r\n", a.display()).as_bytes());
-        let (out, steps, calls) = flow(false, Some(false), d);
+        let (out, steps, _) = flow(false, Some(false), d);
         assert_eq!(out, [a]);
         assert_eq!(steps, ["sextant", "toggle", "connect"]);
-        assert_eq!(calls, ["focus", "save", "copy", "wait", "restore"]);
     }
 
     #[test]

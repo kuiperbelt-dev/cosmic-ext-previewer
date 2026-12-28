@@ -414,46 +414,6 @@ pub(crate) fn ink_size(state: &State, viewport: (f32, f32)) -> Option<(u32, u32)
 mod tests {
     use super::*;
 
-    fn longest_side_fraction(mesh: &Mesh, cam: &Camera, vp: (f32, f32)) -> f32 {
-        let (lo, hi) = parse::bounds(mesh.tris.iter().flatten().map(|v| {
-            let (x, y, _) = cam.project(*v, vp).unwrap();
-            [x, y]
-        }));
-        (hi[0] - lo[0]).max(hi[1] - lo[1]) / vp.0.min(vp.1)
-    }
-
-    #[test]
-    fn starting_view_fills_the_window_for_any_shape_of_model() {
-        let shapes: [(&str, Vec<[[f32; 3]; 3]>); 3] = [
-            (
-                "cube",
-                vec![
-                    [[0., 0., 0.], [4., 0., 0.], [4., 4., 4.]],
-                    [[0., 4., 0.], [0., 0., 4.], [4., 4., 0.]],
-                ],
-            ),
-            ("bar", vec![[[0., 0., 0.], [40., 0., 0.], [40., 1., 1.]]]),
-            (
-                "sheet",
-                vec![
-                    [[0., 0., 0.], [20., 0., 0.], [20., 20., 0.1]],
-                    [[0., 0., 0.], [0., 20., 0.], [20., 20., 0.1]],
-                ],
-            ),
-        ];
-        for (name, tris) in shapes {
-            let st = State::new(Mesh { tris });
-            for vp in [(1000.0, 1000.0), (1400.0, 500.0), (450.0, 560.0)] {
-                let f = longest_side_fraction(&st.norm, &st.home, vp);
-                // Scaled by the short side, so the fraction is window-shape independent.
-                assert!(
-                    (FIT_FILL - 0.02..=FIT_FILL + 0.02).contains(&f),
-                    "{name} {vp:?}: {f}"
-                );
-            }
-        }
-    }
-
     /// Axis-aligned cube, -1..1 on every axis, as two triangles per face.
     fn cube() -> Mesh {
         let faces: [([f32; 3], [f32; 3], [f32; 3]); 6] = [

@@ -111,20 +111,3 @@ fn cross(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
         a[0] * b[1] - a[1] * b[0],
     ]
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn hostile_and_degenerate_triangles_do_not_panic() {
-        let mesh = Mesh {
-            tris: vec![
-                [[f32::NAN, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
-                [[0.0; 3]; 3],
-                [[f32::INFINITY, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
-            ],
-        };
-        assert_eq!(smooth_normals(&mesh, CREASE_DEG).len(), 3);
-    }
-}

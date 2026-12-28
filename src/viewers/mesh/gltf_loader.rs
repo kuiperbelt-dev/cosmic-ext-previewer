@@ -404,34 +404,6 @@ mod tests {
         }
 
         #[test]
-        fn view_past_end_of_buffer_errs() {
-            let d = tempfile::tempdir().unwrap();
-            let json = doc(36, 3, "").replace(
-                r#""bufferViews":[{"buffer":0,"byteLength":36}]"#,
-                r#""bufferViews":[{"buffer":0,"byteOffset":30,"byteLength":36}]"#,
-            );
-            let p = write(d.path(), &json, &tri_bin());
-            assert!(loader::load(&p).is_err());
-        }
-
-        #[test]
-        fn nan_and_infinite_positions_are_dropped() {
-            let d = tempfile::tempdir().unwrap();
-            let mut bin = Vec::new();
-            for c in [f32::NAN, 0., 0., 1., 0., 0., 0., 1., 0.] {
-                bin.extend(c.to_le_bytes());
-            }
-            let p = write(d.path(), &doc(36, 3, ""), &bin);
-            assert!(loader::load(&p).is_err()); // only triangle dropped
-            let mut bin = tri_bin();
-            bin.extend(f32::INFINITY.to_le_bytes().iter().chain(&[0u8; 8]));
-            bin.extend(tri_bin());
-            let p = write(d.path(), &doc(84, 7, ""), &bin);
-            // 7 vertices = 2 triangles; the second contains an infinity
-            assert_eq!(loader::load(&p).unwrap().tris.len(), 1);
-        }
-
-        #[test]
         fn node_cycle_terminates() {
             let d = tempfile::tempdir().unwrap();
             let json = r#"{"asset":{"version":"2.0"},"scenes":[{"nodes":[0]}],

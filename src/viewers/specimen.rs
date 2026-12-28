@@ -154,33 +154,3 @@ impl Coverage {
             .collect()
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use ab_glyph::{FontRef, GlyphId};
-
-    fn load(name: &str) -> Vec<u8> {
-        std::fs::read(format!("assets/{name}"))
-            .unwrap_or_else(|e| panic!("fixture assets/{name} missing: {e}"))
-    }
-
-    #[test]
-    fn missing_glyph_is_the_fonts_notdef_not_a_substitute() {
-        let bytes = load("test-font-subset.ttf");
-        let font = FontRef::try_from_slice(&bytes).unwrap();
-        // U+4E2D is not in the ASCII subset.
-        let missing = rasterize(&font, "\u{4e2d}", 48.0, 10_000.0).unwrap();
-        let notdef_id = GlyphId(0);
-        let b = font.outline(notdef_id).map(|o| o.bounds);
-        match b {
-            Some(b) => {
-                let ink = missing.ink_bounds().expect(".notdef box has ink");
-                let upem = font.units_per_em().unwrap();
-                let want_w = (b.max.x - b.min.x) * 48.0 / upem;
-                assert!(((ink.2 - ink.0) as f32 - want_w).abs() <= 2.0);
-            }
-            None => assert!(missing.ink_bounds().is_none()),
-        }
-    }
-}

@@ -446,12 +446,13 @@ mod tests {
     #[test]
     fn a_row_with_two_hundred_thousand_columns_is_handled_fast() {
         let line = ",".repeat(200_000);
-        let text = format!("{line}\n{line}\n");
+        let text = format!("{line}\n{}", "x\n".repeat(MAX_ROWS + 37));
         let started = std::time::Instant::now();
         let t = parse(&text, false);
         assert!(started.elapsed() < std::time::Duration::from_secs(2));
         assert_eq!(t.rows[0].len(), MAX_COLS);
         assert_eq!(t.more_cols, 200_001 - MAX_COLS);
+        assert_eq!(t.more_rows, 37);
     }
 
     #[test]

@@ -424,6 +424,10 @@ mod tests {
         if let Ok(doc) = r {
             assert!(render(&doc, (10, 10)).is_ok());
         }
+        // Deep nesting is refused; parsed, it overflows the stack.
+        let (open, close) = ("<g>".repeat(20_000), "</g>".repeat(20_000));
+        let deep = format!(r#"<svg xmlns="http://www.w3.org/2000/svg">{open}{close}</svg>"#);
+        assert!(parse(deep.as_bytes()).is_err());
     }
 
     #[test]

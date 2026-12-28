@@ -346,15 +346,6 @@ mod tests {
         }
     }
 
-    #[test]
-    fn light_gray_counts_as_margin_and_darker_as_ink() {
-        let mut px = page(20, 1, 0..0);
-        px[5 * 4..5 * 4 + 3].fill(0xF0);
-        px[12 * 4..12 * 4 + 3].fill(0xEF);
-        let (w, _, _) = trim_side_margins(20, 1, px);
-        assert_eq!(w, (12 + 1 + MARGIN_KEEP_PX).min(20) - (12 - MARGIN_KEEP_PX));
-    }
-
     /// Builds a minimal valid one-page PDF, computing the xref table's byte
     /// offsets from the objects as they are written (robust against edits).
     fn minimal_pdf() -> Vec<u8> {

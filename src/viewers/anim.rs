@@ -141,6 +141,7 @@ mod tests {
 
     #[test]
     fn apng_plays_all_its_frames_in_order() {
+        assert!(loader_for("image/gif").is_some());
         let t = load_apng(&asset("test-anim.apng")).unwrap();
         assert_eq!(t.frames.len(), 3);
         let px = first_pixels(&t);

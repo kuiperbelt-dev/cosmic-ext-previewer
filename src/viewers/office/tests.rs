@@ -169,10 +169,12 @@ fn an_ods_repeat_bomb_stays_within_the_caps() {
     // Every cell of the sheet filled through repeats: calamine would expand
     // this to 100 million cells.
     let body = r#"<table:table table:name="Bomb"><table:table-row table:number-rows-repeated="1048576"><table:table-cell table:number-columns-repeated="16384" office:value-type="float" office:value="7"/></table:table-row></table:table>"#;
-    let (_d, p) = write("bomb.ods", &ods(body));
+    let rest = r#"<table:table table:name="E"/>"#.repeat(sheet::MAX_SHEETS + 2);
+    let (_d, p) = write("bomb.ods", &ods(&format!("{body}{rest}")));
     let start = Instant::now();
     let book = sheets(&p, ODS);
     assert!(start.elapsed().as_secs() < 2, "{:?}", start.elapsed());
+    assert_eq!(book.more_sheets, 3);
     let s = &book.sheets[0];
     assert_eq!(s.rows.len(), sheet::MAX_ROWS);
     assert!(s.rows.iter().all(|r| r.len() == sheet::MAX_COLS && r.iter().all(|c| c == "7")));

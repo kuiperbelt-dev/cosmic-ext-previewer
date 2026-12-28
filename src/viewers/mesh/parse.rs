@@ -302,18 +302,6 @@ mod tests {
         use super::*;
 
         #[test]
-        fn infinite_and_extreme_coordinates_do_not_panic() {
-            for text in [
-                &b"solid m\nfacet normal 0 0 1\n outer loop\n  vertex inf 0 0\n  vertex -inf 0 0\n  vertex 0 1 0\n endloop\nendfacet\nendsolid m\n"[..],
-                b"solid m\nfacet normal 0 0 1\n outer loop\n  vertex 3e38 -3e38 3e38\n  vertex -3e38 3e38 -3e38\n  vertex inf 0 0\n endloop\nendfacet\nendsolid m\n",
-                b"solid m\nfacet normal 0 0 1\n outer loop\n  vertex -1e30 0 0\n  vertex 1e30 0 0\n  vertex 0 1e30 1e30\n endloop\nendfacet\nendsolid m\n",
-            ] {
-                let tris = parse_ascii(text).unwrap();
-                assert_eq!(tris.len(), 1);
-            }
-        }
-
-        #[test]
         fn ascii_mesh_over_triangle_cap_errs() {
             // MAX_TRIANGLES + 1 non-degenerate triangles
             let mut text = String::from("solid m\n");

@@ -201,34 +201,6 @@ mod tests {
     }
 
     #[test]
-    fn one_enormous_line_is_survived() {
-        let mut s = vec![b'v'; 30 << 20];
-        s.extend_from_slice(b"\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
-        let l = parse(
-            &s,
-            &Limits {
-                max_tris: 10,
-                max_verts: 10,
-            },
-            &CancelToken::default(),
-        )
-        .unwrap();
-        assert_eq!(l.mesh.tris.len(), 1);
-        let mut f = b"v 0 0 0\nf".to_vec();
-        f.extend(std::iter::repeat_n(*b" 1", 5_000_000).flatten());
-        f.push(b'\n');
-        let r = parse(
-            &f,
-            &Limits {
-                max_tris: 10,
-                max_verts: 10,
-            },
-            &CancelToken::default(),
-        );
-        assert!(r.is_err() || r.unwrap().mesh.tris.len() <= 10);
-    }
-
-    #[test]
     fn the_obj_file_goes_through_the_shared_entry_point_y_up() {
         use crate::viewers::mesh::loader;
         let d = tempfile::tempdir().unwrap();

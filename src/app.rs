@@ -4336,4 +4336,19 @@ mod tests {
             other => panic!("expected info, got {}", active_name(&other)),
         }
     }
+
+    #[test]
+    fn a_small_spreadsheets_window_fits_its_table() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("costs.xlsx");
+        std::fs::write(&path, office::tests::sample_xlsx()).unwrap();
+        let mut active = choose(&path, &build_registry());
+        await_size(&mut active, &path);
+        let seen = Some(window_fit::memory::Seen {
+            monitor: cosmic::iced::Size::new(1920.0, 1080.0),
+            scale: 1.0,
+        });
+        let size = opening_size(&active, seen, true, Chrome::NONE);
+        assert!(size.width < 640.0, "{size:?}");
+    }
 }

@@ -242,11 +242,6 @@ impl Gui {
         );
     }
 
-    /// What the previewer has written to stderr so far.
-    pub fn log(&self) -> String {
-        std::fs::read_to_string(&self.stderr).unwrap_or_default()
-    }
-
     /// Scrolls the wheel down `clicks` times with the pointer at window
     /// coordinate (`x`, `y`).
     pub fn wheel_down(&mut self, x: u32, y: u32, clicks: u32) {
@@ -319,17 +314,6 @@ impl Gui {
             );
             std::thread::sleep(Duration::from_millis(50));
         }
-    }
-
-    /// Resizes the window from outside, as a user dragging its edge would.
-    pub fn resize_window(&mut self, width: u32, height: u32) {
-        let (w, h) = (width.to_string(), height.to_string());
-        run(
-            &self.xvfb.display,
-            "xdotool",
-            &["windowsize", "--sync", &self.window, &w, &h],
-        );
-        self.settle();
     }
 
     /// The window's current title.
