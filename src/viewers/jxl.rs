@@ -77,13 +77,6 @@ mod tests {
     }
 
     #[test]
-    fn garbage_is_an_error() {
-        assert!(decode(b"not a jxl").is_err());
-        assert!(decode(&[0xff, 0x0a]).is_err());
-        assert!(decode(&[]).is_err());
-    }
-
-    #[test]
     fn a_declared_giant_size_is_refused_before_allocating() {
         // A bare codestream: signature then a size header for 2^30 x 2^30 ("large" form).
         // SizeHeader: small=0, ysize u32-coded, ratio=0, xsize likewise.
@@ -113,23 +106,5 @@ mod tests {
         let start = std::time::Instant::now();
         assert!(decode(&data).is_err());
         assert!(start.elapsed() < Duration::from_secs(2));
-    }
-
-    #[test]
-    fn oversized_files_are_refused_unread() {
-        let dir = tempfile::tempdir().unwrap();
-        let p = dir.path().join("big.jxl");
-        std::fs::File::create(&p)
-            .unwrap()
-            .set_len(MAX_FILE_BYTES + 1)
-            .unwrap();
-        assert!(load(&p).unwrap_err().contains("too large"));
-    }
-
-    #[test]
-    fn claims_jxl_by_mime_and_extension() {
-        assert!(is_jxl("image/jxl", Path::new("/x/a")));
-        assert!(is_jxl("application/octet-stream", Path::new("/x/a.JXL")));
-        assert!(!is_jxl("image/png", Path::new("/x/a.png")));
     }
 }

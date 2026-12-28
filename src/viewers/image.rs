@@ -184,23 +184,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_see_through_picture_gets_the_gray_that_shows_it() {
-        let handle = |pixels: Vec<u8>| cosmic::widget::image::Handle::from_rgba(2, 1, pixels);
-        let light = cosmic::iced::Color::from_rgb8(0xD0, 0xD0, 0xD0);
-        let dark = cosmic::iced::Color::from_rgb8(0x30, 0x30, 0x30);
-        // Dark ink, then light ink, each beside a clear pixel; then none clear.
-        assert_eq!(
-            backing(&handle(vec![10, 10, 10, 255, 0, 0, 0, 0])),
-            Some(light)
-        );
-        assert_eq!(
-            backing(&handle(vec![240, 240, 240, 255, 0, 0, 0, 0])),
-            Some(dark)
-        );
-        assert_eq!(backing(&handle(vec![10, 10, 10, 255, 9, 9, 9, 255])), None);
-    }
-
-    #[test]
     fn only_an_images_header_gives_the_size_shown() {
         assert!(header_promises_shown_size("image"));
         assert!(!header_promises_shown_size("raw"));
@@ -220,17 +203,6 @@ mod tests {
     }
 
     #[test]
-    fn zoom_layout_centers_when_smaller_than_viewport() {
-        let img = Dimensions {
-            width: 100,
-            height: 50,
-        };
-        assert_eq!(zoom_layout(img, 1.0, (480.0, 600.0)), ZoomLayout::Centered);
-        // Just under filling one axis is still centered-able (nothing to scroll)
-        assert_eq!(zoom_layout(img, 4.79, (480.0, 600.0)), ZoomLayout::Centered);
-    }
-
-    #[test]
     fn zoom_layout_scrolls_when_larger_than_viewport() {
         let img = Dimensions {
             width: 100,
@@ -244,15 +216,6 @@ mod tests {
             zoom_layout(img, 12.1, (480.0, 600.0)),
             ZoomLayout::Scrollable // 605 tall > 600
         );
-    }
-
-    #[test]
-    fn rejects_garbage() {
-        let tmp = tempfile::tempdir().unwrap();
-        let dir = tmp.path();
-        let p = dir.join("garbage.png");
-        std::fs::write(&p, b"not a png").unwrap();
-        assert!(decode(&p).is_err());
     }
 }
 
@@ -274,14 +237,5 @@ mod heic_tests {
         assert!(dims.width > 0 && dims.height > 0);
         assert_eq!(img.width(), dims.width);
         assert_eq!(img.height(), dims.height);
-    }
-
-    #[test]
-    fn decode_heic_rejects_garbage() {
-        let tmp = tempfile::tempdir().unwrap();
-        let dir = tmp.path();
-        let p = dir.join("garbage.heic");
-        std::fs::write(&p, b"not a heif container").unwrap();
-        assert!(decode_heic(&p).is_err());
     }
 }

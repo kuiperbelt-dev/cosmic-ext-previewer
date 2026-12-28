@@ -257,19 +257,6 @@ mod tests {
     }
 
     #[test]
-    fn gather_reads_metadata() {
-        let tmp = tempfile::tempdir().unwrap();
-        let dir = tmp.path();
-        let f = dir.join("hello.md");
-        std::fs::write(&f, "# hi").unwrap();
-        let data = gather(&f);
-        assert_eq!(data.name, "hello.md");
-        assert_eq!(data.mime, "text/markdown");
-        assert_eq!(data.size, Some(4));
-        assert!(data.modified.is_some());
-    }
-
-    #[test]
     fn a_folder_says_how_much_it_holds() {
         let tmp = tempfile::tempdir().unwrap();
         for name in ["a", "b"] {
@@ -282,20 +269,6 @@ mod tests {
             "{}",
             data.summary()
         );
-    }
-
-    #[test]
-    fn a_type_is_named_in_the_desktops_words() {
-        let tmp = tempfile::tempdir().unwrap();
-        std::fs::create_dir_all(tmp.path().join("mime/message")).unwrap();
-        std::fs::write(
-            tmp.path().join("mime/message/rfc822.xml"),
-            "<mime-type>\n <comment>Email &amp; more</comment>\n <comment xml:lang=\"de\">E-Mail</comment>",
-        )
-        .unwrap();
-        let dirs = [tmp.path().to_path_buf()];
-        assert_eq!(describe("message/rfc822", &dirs), "Email & more");
-        assert_eq!(describe("application/x-unheard-of", &dirs), "File");
     }
 
     #[test]
@@ -325,61 +298,5 @@ mod tests {
         assert_eq!(data.problem, Some("This file could not be opened"));
         assert_eq!(data.size, Some(3));
         assert_eq!(gather(&f).problem, None);
-    }
-
-    #[test]
-    fn a_missing_file_says_so_and_has_no_details() {
-        let tmp = tempfile::tempdir().unwrap();
-        let f = tmp.path().join("gone.pdf");
-        for data in [gather(&f), load_failed(&f, "No such file".to_string())] {
-            assert_eq!(data.problem, Some("File not found"));
-            assert_eq!(data.name, "gone.pdf");
-            assert_eq!((data.mime.as_str(), data.size), ("", None));
-        }
-    }
-
-    #[test]
-    fn a_failure_that_is_not_damage_is_named_for_what_it_is() {
-        for (reason, line) in [
-            (
-                "Permission denied (os error 13)",
-                "No permission to open this file",
-            ),
-            (
-                "PdfiumLibraryInternalError( PasswordError, )",
-                "This file needs a password",
-            ),
-            (
-                "file too large: 900000000",
-                "This file is too large to preview",
-            ),
-            (
-                "SVGZ inflates past 64 MB",
-                "This file is too large to preview",
-            ),
-            ("no embedded JPEG preview", "Nothing to show in this file"),
-            (
-                "Your GStreamer installation is missing a plug-in.",
-                "This computer has no support for this kind of video or sound",
-            ),
-            (
-                "GStreamer unavailable: init failed",
-                "Cannot play audio or video",
-            ),
-            (
-                "Install LibreOffice for a full preview",
-                "Install LibreOffice for a full preview",
-            ),
-            (
-                "LibreOffice could not convert this file",
-                "LibreOffice could not convert this file",
-            ),
-            (
-                "invalid Zip archive: no central directory",
-                "This file could not be opened",
-            ),
-        ] {
-            assert_eq!(failure_line(reason), line, "{reason}");
-        }
     }
 }

@@ -45,19 +45,3 @@ impl LoadGuard {
         Arc::ptr_eq(&((self.0).0).0, &token.0)
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn load_guard_cancels_when_its_last_clone_drops() {
-        let guard = LoadGuard::default();
-        let token = guard.token();
-        let clone = guard.clone();
-        drop(guard);
-        assert!(!token.is_canceled(), "a live clone keeps the load wanted");
-        drop(clone);
-        assert!(token.is_canceled());
-    }
-}

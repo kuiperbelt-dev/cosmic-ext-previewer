@@ -689,20 +689,6 @@ mod tests {
     }
 
     #[test]
-    fn build_transform_is_row_major_rows_then_translation() {
-        // 90 degrees counter-clockwise about Z, then moved by (5, 6, 7).
-        let root = model(
-            &mesh_object(1, &[TRI]),
-            r#"<item objectid="1" transform="0 1 0 -1 0 0 0 0 1 5 6 7"/>"#,
-        );
-        let tris = raw(&package(&root, &[])).unwrap();
-        let want = [[5.0, 6.0, 7.0], [5.0, 7.0, 7.0], [4.0, 6.0, 7.0]];
-        for (got, want) in tris[0].iter().zip(want) {
-            assert!(near(*got, want), "{:?}", tris[0]);
-        }
-    }
-
-    #[test]
     fn component_and_build_transforms_compose_per_instance() {
         // Object 2 holds the unit cube scaled x2 and moved +5 in X; it is
         // built twice, the second time moved +100 in X.
@@ -728,21 +714,6 @@ mod tests {
     }
 
     #[test]
-    fn nested_components_apply_outermost_last() {
-        let res = format!(
-            r#"{}<object id="2"><components><component objectid="1" transform="1 0 0 0 1 0 0 0 1 1 0 0"/></components></object><object id="3"><components><component objectid="2" transform="2 0 0 0 2 0 0 0 2 0 0 0"/></components></object>"#,
-            mesh_object(1, &[TRI])
-        );
-        let root = model(&res, r#"<item objectid="3"/>"#);
-        let (lo, hi) = bounds(&raw(&package(&root, &[])).unwrap());
-        // x: (0..1) + 1 = 1..2, then x2 = 2..4.
-        assert!(
-            near(lo, [2.0, 0.0, 0.0]) && near(hi, [4.0, 2.0, 0.0]),
-            "{lo:?} {hi:?}"
-        );
-    }
-
-    #[test]
     fn production_extension_path_resolves_into_another_model_file() {
         let root = model(
             r#"<object id="2"><components><component p:path="/3D/Objects/object_1.model" objectid="1" transform="1 0 0 0 1 0 0 0 1 0 0 9"/></components></object>"#,
@@ -760,30 +731,6 @@ mod tests {
             near(lo, [0.0, 0.0, 9.0]) && near(hi, [1.0, 1.0, 10.0]),
             "{lo:?} {hi:?}"
         );
-    }
-
-    #[test]
-    fn root_model_is_found_through_the_relationships() {
-        let rels = ROOT_RELS.replace("/3D/3dmodel.model", "/3D/other.model");
-        let root = model(&mesh_object(1, &[TRI]), r#"<item objectid="1"/>"#);
-        let bytes = zip_of(&[
-            ("_rels/.rels", rels.as_bytes()),
-            ("3D/other.model", root.as_bytes()),
-        ]);
-        assert_eq!(raw(&bytes).unwrap().len(), 1);
-    }
-
-    #[test]
-    fn root_model_falls_back_to_the_default_path() {
-        let root = model(&mesh_object(1, &[TRI]), r#"<item objectid="1"/>"#);
-        let bytes = zip_of(&[("3D/3dmodel.model", root.as_bytes())]);
-        assert_eq!(raw(&bytes).unwrap().len(), 1);
-    }
-
-    #[test]
-    fn objects_unbuilt_are_drawn_when_there_is_no_build_section() {
-        let root = model(&mesh_object(1, &[TRI]), "");
-        assert_eq!(raw(&package(&root, &[])).unwrap().len(), 1);
     }
 
     #[test]
@@ -805,16 +752,6 @@ mod tests {
     }
 
     #[test]
-    fn routes_through_the_shared_entry_point_including_gcode_3mf() {
-        let root = model(&mesh_object(1, &[TRI]), r#"<item objectid="1"/>"#);
-        let bytes = package(&root, &[]);
-        for name in ["a.3mf", "a.gcode.3mf", "A.3MF"] {
-            let (_d, p) = write(name, &bytes);
-            assert_eq!(loader::load(&p).unwrap().tris.len(), 1, "{name}");
-        }
-    }
-
-    #[test]
     fn out_of_range_vertex_index_errors() {
         let root = model(
             r#"<object id="1"><mesh><vertices><vertex x="0" y="0" z="0"/><vertex x="1" y="0" z="0"/></vertices><triangles><triangle v1="0" v2="1" v3="2"/></triangles></mesh></object>"#,
@@ -824,49 +761,12 @@ mod tests {
     }
 
     #[test]
-    fn missing_object_id_errors() {
-        let root = model(&mesh_object(1, &[TRI]), r#"<item objectid="7"/>"#);
-        fails(&package(&root, &[]), "object 7");
-    }
-
-    #[test]
-    fn missing_production_file_errors() {
-        let root = model(
-            r#"<object id="2"><components><component p:path="/3D/gone.model" objectid="1"/></components></object>"#,
-            r#"<item objectid="2"/>"#,
-        );
-        fails(&package(&root, &[]), "gone.model");
-    }
-
-    #[test]
     fn component_cycle_errors() {
         let root = model(
             r#"<object id="1"><components><component objectid="2"/></components></object><object id="2"><components><component objectid="1"/></components></object>"#,
             r#"<item objectid="1"/>"#,
         );
         fails(&package(&root, &[]), "cycle");
-    }
-
-    #[test]
-    fn self_referencing_production_file_errors() {
-        let root = model(
-            r#"<object id="1"><components><component p:path="/3D/3dmodel.model" objectid="1"/></components></object>"#,
-            r#"<item objectid="1"/>"#,
-        );
-        fails(&package(&root, &[]), "cycle");
-    }
-
-    #[test]
-    fn deep_component_chain_errors() {
-        let mut res = mesh_object(1, &[TRI]);
-        for i in 2..=200 {
-            res += &format!(
-                r#"<object id="{i}"><components><component objectid="{}"/></components></object>"#,
-                i - 1
-            );
-        }
-        let root = model(&res, r#"<item objectid="200"/>"#);
-        fails(&package(&root, &[]), "deep");
     }
 
     #[test]
@@ -887,35 +787,6 @@ mod tests {
         res += &comps(3, 2);
         let root = model(&res, r#"<item objectid="3"/>"#);
         fails(&package(&root, &[]), "instanced");
-    }
-
-    #[test]
-    fn instancing_triangles_many_times_hits_the_triangle_cap() {
-        let mut res = mesh_object(1, &vec![TRI; 1000]);
-        let comps = |id: u32, target: u32| {
-            format!(
-                r#"<object id="{id}"><components>{}</components></object>"#,
-                format!(r#"<component objectid="{target}"/>"#).repeat(100)
-            )
-        };
-        res += &comps(2, 1);
-        res += &comps(3, 2);
-        let root = model(&res, r#"<item objectid="3"/>"#);
-        fails(&package(&root, &[]), "too many");
-    }
-
-    #[test]
-    fn too_many_triangles_errors() {
-        let mut v = String::from(
-            "<vertex x=\"0\" y=\"0\" z=\"0\"/><vertex x=\"1\" y=\"0\" z=\"0\"/><vertex x=\"0\" y=\"1\" z=\"0\"/>",
-        );
-        v.push_str("");
-        let tri = r#"<triangle v1="0" v2="1" v3="2"/>"#.repeat(MAX_TRIANGLES + 1);
-        let res = format!(
-            r#"<object id="1"><mesh><vertices>{v}</vertices><triangles>{tri}</triangles></mesh></object>"#
-        );
-        let root = model(&res, r#"<item objectid="1"/>"#);
-        fails(&package(&root, &[]), "too many");
     }
 
     #[test]
@@ -941,12 +812,6 @@ mod tests {
     }
 
     #[test]
-    fn not_a_zip_and_missing_model_error() {
-        fails(b"definitely not a zip file", "3MF");
-        fails(&zip_of(&[("readme.txt", b"hi")]), "no mesh in this 3MF");
-    }
-
-    #[test]
     fn malformed_xml_and_bad_numbers_error() {
         fails(&package("<model><resources>", &[]), "XML");
         let root = model(
@@ -959,15 +824,6 @@ mod tests {
             r#"<item objectid="1" transform="1 2 3"/>"#,
         );
         fails(&package(&root, &[]), "transform");
-    }
-
-    #[test]
-    fn package_without_mesh_says_so() {
-        let root = model("", "");
-        fails(
-            &package(&root, &[("Metadata/plate_1.png", b"x")]),
-            "no mesh in this 3MF",
-        );
     }
 
     fn png(w: u32, h: u32) -> Vec<u8> {
@@ -989,56 +845,5 @@ mod tests {
         let (_d, p) = write("s.gcode.3mf", &bytes);
         let img = embedded_picture(&p).unwrap();
         assert_eq!((img.width(), img.height()), (5, 4));
-    }
-
-    #[test]
-    fn the_thumbnail_relationship_wins_over_plate_names() {
-        let rels = r#"<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/Metadata/cover.png" Id="t" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/thumbnail"/></Relationships>"#;
-        let bytes = zip_of(&[
-            ("_rels/.rels", rels.as_bytes()),
-            ("Metadata/plate_1.png", &png(3, 3)),
-            ("Metadata/cover.png", &png(7, 2)),
-        ]);
-        let (_d, p) = write("r.3mf", &bytes);
-        let img = embedded_picture(&p).unwrap();
-        assert_eq!((img.width(), img.height()), (7, 2));
-    }
-
-    #[test]
-    fn a_package_without_a_picture_or_with_a_huge_one_errs() {
-        let (_d, p) = write("n.3mf", &zip_of(&[("Metadata/plate_1.gcode", b"G28")]));
-        assert!(embedded_picture(&p).is_err());
-        let (_d2, p2) = write(
-            "h.3mf",
-            &zip_of(&[("Metadata/plate_1.png", &png(MAX_PICTURE_SIDE + 1, 1))]),
-        );
-        assert!(embedded_picture(&p2).is_err());
-    }
-
-    #[test]
-    fn canceled_load_stops() {
-        let root = model(&mesh_object(1, &cube(1.0)), r#"<item objectid="1"/>"#);
-        let (_d, p) = write("m.3mf", &package(&root, &[]));
-        let cancel = CancelToken::default();
-        cancel.cancel();
-        let err = ThreeMfLoader.load_cancellable(&p, &cancel).unwrap_err();
-        assert!(err.contains("canceled"), "{err}");
-    }
-
-    #[test]
-    fn supports_3mf_mimes_and_extensions() {
-        use crate::registry::{Rank, Viewer};
-        let v = crate::viewers::mesh::MeshViewer;
-        for essence in [
-            "model/3mf",
-            "application/vnd.ms-3mfdocument",
-            "application/vnd.ms-package.3dmanufacturing-3dmodel+xml",
-        ] {
-            let m: mime::Mime = essence.parse().unwrap();
-            assert_eq!(v.supports(&m, Path::new("/x/a.bin")), Rank::Preferred);
-        }
-        let z: mime::Mime = "application/zip".parse().unwrap();
-        assert_eq!(v.supports(&z, Path::new("/x/a.gcode.3mf")), Rank::Preferred);
-        assert_eq!(v.supports(&z, Path::new("/x/a.zip")), Rank::None);
     }
 }

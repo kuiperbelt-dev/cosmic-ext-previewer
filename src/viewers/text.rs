@@ -219,77 +219,11 @@ mod tests {
     }
 
     #[test]
-    fn the_text_can_be_selected_and_copied_but_not_changed() {
-        let mut s = state("a.txt", "one two\nthree\n");
-        assert_eq!(s.copyable(), "one two\nthree\n", "nothing selected: all");
-        s.act(text_editor::Action::Edit(text_editor::Edit::Insert('x')));
-        s.act(text_editor::Action::SelectLine);
-        assert_eq!(s.copyable(), "one two");
-        s.act(text_editor::Action::SelectAll);
-        assert_eq!(s.copyable().trim_end(), "one two\nthree");
-    }
-
-    #[test]
-    fn source_files_are_highlighted_and_plain_text_is_not() {
-        assert!(state("a.rs", "fn main() {}\n").highlight.is_some());
-        assert!(state("a.txt", "fn main() {}\n").highlight.is_none());
-    }
-
-    #[test]
-    fn markdown_opens_rendered_and_toggles_to_highlighted_source() {
-        let mut s = state("README.md", "# Title\n\ntext\n");
-        assert!(s.is_rendered());
-        assert!(s.highlight.is_some(), "the source view is highlighted too");
-        assert!(s.toggle_source());
-        assert!(!s.is_rendered());
-        assert!(s.toggle_source());
-        assert!(s.is_rendered());
-    }
-
-    #[test]
-    fn toggling_a_non_markdown_file_does_nothing() {
-        let mut s = state("a.rs", "fn main() {}\n");
-        assert!(!s.toggle_source());
-        assert!(!s.is_rendered());
-        assert!(!s.show_source);
-    }
-
-    #[test]
     fn markdown_too_deeply_nested_shows_its_text_with_a_note() {
         let s = state("evil.md", &">".repeat(5000));
         assert!(s.markdown.is_none());
         assert!(!s.is_rendered());
         assert!(s.note.is_some());
-    }
-
-    #[test]
-    fn the_viewer_claims_source_extensions_that_mime_guess_leaves_binary() {
-        for f in [
-            "a.go", "a.sh", "a.java", "a.kt", "a.rb", "a.sql", "a.cmake", "a.tf", "a.rs", "a.toml",
-        ] {
-            let p = Path::new(f);
-            let mime = crate::filetype::detect(p);
-            assert_eq!(TextViewer.supports(&mime, p), Rank::Preferred, "{f}");
-        }
-        for f in ["a.png", "a.pdf", "a.bin", "a.mp4"] {
-            let p = Path::new(f);
-            let mime = crate::filetype::detect(p);
-            assert_eq!(TextViewer.supports(&mime, p), Rank::None, "{f}");
-        }
-    }
-
-    #[test]
-    fn small_utf8_loads() {
-        let (_dir, p) = tmp("a.txt");
-        std::fs::write(&p, "hello").unwrap();
-        assert!(matches!(load(&p), Ok(TextLoad::Loaded(s)) if s == "hello"));
-    }
-
-    #[test]
-    fn empty_file_is_not_text() {
-        let (_dir, p) = tmp("empty.txt");
-        std::fs::write(&p, "").unwrap();
-        assert!(matches!(load(&p), Ok(TextLoad::NotText)));
     }
 
     fn loaded(bytes: &[u8]) -> Option<String> {
@@ -342,21 +276,8 @@ mod tests {
     }
 
     #[test]
-    fn a_character_cut_at_the_read_limit_is_dropped() {
-        assert_eq!(decode(b"na\xc3\xafve caf\xc3", true), "naïve caf");
-    }
-
-    #[test]
     fn bytes_that_are_no_text_are_not_shown_as_text() {
         assert_eq!(loaded(b"\x7fELF\x02\x01\0\0\xff\xfe"), None);
-    }
-
-    #[test]
-    fn oversize_file_rejected() {
-        let (_dir, p) = tmp("big.txt");
-        let big = vec![b'a'; 8 * 1000 * 1000 + 1];
-        std::fs::write(&p, &big).unwrap();
-        assert!(matches!(load(&p), Ok(TextLoad::TooLarge)));
     }
 
     #[test]

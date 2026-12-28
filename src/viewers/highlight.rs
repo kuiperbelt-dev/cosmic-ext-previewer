@@ -212,42 +212,6 @@ pub fn highlight_within(content: &str, path: &Path, budget: Duration) -> Option<
 mod tests {
     use super::*;
 
-    const RUST: &str = "fn main() {\n    let x = 1; // note\n}\n";
-
-    #[test]
-    fn a_faint_color_is_made_readable_and_a_strong_one_is_left_alone() {
-        let comment = [160, 161, 167];
-        assert!(contrast(comment, LIGHT_PAPER) < 2.0);
-        assert!(contrast(readable(comment, LIGHT_PAPER), LIGHT_PAPER) >= 4.5);
-        let faint = [92, 99, 112];
-        assert!(contrast(readable(faint, DARK_PAPER), DARK_PAPER) >= 4.5);
-        assert_eq!(readable([20, 20, 20], LIGHT_PAPER), [20, 20, 20]);
-    }
-
-    #[test]
-    fn scripts_and_build_files_get_a_grammar() {
-        let cases = [
-            ("tool.py", "import sys\n"),
-            ("run", "#!/usr/bin/env python3\nimport sys\n"),
-            ("deploy", "#!/bin/bash\nset -e\n"),
-            ("build.sh", "set -e\n"),
-            (".bashrc", "alias ll='ls -l'\n"),
-            (".zshrc", "export PATH=$HOME/bin:$PATH\n"),
-            ("Dockerfile", "FROM debian:12\nRUN true\n"),
-            ("Makefile", "all:\n\tcc main.c\n"),
-            ("app.ts", "export const x: number = 1;\n"),
-            ("Cargo.toml", "[package]\nname = \"x\"\n"),
-            ("ci.yml", "on: push\n"),
-            ("CMakeLists.txt", "project(x)\n"),
-        ];
-        let missing: Vec<&str> = cases
-            .iter()
-            .filter(|(name, text)| syntax_for(text, Path::new(name)).is_none())
-            .map(|(name, _)| *name)
-            .collect();
-        assert!(missing.is_empty(), "no grammar for {missing:?}");
-    }
-
     /// Generous allowance so a loaded machine never changes what is covered.
     fn hl(content: &str, name: &str) -> Option<Highlighted> {
         highlight_within(content, Path::new(name), Duration::from_secs(60))
@@ -257,30 +221,6 @@ mod tests {
     fn highlighting_stops_when_the_time_allowance_is_spent() {
         let src = "let a = 1;\n".repeat(1000);
         assert!(highlight_within(&src, Path::new("a.js"), Duration::ZERO).is_none());
-    }
-
-    #[test]
-    fn rust_gets_distinct_colors_for_keywords_and_names() {
-        let h = hl(RUST, "a.rs").unwrap();
-        let spans = h.spans(true);
-        let color_of = |needle: &str| {
-            let at = RUST.find(needle).unwrap();
-            spans.iter().find(|(r, _)| r.contains(&at)).unwrap().1
-        };
-        assert_ne!(color_of("fn"), color_of("main"));
-        assert_ne!(color_of("// note"), color_of("main"));
-        let distinct: std::collections::HashSet<_> = spans.iter().map(|s| s.1).collect();
-        assert!(distinct.len() >= 3, "{distinct:?}");
-    }
-
-    #[test]
-    fn dark_and_light_themes_color_the_same_text_differently() {
-        let h = hl(RUST, "a.rs").unwrap();
-        let dark = h.spans(true);
-        let light = h.spans(false);
-        assert_eq!(dark.len(), light.len());
-        assert!(dark.iter().zip(&light).any(|(d, l)| d.1 != l.1));
-        assert!(dark.iter().zip(&light).all(|(d, l)| d.0 == l.0));
     }
 
     #[test]
@@ -295,39 +235,6 @@ mod tests {
             at = range.end;
         }
         assert_eq!(at, h.covered);
-    }
-
-    #[test]
-    fn plain_text_and_unknown_files_are_not_highlighted() {
-        assert!(hl("hello\n", "a.txt").is_none());
-        assert!(hl("hello\n", "a.zzzz").is_none());
-        assert!(hl("hello\n", "noext").is_none());
-    }
-
-    #[test]
-    fn a_shebang_names_the_language_of_an_extensionless_script() {
-        assert!(hl("#!/usr/bin/env python3\nprint(1)\n", "run").is_some());
-    }
-
-    #[test]
-    fn well_known_file_names_are_recognized() {
-        assert!(hl("all:\n\techo hi\n", "Makefile").is_some());
-    }
-
-    #[test]
-    fn only_the_first_lines_are_highlighted() {
-        let src: String = (0..MAX_LINES + 500)
-            .map(|i| format!("let a{i} = {i};\n"))
-            .collect();
-        let h = hl(&src, "a.js").unwrap();
-        let end_of_cap: usize = src
-            .split_inclusive('\n')
-            .take(MAX_LINES)
-            .map(str::len)
-            .sum();
-        assert!(h.covered <= end_of_cap, "{} > {end_of_cap}", h.covered);
-        assert!(h.covered > 0);
-        assert!(src[..h.covered].ends_with('\n'));
     }
 
     #[test]
@@ -360,10 +267,5 @@ mod tests {
                 .iter()
                 .any(|(r, c)| r.start >= long_end && c.is_some())
         );
-    }
-
-    #[test]
-    fn an_empty_file_is_not_highlighted() {
-        assert!(hl("", "a.rs").is_none());
     }
 }

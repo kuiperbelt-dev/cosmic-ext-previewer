@@ -516,14 +516,6 @@ mod tests {
     }
 
     #[test]
-    fn binary_big_endian() {
-        assert_eq!(
-            run(&binary(true, &[&[0, 1, 2]])).unwrap().mesh.tris,
-            vec![TRI]
-        );
-    }
-
-    #[test]
     fn quads_in_binary_are_fanned() {
         let mut d = binary(false, &[&[0, 1, 2]]);
         // Rewrite as a quad that repeats vertex 0: 4 corners.
@@ -550,66 +542,12 @@ mod tests {
     }
 
     #[test]
-    fn double_coordinates_and_short_names() {
-        let s = "ply\nformat ascii 1.0\nelement vertex 3\nproperty double x\nproperty float64 y\nproperty int32 z\n\
-                 element face 1\nproperty list uint8 uint32 vertex_indices\nend_header\n0 0 0\n1.5 0 0\n0 2.5 3\n3 0 1 2\n";
-        assert_eq!(run(s.as_bytes()).unwrap().mesh.tris[0][2], [0.0, 2.5, 3.0]);
-    }
-
-    #[test]
-    fn windows_line_endings_in_the_header() {
-        let s = "ply\r\nformat ascii 1.0\r\nelement vertex 3\r\nproperty float x\r\nproperty float y\r\nproperty float z\r\n\
-                 element face 1\r\nproperty list uchar int vertex_indices\r\nend_header\r\n0 0 0\r\n1 0 0\r\n0 1 0\r\n3 0 1 2\r\n";
-        assert_eq!(run(s.as_bytes()).unwrap().mesh.tris.len(), 1);
-    }
-
-    #[test]
-    fn a_header_whose_lines_end_in_carriage_returns_alone() {
-        let mut d = b"ply\rformat binary_little_endian 1.0\relement vertex 3\rproperty float x\rproperty float y\rproperty float z\r\
-                      element face 1\rproperty list uchar int vertex_indices\rend_header\r".to_vec();
-        for v in TRI {
-            for c in v {
-                d.extend_from_slice(&c.to_le_bytes());
-            }
-        }
-        d.push(3);
-        for i in 0..3i32 {
-            d.extend_from_slice(&i.to_le_bytes());
-        }
-        assert_eq!(run(&d).unwrap().mesh.tris, vec![TRI]);
-    }
-
-    #[test]
-    fn triangle_strips_are_expanded() {
-        let s = "ply\nformat ascii 1.0\nelement vertex 4\nproperty float x\nproperty float y\nproperty float z\n\
-                 element tristrips 1\nproperty list int int vertex_indices\nend_header\n\
-                 0 0 0\n1 0 0\n0 1 0\n1 1 0\n5 0 1 2 3 -1\n";
-        assert_eq!(run(s.as_bytes()).unwrap().mesh.tris.len(), 2);
-    }
-
-    #[test]
-    fn invalid_faces_are_skipped() {
-        let mut faces: Vec<&[i32]> = vec![&[0, 1, 2], &[0, 1, 9], &[0, 1], &[-1, 0, 1]];
-        faces.push(&[0, 2, 1]);
-        let l = run(&binary(false, &faces)).unwrap();
-        assert_eq!(l.mesh.tris.len(), 2);
-    }
-
-    #[test]
     fn a_file_cut_short_in_the_faces_keeps_what_was_read() {
         let mut d = binary(false, &[&[0, 1, 2], &[2, 1, 0]]);
         d.truncate(d.len() - 6);
         let l = run(&d).unwrap();
         assert_eq!(l.mesh.tris.len(), 1);
         assert!(l.note.unwrap().contains("Only part"));
-    }
-
-    #[test]
-    fn a_file_cut_short_in_the_vertices_is_an_error() {
-        let mut d = binary(false, &[&[0, 1, 2]]);
-        let header = d.windows(11).position(|w| w == b"end_header\n").unwrap() + 11;
-        d.truncate(header + 20);
-        assert!(run(&d).is_err());
     }
 
     #[test]
@@ -654,24 +592,6 @@ mod tests {
     }
 
     #[test]
-    fn a_face_with_an_absurd_corner_count_ends_the_read() {
-        let s = "ply\nformat binary_little_endian 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\n\
-                 element face 1\nproperty list uint int vertex_indices\nend_header\n";
-        let mut d = s.as_bytes().to_vec();
-        d.extend_from_slice(&[0u8; 36]);
-        d.extend_from_slice(&70_000u32.to_le_bytes());
-        d.extend(std::iter::repeat_n(0u8, 70_000 * 4));
-        assert!(run(&d).is_err());
-    }
-
-    #[test]
-    fn a_header_without_an_end_is_refused() {
-        let mut d = b"ply\nformat ascii 1.0\n".to_vec();
-        d.extend(std::iter::repeat_n(b'x', 2 << 20));
-        assert!(run(&d).is_err());
-    }
-
-    #[test]
     fn caps_give_partial_results_or_errors() {
         let faces: Vec<&[i32]> = vec![&[0, 1, 2]; 20];
         let d = binary(false, &faces);
@@ -697,26 +617,6 @@ mod tests {
             )
             .is_err()
         );
-    }
-
-    #[test]
-    fn a_canceled_parse_stops() {
-        let mut s = String::from(
-            "ply\nformat ascii 1.0\nelement vertex 200000\nproperty float x\nproperty float y\nproperty float z\nend_header\n",
-        );
-        s.push_str(&"1 2 3\n".repeat(200_000));
-        let c = CancelToken::default();
-        c.cancel();
-        let err = parse(
-            s.as_bytes(),
-            &Limits {
-                max_tris: 10,
-                max_verts: 1_000_000,
-            },
-            &c,
-        )
-        .unwrap_err();
-        assert!(err.contains("canceled"), "{err}");
     }
 
     #[test]

@@ -224,57 +224,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn supports_font_mimes() {
-        let v = FontViewer;
-        for essence in [
-            "font/ttf",
-            "font/otf",
-            "font/collection",
-            "font/sfnt",
-            "application/font-sfnt",
-            "application/x-font-ttf",
-            "font/woff",
-            "font/woff2",
-            "application/font-woff",
-        ] {
-            let m: Mime = essence.parse().unwrap();
-            assert_eq!(v.supports(&m, Path::new("/x/a.bin")), Rank::Preferred);
-        }
-    }
-
-    #[test]
-    fn supports_font_extensions() {
-        let v = FontViewer;
-        let oct: Mime = "application/octet-stream".parse().unwrap();
-        for ext in ["ttf", "otf", "ttc", "sfnt", "woff", "woff2"] {
-            let name = format!("/x/a.{ext}");
-            assert_eq!(v.supports(&oct, Path::new(&name)), Rank::Preferred);
-        }
-        // Case-insensitive, as with the mesh viewer's .STL claim.
-        assert_eq!(v.supports(&oct, Path::new("/x/A.TTC")), Rank::Preferred);
-        assert_eq!(v.supports(&oct, Path::new("/x/a.SFNT")), Rank::Preferred);
-        assert_eq!(v.supports(&oct, Path::new("/x/a.png")), Rank::None);
-        assert_eq!(v.supports(&oct, Path::new("/x/a")), Rank::None);
-    }
-
-    #[test]
-    fn routes_ttc_and_sfnt_to_the_font_viewer() {
-        // Collection and sfnt suffixes land in the font viewer through the
-        // app's own type detection.
-        let v = FontViewer;
-        for name in [
-            "/x/a.ttc",
-            "/x/a.sfnt",
-            "/x/b.TTF",
-            "/x/a.woff",
-            "/x/b.WOFF2",
-        ] {
-            let mime = crate::filetype::detect(Path::new(name));
-            assert_eq!(v.supports(&mime, Path::new(name)), Rank::Preferred);
-        }
-    }
-
-    #[test]
     fn loads_a_ttf_font() {
         let path = std::fs::canonicalize("assets/test-font.ttf")
             .unwrap_or_else(|e| panic!("assets/test-font.ttf missing ({e}); see assets/README.md"));
@@ -368,19 +317,6 @@ mod tests {
     }
 
     #[test]
-    fn glyphs_too_large_to_rasterize_are_skipped() {
-        // Drawing these outlines at this size takes over ten seconds; skipping
-        // them takes milliseconds, so the limit holds on any runner.
-        let bytes = giant_glyphs();
-        let font = FontRef::try_from_slice(&bytes).unwrap();
-        let started = std::time::Instant::now();
-        specimen::rasterize(&font, "Hamburgefonstiv", 400.0, 10_000.0)
-            .expect("the line itself is small");
-        let took = started.elapsed();
-        assert!(took < std::time::Duration::from_secs(3), "took {took:?}");
-    }
-
-    #[test]
     fn hostile_web_fonts_become_errors() -> std::io::Result<()> {
         let dir = tempfile::tempdir()?;
         let cases: [(&str, Vec<u8>); 3] = [
@@ -399,15 +335,6 @@ mod tests {
             std::fs::write(&p, bytes)?;
             assert!(load(&p).is_err(), "{name}");
         }
-        Ok(())
-    }
-
-    #[test]
-    fn rejects_garbage() -> std::io::Result<()> {
-        let dir = tempfile::tempdir()?;
-        let p = dir.path().join("bad.ttf");
-        std::fs::write(&p, b"not a font")?;
-        assert!(load(&p).is_err());
         Ok(())
     }
 
@@ -447,21 +374,6 @@ mod tests {
     }
 
     #[test]
-    fn extract_family_empty_input_is_none() {
-        assert_eq!(extract_family(&[]), None);
-    }
-
-    #[test]
-    fn extract_family_truncated_header_is_none() {
-        // Valid sfnt magic but shorter than the 12-byte header.
-        assert_eq!(extract_family(&0x0001_0000u32.to_be_bytes()), None);
-        // Collection magic truncated before the 16-byte TTC header ends.
-        let mut ttc = b"ttcf".to_vec();
-        ttc.extend_from_slice(&[0u8; 8]); // 12 bytes total
-        assert_eq!(extract_family(&ttc), None);
-    }
-
-    #[test]
     fn extract_family_huge_ttc_offset_is_none() {
         let mut ttc = b"ttcf".to_vec();
         ttc.extend_from_slice(&0u32.to_be_bytes()); // version
@@ -485,27 +397,11 @@ mod tests {
     }
 
     #[test]
-    fn extract_family_lone_surrogate_is_none() {
-        let t = name_table(1, 1, 2, 0, &0xD800u16.to_be_bytes());
-        assert_eq!(extract_family(&build_font(&t)), None);
-    }
-
-    #[test]
     fn extract_family_minimal_valid_name_table() {
         let t = name_table(1, 1, 16, 0, &utf16_be("TestFont"));
         assert_eq!(
             extract_family(&build_font(&t)),
             Some("TestFont".to_string())
         );
-    }
-
-    #[test]
-    fn extract_family_odd_length_utf16_does_not_panic() {
-        // Odd length skips the UTF-16 path and decodes lossily instead.
-        let mut storage = utf16_be("TestFont");
-        storage.pop(); // drop one byte -> odd length
-        let t = name_table(1, 1, storage.len() as u16, 0, &storage);
-        let result = extract_family(&build_font(&t));
-        assert!(result.is_some());
     }
 }

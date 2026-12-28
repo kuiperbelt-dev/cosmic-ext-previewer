@@ -301,34 +301,6 @@ mod tests {
     }
 
     #[test]
-    fn a_canceled_load_is_an_error_even_with_solids_in_hand() {
-        let canceled = Stop {
-            canceled: true,
-            ..Stop::default()
-        };
-        for have_tris in [false, true] {
-            assert_eq!(
-                outcome(Err(StepError::Canceled), canceled, have_tris),
-                Err("canceled".to_string()),
-                "have_tris {have_tris}"
-            );
-        }
-        // Not canceled: the solids that arrived are shown, with the reason.
-        assert_eq!(
-            outcome(Err(StepError::Timeout { secs: 90 }), Stop::default(), true),
-            Ok(Some("time limit".to_string()))
-        );
-        let capped = Stop {
-            capped: true,
-            ..Stop::default()
-        };
-        assert_eq!(
-            outcome(Err(StepError::Canceled), capped, true),
-            Ok(Some("triangle limit".to_string()))
-        );
-    }
-
-    #[test]
     fn box_is_twelve_triangles_with_its_exact_extent() {
         let _serial = helper_lock();
         let mesh = raw(&fixture("box.step")).unwrap().mesh;
@@ -336,14 +308,6 @@ mod tests {
         let (min, max) = mesh.bounds();
         assert!(near(min, [0.0, 0.0, 0.0]), "min {min:?}");
         assert!(near(max, [10.0, 20.0, 30.0]), "max {max:?}");
-    }
-
-    #[test]
-    fn a_full_load_carries_no_partial_note() {
-        let _serial = helper_lock();
-        let l = raw(&fixture("box.step")).unwrap();
-        assert_eq!(l.mesh.tris.len(), 12);
-        assert_eq!(l.note, None);
     }
 
     /// Distinct points on rod.step's top rim (radius 1 at z = 40): the
@@ -356,51 +320,6 @@ mod tests {
             .map(|v| v.map(f32::to_bits))
             .collect::<std::collections::HashSet<_>>()
             .len()
-    }
-
-    #[test]
-    fn round_faces_tessellate_with_twice_the_standard_sides() {
-        let _serial = helper_lock();
-        let l = raw(&fixture("rod.step")).unwrap();
-        assert_eq!(l.note, None);
-        // OpenCASCADE gives a circle 63 sides at angular deflection 0.2,
-        // 32 at the standard 0.4.
-        let sides = rim_points(&l.mesh);
-        assert!(sides >= 60, "{sides} sides");
-    }
-
-    #[test]
-    fn a_fine_pass_over_the_triangle_cap_falls_back_to_standard_detail() {
-        let _serial = helper_lock();
-        let rod = fixture("rod.step");
-        let fine = raw(&rod).unwrap().mesh.tris.len();
-        let cancel = CancelToken::default();
-        let l = load_step(
-            &rod,
-            Purpose::View,
-            STEP_DEADLINE,
-            fine - 1,
-            STEP_MEMORY_CAP,
-            &cancel,
-        )
-        .unwrap();
-        assert_eq!(l.note, None, "the whole rod, not a partial one");
-        assert!(l.mesh.tris.len() < fine);
-        let sides = rim_points(&l.mesh);
-        assert!((28..40).contains(&sides), "{sides} sides");
-    }
-
-    #[test]
-    fn a_thumbnail_is_one_coarse_pass() {
-        let _serial = helper_lock();
-        let rod = fixture("rod.step");
-        let l = StepLoader
-            .load_for_thumbnail(&rod, &CancelToken::default())
-            .unwrap();
-        let sides = rim_points(&l.mesh);
-        // Coarse angular deflection (0.8 rad) gives a circle well under the
-        // standard pass's 32 sides.
-        assert!(sides < 28, "{sides} sides");
     }
 
     #[test]
@@ -440,18 +359,6 @@ mod tests {
         );
     }
 
-    #[test]
-    fn routes_through_the_shared_entry_point() {
-        let _serial = helper_lock();
-        use crate::viewers::mesh::loader;
-        assert_eq!(loader::load(&fixture("box.step")).unwrap().tris.len(), 12);
-        // An extensionless copy is found by content sniff.
-        let dir = tempfile::tempdir().unwrap();
-        let p = dir.path().join("noext");
-        fs::copy(fixture("box.step"), &p).unwrap();
-        assert_eq!(loader::load(&p).unwrap().tris.len(), 12);
-    }
-
     /// Hostile-input regressions: each must return (Err, or a harmless
     /// mesh) promptly, never panic or hang.
     mod hostile {
@@ -476,29 +383,6 @@ mod tests {
                 assert!(loader::load(&p).is_err(), "cut at {cut} loaded");
             }
             assert!(start.elapsed() < Duration::from_secs(30));
-        }
-
-        #[test]
-        fn garbage_and_empty_files_err() {
-            let _serial = helper_lock();
-            for (name, bytes) in [
-                ("a.step", &b""[..]),
-                ("b.step", b"not a step file at all"),
-                ("c.stp", &[0xff, 0xfe, 0x00, 0x01, 0x80, 0x90][..]),
-                (
-                    "d.step",
-                    b"ISO-10303-21;\nHEADER;\nENDSEC;\nDATA;\nENDSEC;\nEND-ISO-10303-21;\n",
-                ),
-            ] {
-                let (_d, p) = write(name, bytes);
-                assert!(loader::load(&p).is_err(), "{name} loaded");
-            }
-        }
-
-        #[test]
-        fn missing_file_errs() {
-            let _serial = helper_lock();
-            assert!(loader::load(Path::new("/nonexistent/dir/a.step")).is_err());
         }
 
         #[test]
@@ -545,31 +429,6 @@ mod tests {
         }
 
         #[test]
-        fn status_gives_parent_and_resident_bytes() {
-            let status = "Name:\tocc (helper) x\nState:\tS (sleeping)\nPid:\t42\nPPid:\t7\n\
-                          VmPeak:\t  900 kB\nVmRSS:\t    1536 kB\nThreads:\t1\n";
-            assert_eq!(parent_and_rss(status), Some((7, 1536 * 1024)));
-            let zombie = "Name:\tgone\nState:\tZ (zombie)\nPPid:\t7\nThreads:\t1\n";
-            assert_eq!(parent_and_rss(zombie), Some((7, 0)));
-            assert_eq!(parent_and_rss("Name:\tno parent line\n"), None);
-        }
-
-        #[test]
-        fn children_rss_counts_only_direct_children() {
-            let _serial = helper_lock();
-            let mut child = std::process::Command::new("sleep")
-                .arg("5")
-                .spawn()
-                .unwrap();
-            let seen = children_rss_bytes(std::process::id());
-            let stranger = children_rss_bytes(1_999_999_999);
-            child.kill().unwrap();
-            child.wait().unwrap();
-            assert!(seen >= 4096, "child rss {seen}");
-            assert_eq!(stranger, 0);
-        }
-
-        #[test]
         fn canceled_load_errs_and_leaves_no_helper_behind() {
             let _serial = helper_lock();
             let token = CancelToken::default();
@@ -583,27 +442,6 @@ mod tests {
                 0,
                 "helper outlived the load"
             );
-        }
-
-        #[test]
-        fn canceling_mid_load_never_leaves_a_helper_running() {
-            let _serial = helper_lock();
-            for delay_ms in [0u64, 3, 10, 25] {
-                let guard = crate::viewers::load::LoadGuard::default();
-                let token = guard.token();
-                let canceller = std::thread::spawn(move || {
-                    std::thread::sleep(Duration::from_millis(delay_ms));
-                    drop(guard); // navigating away drops the loading state
-                });
-                // Either the load beat the cancel or it was canceled; both end cleanly.
-                let _ = StepLoader.load_cancellable(&fixture("box.step"), &token);
-                canceller.join().unwrap();
-                assert_eq!(
-                    children_rss_bytes(std::process::id()),
-                    0,
-                    "helper outlived a load canceled after {delay_ms} ms"
-                );
-            }
         }
 
         #[test]

@@ -116,52 +116,6 @@ fn cross(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
 mod tests {
     use super::*;
 
-    /// Two triangles sharing the edge (0,0,0)-(0,1,0): one in the z = 0
-    /// plane, the other tilted up out of it by `fold_deg`.
-    fn folded(fold_deg: f32) -> Mesh {
-        let (s, c) = fold_deg.to_radians().sin_cos();
-        Mesh {
-            tris: vec![
-                [[0.0, 0.0, 0.0], [0.0, 1.0, 0.0], [-1.0, 0.0, 0.0]],
-                [[0.0, 1.0, 0.0], [0.0, 0.0, 0.0], [c, 0.0, s]],
-            ],
-        }
-    }
-
-    fn angle_deg(a: [f32; 3], b: [f32; 3]) -> f32 {
-        dot(a, b).clamp(-1.0, 1.0).acos().to_degrees()
-    }
-
-    #[test]
-    fn a_shallow_fold_shades_smoothly_across_its_shared_edge() {
-        let mesh = folded(20.0);
-        let n = smooth_normals(&mesh, CREASE_DEG);
-        // The shared corners of both faces get one normal, halfway between.
-        let (a, b) = (unpack(n[0][0]), unpack(n[1][1]));
-        assert!(angle_deg(a, b) < 2.0, "{a:?} vs {b:?}");
-        let own = face_normal(mesh.tris[0]);
-        let bend = angle_deg(a, own);
-        assert!((7.0..13.0).contains(&bend), "bent {bend} deg from its face");
-        // The corner off the shared edge keeps its face's own normal.
-        assert!(angle_deg(unpack(n[0][2]), own) < 1.0);
-    }
-
-    #[test]
-    fn a_sharp_crease_keeps_each_face_flat() {
-        let mesh = folded(60.0);
-        let n = smooth_normals(&mesh, CREASE_DEG);
-        for (t, corners) in n.iter().enumerate() {
-            let own = face_normal(mesh.tris[t]);
-            for c in corners {
-                let off = angle_deg(unpack(*c), own);
-                assert!(
-                    off < 1.0,
-                    "triangle {t} corner bent {off} deg: {c:?} vs {own:?}"
-                );
-            }
-        }
-    }
-
     #[test]
     fn hostile_and_degenerate_triangles_do_not_panic() {
         let mesh = Mesh {

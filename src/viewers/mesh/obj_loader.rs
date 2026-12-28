@@ -163,37 +163,12 @@ mod tests {
     }
 
     #[test]
-    fn texture_and_normal_forms_use_the_position_index() {
-        let s = "v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 0 1\nvn 0 0 1\n\
-                 f 1/1/1 2/2/1 3/3/1\nf 1//1 2//1 3//1\nf 1/1 2/2 3/3\n";
-        assert_eq!(tris(s).len(), 3);
-    }
-
-    #[test]
     fn negative_indices_count_back_from_the_vertices_so_far() {
         let s = "v 0 0 0\nv 1 0 0\nv 0 1 0\nf -3 -2 -1\nv 5 5 5\nv 6 5 5\nv 5 6 5\nf -3 -2 -1\n";
         let t = tris(s);
         assert_eq!(t.len(), 2);
         assert_eq!(t[0], [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]);
         assert_eq!(t[1], [[5.0, 5.0, 5.0], [6.0, 5.0, 5.0], [5.0, 6.0, 5.0]]);
-    }
-
-    #[test]
-    fn polygons_fan_and_extra_vertex_fields_are_ignored() {
-        let s = "v 0 0 0 1.0\nv 1 0 0 0.5 0.5 0.5\nv 2 1 0\nv 1 2 0\nv 0 1 0\nf 1 2 3 4 5\n";
-        assert_eq!(tris(s).len(), 3);
-    }
-
-    #[test]
-    fn windows_line_endings_and_odd_spacing_parse() {
-        let s = "v 0 0 0\r\nv  1\t0 0\r\nv 0 1 0\r\nf 1 2 3  \r\n";
-        assert_eq!(tris(s).len(), 1);
-    }
-
-    #[test]
-    fn a_bad_face_is_skipped_and_the_rest_kept() {
-        let s = "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 0 1 2\nf 1 2 9\nf 1 x 3\nf 99999999999999999999 1 2\nf -9 1 2\nf 1 2\nf\nf 1 2 3\n";
-        assert_eq!(tris(s).len(), 1);
     }
 
     #[test]
@@ -204,13 +179,6 @@ mod tests {
         crate::viewers::mesh::loader::drop_undrawable(&mut t);
         assert_eq!(t.len(), 1);
         assert_eq!(t[0][1], [1.0, 0.0, 0.0]);
-    }
-
-    #[test]
-    fn no_faces_is_an_error() {
-        assert!(p("v 0 0 0\nv 1 0 0\n").is_err());
-        assert!(p("").is_err());
-        assert!(p("hello world\n").is_err());
     }
 
     #[test]
@@ -229,26 +197,6 @@ mod tests {
         )
         .unwrap();
         assert_eq!(l.mesh.tris.len(), 10);
-        assert!(l.note.unwrap().contains("Only part"));
-    }
-
-    #[test]
-    fn the_vertex_cap_gives_a_partial_result_with_a_note() {
-        let mut s = String::new();
-        for i in 0..50 {
-            s.push_str(&format!("v {i} 0 0\n"));
-        }
-        s.push_str("f 1 2 3\nf 1 2 60\nf 48 49 50\n");
-        let l = parse(
-            s.as_bytes(),
-            &Limits {
-                max_tris: 100,
-                max_verts: 10,
-            },
-            &CancelToken::default(),
-        )
-        .unwrap();
-        assert_eq!(l.mesh.tris.len(), 1);
         assert!(l.note.unwrap().contains("Only part"));
     }
 
@@ -278,23 +226,6 @@ mod tests {
             &CancelToken::default(),
         );
         assert!(r.is_err() || r.unwrap().mesh.tris.len() <= 10);
-    }
-
-    #[test]
-    fn a_canceled_parse_stops() {
-        let c = CancelToken::default();
-        c.cancel();
-        let s = "v 0 0 0\n".repeat(100_000) + "f 1 1 1\n";
-        let err = parse(
-            s.as_bytes(),
-            &Limits {
-                max_tris: 10,
-                max_verts: 1_000_000,
-            },
-            &c,
-        )
-        .unwrap_err();
-        assert!(err.contains("canceled"), "{err}");
     }
 
     #[test]

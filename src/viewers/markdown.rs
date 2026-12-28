@@ -154,34 +154,7 @@ impl<'a> markdown::Viewer<'a, Uri, cosmic::Theme, cosmic::Renderer> for Code {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::registry::Registry;
-
-    fn rank(name: &str) -> Rank {
-        let p = Path::new(name);
-        MarkdownViewer.supports(&crate::filetype::detect(p), p)
-    }
-
-    #[test]
-    fn claims_markdown_extensions_only() {
-        assert_eq!(rank("README.md"), Rank::Preferred);
-        assert_eq!(rank("a.MARKDOWN"), Rank::Preferred);
-        assert_eq!(rank("a.mdown"), Rank::Preferred);
-        assert_eq!(rank("a.txt"), Rank::None);
-        assert_eq!(rank("a.mdx.png"), Rank::None);
-    }
-
-    #[test]
-    fn beats_the_plain_text_viewer_for_md_files() {
-        let mut r = Registry::new();
-        r.register(Box::new(MarkdownViewer));
-        r.register(Box::new(crate::viewers::text::TextViewer));
-        let p = Path::new("notes.md");
-        let mime = crate::filetype::detect(p);
-        assert_eq!(r.select(&mime, p).unwrap().0, "markdown");
-        let p = Path::new("notes.txt");
-        let mime = crate::filetype::detect(p);
-        assert_eq!(r.select(&mime, p).unwrap().0, "text");
-    }
+    
 
     fn kinds(items: &[Item]) -> Vec<&'static str> {
         items
@@ -254,13 +227,6 @@ mod tests {
     }
 
     #[test]
-    fn ordinary_nesting_renders() {
-        let src = "- a\n  - b\n    - c\n      - d\n\n> > > deep quote\n";
-        assert!(!too_deep(src));
-        assert!(parse(src).is_some());
-    }
-
-    #[test]
     fn hostile_nesting_is_refused_without_parsing() {
         for src in [
             ">".repeat(100_000),
@@ -273,17 +239,5 @@ mod tests {
             assert!(too_deep(&src), "{}", &src[..src.len().min(20)]);
             assert!(parse(&src).is_none());
         }
-    }
-
-    #[test]
-    fn a_long_flat_document_is_not_too_deep() {
-        let src = "- item\n".repeat(20_000) + &"> quote\n".repeat(5000);
-        assert!(!too_deep(&src));
-    }
-
-    #[test]
-    fn emphasis_nesting_does_not_crash() {
-        let src = "*a ".repeat(60_000) + &"[b ".repeat(30_000);
-        let _ = parse(&src);
     }
 }

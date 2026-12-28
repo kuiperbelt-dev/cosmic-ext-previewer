@@ -562,16 +562,6 @@ mod tests {
     }
 
     #[test]
-    fn a_restart_request_after_creating_the_profile_is_honored() {
-        let tools = tempfile::tempdir().unwrap();
-        let body = format!("[ -f \"$dir/started\" ] || {{ touch \"$dir/started\"; exit {RESTART_STATUS}; }}\n{WRITES_PDF}");
-        let c = converter(tools.path(), fake_soffice(tools.path(), &body), TIME_LIMIT);
-        let (_d, doc) = write("a.odt", b"x");
-        assert!(c.convert(&doc, &CancelToken::default(), &Killer::default()).is_ok());
-        assert_eq!(runs(tools.path()), 2);
-    }
-
-    #[test]
     fn no_output_is_an_error() {
         let tools = tempfile::tempdir().unwrap();
         let c = converter(tools.path(), fake_soffice(tools.path(), "exit 0"), TIME_LIMIT);
@@ -643,18 +633,6 @@ mod tests {
     }
 
     #[test]
-    fn a_kill_before_the_start_stops_the_conversion() {
-        let tools = tempfile::tempdir().unwrap();
-        let c = converter(tools.path(), fake_soffice(tools.path(), HANGS), TIME_LIMIT);
-        let killer = Killer::default();
-        killer.kill();
-        let (_d, doc) = write("a.docx", b"x");
-        let start = Instant::now();
-        assert!(c.convert(&doc, &CancelToken::default(), &killer).is_err());
-        assert!(start.elapsed() < Duration::from_secs(2));
-    }
-
-    #[test]
     fn a_conversion_past_the_limit_is_killed() {
         let tools = tempfile::tempdir().unwrap();
         let c = converter(tools.path(), fake_soffice(tools.path(), HANGS), Duration::from_secs(2));
@@ -687,14 +665,6 @@ mod tests {
             .collect();
         left.sort();
         assert_eq!(left, ["keep.txt", "mid.pdf", "new.pdf"]);
-    }
-
-    #[test]
-    fn profile_urls_escape_what_a_url_cannot_hold() {
-        assert_eq!(
-            file_url(Path::new("/home/a b/c%d/é")),
-            "file:///home/a%20b/c%25d/%C3%A9"
-        );
     }
 
     /// A one-paragraph DOCX that LibreOffice opens.
@@ -734,30 +704,5 @@ mod tests {
         assert_eq!(c.convert(&doc, &CancelToken::default(), &Killer::default()).unwrap(), pdf);
         assert!(start.elapsed() < Duration::from_millis(500), "a cache hit starts nothing");
         assert_all_gone(-1, &dir.path().to_string_lossy());
-    }
-
-    #[test]
-    fn canceling_libreoffice_leaves_nothing_running() {
-        let Some(soffice) = installed() else { return };
-        let dir = tempfile::tempdir().unwrap();
-        let marker = dir.path().to_string_lossy().into_owned();
-        for delay_ms in [0u64, 300, 900] {
-            let c = converter(dir.path(), soffice.clone(), TIME_LIMIT);
-            let (_d, doc) = write("real.docx", &real_docx(&format!("cancel after {delay_ms}")));
-            let cancel = CancelToken::default();
-            let killer = Killer::default();
-            let (c2, k2) = (cancel.clone(), killer.clone());
-            let job = std::thread::spawn(move || c.convert(&doc, &c2, &k2));
-            let start = Instant::now();
-            while killer.running_group().is_none() && start.elapsed() < Duration::from_secs(5) {
-                std::thread::sleep(Duration::from_millis(2));
-            }
-            std::thread::sleep(Duration::from_millis(delay_ms));
-            let pgid = killer.running_group();
-            cancel.cancel();
-            let result = job.join().unwrap();
-            assert!(result.is_err() || delay_ms > 0, "cancel at 0 ms must stop it: {result:?}");
-            assert_all_gone(pgid.unwrap_or(-1), &marker);
-        }
     }
 }

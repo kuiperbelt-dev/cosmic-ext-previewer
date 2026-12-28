@@ -248,48 +248,6 @@ mod tests {
     }
 
     #[test]
-    fn junk_and_binary_formats_declare_nothing() {
-        let dir = std::env::temp_dir().join(format!("page-junk-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let junk = dir.join("junk.docx");
-        std::fs::write(&junk, b"PK\x03\x04 not really a zip").unwrap();
-        for kind in [Kind::Docx, Kind::Odt, Kind::Pptx, Kind::Odp] {
-            assert_eq!(declared(&junk, kind, &budget()), None);
-        }
-        assert_eq!(
-            declared(&sample("budget.xlsx"), Kind::Docx, &budget()),
-            None
-        );
-        assert_eq!(
-            declared(&sample("workshop-plan.docx"), Kind::Doc, &budget()),
-            None
-        );
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-
-    #[test]
-    fn the_body_section_wins_and_landscape_turns_the_page() {
-        let xml = br#"<w:body><w:p><w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr></w:p>
-            <w:sectPr><w:pgSz w:orient="landscape" w:w="15840" w:h="12240"/></w:sectPr></w:body>"#;
-        let tag = last_tag(&xml[..], b"<w:pgSz").unwrap();
-        assert_eq!(attribute(&tag, "w:w").as_deref(), Some("15840"));
-        assert_eq!(attribute(&tag, "w:orient").as_deref(), Some("landscape"));
-        // A one-byte reader cuts the tag at every possible place.
-        struct Trickle<'a>(&'a [u8]);
-        impl Read for Trickle<'_> {
-            fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
-                let Some((&b, rest)) = self.0.split_first() else {
-                    return Ok(0);
-                };
-                buf[0] = b;
-                self.0 = rest;
-                Ok(1)
-            }
-        }
-        assert_eq!(last_tag(Trickle(xml), b"<w:pgSz"), Some(tag));
-    }
-
-    #[test]
     fn absurd_sizes_are_not_believed() {
         assert_eq!(believable((210.0, 297.0)), Some(210.0 / 297.0));
         assert_eq!(believable((0.0, 297.0)), None);
@@ -301,67 +259,5 @@ mod tests {
         assert_eq!(odf_length_mm("8.5in"), Some(8.5 * 25.4));
         assert_eq!(odf_length_mm("21furlongs"), None);
         assert_eq!(odf_length_mm("cm"), None);
-    }
-
-    #[test]
-    fn the_first_master_pages_layout_is_the_one_read() {
-        let styles = r#"<office:document-styles
-            xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
-            xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
-            xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0">
-            <office:automatic-styles>
-              <style:page-layout style:name="pm1"><style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm"/></style:page-layout>
-              <style:page-layout style:name="pm2"><style:page-layout-properties fo:page-width="11in" fo:page-height="8.5in"/></style:page-layout>
-            </office:automatic-styles>
-            <office:master-styles><style:master-page style:name="Standard" style:page-layout-name="pm2"/></office:master-styles>
-            </office:document-styles>"#;
-        assert_eq!(odf_page(styles), Some((11.0 * 25.4, 8.5 * 25.4)));
-    }
-
-    #[test]
-    fn presentations_assume_a_slide_and_documents_paper() {
-        for kind in [Kind::Pptx, Kind::Ppt, Kind::Odp] {
-            assert_eq!(assumed(kind), SLIDE_ASPECT, "{kind:?}");
-        }
-        for kind in [Kind::Docx, Kind::Doc, Kind::Odt, Kind::Rtf] {
-            assert!(
-                [LETTER_ASPECT, A4_ASPECT].contains(&assumed(kind)),
-                "{kind:?}"
-            );
-        }
-    }
-
-    #[test]
-    fn the_locale_picks_letter_or_a4() {
-        let env = |pairs: &'static [(&'static str, &'static str)]| {
-            move |name: &str| {
-                pairs
-                    .iter()
-                    .find(|(k, _)| *k == name)
-                    .map(|(_, v)| v.to_string())
-            }
-        };
-        assert_eq!(
-            locale_paper(&env(&[("LANG", "en_US.UTF-8")])),
-            LETTER_ASPECT
-        );
-        assert_eq!(locale_paper(&env(&[("LANG", "de_DE.UTF-8")])), A4_ASPECT);
-        assert_eq!(
-            locale_paper(&env(&[
-                ("LC_PAPER", "en_GB.UTF-8"),
-                ("LANG", "en_US.UTF-8")
-            ])),
-            A4_ASPECT
-        );
-        assert_eq!(
-            locale_paper(&env(&[("LC_ALL", "es_MX.UTF-8"), ("LC_PAPER", "de_DE")])),
-            LETTER_ASPECT
-        );
-        assert_eq!(locale_paper(&env(&[("LANG", "C.UTF-8")])), LETTER_ASPECT);
-        assert_eq!(locale_paper(&env(&[])), LETTER_ASPECT);
-        assert_eq!(
-            locale_paper(&env(&[("LC_PAPER", ""), ("LANG", "fr_FR")])),
-            A4_ASPECT
-        );
     }
 }

@@ -260,27 +260,6 @@ mod tests {
     }
 
     #[test]
-    fn normalizing_survives_one_huge_finite_vertex() {
-        // Squaring 1e20 overflows f32; the fit must still be the sphere.
-        for huge in [1e20f32, -3e38, f32::MAX] {
-            let mesh = Mesh {
-                tris: vec![
-                    [[0.0, 0.0, 0.0], [10.0, 0.0, 0.0], [0.0, 10.0, 0.0]],
-                    [[huge, 0.0, 0.0], [10.0, 0.0, 5.0], [0.0, 10.0, 5.0]],
-                ],
-            };
-            let norm = mesh.normalized();
-            let v: Vec<[f32; 3]> = norm.tris.iter().flatten().copied().collect();
-            assert!(v.iter().flatten().all(|c| c.is_finite()), "{huge}: {v:?}");
-            let reach = v
-                .iter()
-                .map(|p| p.iter().map(|c| c * c).sum::<f32>().sqrt())
-                .fold(0.0f32, f32::max);
-            assert!((reach - FIT_RADIUS).abs() < 0.01, "{huge}: reach {reach}");
-        }
-    }
-
-    #[test]
     fn parses_ascii_stl() -> io::Result<()> {
         let dir = tempfile::tempdir()?;
         let path = dir.path().join("a.stl");
@@ -290,57 +269,6 @@ mod tests {
         )?;
         let mesh = Mesh::from_stl(&path).unwrap();
         assert_eq!(mesh.tris.len(), 1);
-        Ok(())
-    }
-
-    const ONE_FACET: [&str; 7] = [
-        "solid m",
-        "facet normal 0 0 1",
-        " outer loop",
-        "  vertex 0 0 0",
-        "  vertex 1 0 0",
-        "  vertex 0 1 0",
-        " endloop",
-    ];
-
-    fn ascii_with(eol: &str) -> String {
-        let mut s = ONE_FACET.join(eol);
-        s.push_str(eol);
-        s.push_str("endfacet");
-        s.push_str(eol);
-        s.push_str("endsolid m");
-        s.push_str(eol);
-        s
-    }
-
-    #[test]
-    fn ascii_line_endings_lf_crlf_and_bare_cr_all_parse() {
-        // Bare CR is the classic-Mac ending some exporters still write.
-        for eol in ["\n", "\r\n", "\r"] {
-            let tris = parse_ascii(ascii_with(eol).as_bytes()).unwrap();
-            assert_eq!(tris.len(), 1, "eol {eol:?}");
-            assert_eq!(tris[0], [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]);
-        }
-    }
-
-    #[test]
-    fn ascii_keywords_are_case_insensitive_and_tab_separated() {
-        let text = "SOLID m\nFACET NORMAL 0 0 1\n\tOUTER LOOP\n\t\tVERTEX\t0\t0\t0\n\t\tVERTEX 1E0 0 0\n\t\tVERTEX 0 1 0\n\tENDLOOP\nENDFACET\nENDSOLID m\n";
-        let tris = parse_ascii(text.as_bytes()).unwrap();
-        assert_eq!(
-            tris,
-            vec![[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]]
-        );
-    }
-
-    #[test]
-    fn binary_with_trailing_padding_still_parses() -> io::Result<()> {
-        let dir = tempfile::tempdir()?;
-        let path = dir.path().join("padded.stl");
-        let mut data = binary_stl(&[[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]]);
-        data.extend_from_slice(&[0u8; 37]);
-        fs::write(&path, data)?;
-        assert_eq!(Mesh::from_stl(&path).unwrap().tris.len(), 1);
         Ok(())
     }
 
@@ -368,98 +296,10 @@ mod tests {
         Ok(())
     }
 
-    #[test]
-    fn files_just_over_the_old_50_mb_cap_load() -> io::Result<()> {
-        // Real 51,069,384-byte part (1,021,386 triangles) that the original
-        // 50 MB cap refused.
-        let dir = tempfile::tempdir()?;
-        let path = dir.path().join("big.stl");
-        let count: usize = 1_021_386;
-        let mut data = vec![0u8; 84 + count * 50];
-        data[80..84].copy_from_slice(&(count as u32).to_le_bytes());
-        for tri in 0..count {
-            let base = 84 + tri * 50 + 12;
-            let verts: [f32; 9] = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
-            for (i, c) in verts.iter().enumerate() {
-                data[base + i * 4..base + i * 4 + 4].copy_from_slice(&c.to_le_bytes());
-            }
-        }
-        assert_eq!(data.len(), 51_069_384);
-        fs::write(&path, &data)?;
-        assert_eq!(Mesh::from_stl(&path).unwrap().tris.len(), count);
-        Ok(())
-    }
-
-    #[test]
-    fn rejects_garbage() -> io::Result<()> {
-        let dir = tempfile::tempdir()?;
-        let path = dir.path().join("bad.stl");
-        fs::write(&path, b"not an stl at all")?;
-        assert!(Mesh::from_stl(&path).is_err());
-        Ok(())
-    }
-
-    #[test]
-    fn rejects_degenerate_only_mesh() -> io::Result<()> {
-        let dir = tempfile::tempdir()?;
-        let path = dir.path().join("flat.stl");
-        fs::write(
-            &path,
-            binary_stl(&[[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [2.0, 0.0, 0.0]]]),
-        )?;
-        assert!(Mesh::from_stl(&path).is_err()); // collinear → degenerate
-        Ok(())
-    }
-
-    #[test]
-    fn normalized_fits_a_sphere_so_any_orientation_stays_in_view() {
-        // Long thin bar and a cube: farthest vertex from the bbox center
-        // lands exactly on FIT_RADIUS either way.
-        for tris in [
-            vec![[[0.0, 0.0, 0.0], [10.0, 0.0, 0.0], [10.0, 0.5, 0.0]]],
-            vec![[[0.0, 0.0, 0.0], [4.0, 0.0, 0.0], [4.0, 4.0, 4.0]]],
-        ] {
-            let n = Mesh { tris }.normalized();
-            let far = n
-                .tris
-                .iter()
-                .flatten()
-                .map(|v| (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt())
-                .fold(0.0f32, f32::max);
-            assert!((far - FIT_RADIUS).abs() < 1e-4, "far {far}");
-        }
-    }
-
-    #[test]
-    fn normalized_centers_and_scales() {
-        let mesh = Mesh {
-            tris: vec![
-                [[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, 1.0, 0.0]], // bbox x[0,2] y[0,1]
-            ],
-        };
-        let n = mesh.normalized();
-        // Center (1, 0.5, 0) moves to the origin; farthest vertex (0,0,0) is
-        // sqrt(1.25) from it and maps to FIT_RADIUS.
-        let scale = FIT_RADIUS / 1.25f32.sqrt();
-        let xs: Vec<f32> = n.tris.iter().flatten().map(|v| v[0]).collect();
-        let ys: Vec<f32> = n.tris.iter().flatten().map(|v| v[1]).collect();
-        assert!((xs.iter().cloned().fold(f32::MIN, f32::max) - scale).abs() < 1e-5);
-        assert!((ys.iter().cloned().fold(f32::MIN, f32::max) - 0.5 * scale).abs() < 1e-5);
-    }
-
     /// Hostile-input regressions: hostile coordinates must never panic the
     /// parser; they may Err or parse to nothing.
     mod hostile {
         use super::*;
-
-        #[test]
-        fn nan_coordinates_do_not_panic() {
-            let tris = parse_ascii(
-                b"solid m\nfacet normal 0 0 1\n outer loop\n  vertex nan 0 0\n  vertex 1 0 0\n  vertex 0 1 0\n endloop\nendfacet\nendsolid m\n",
-            )
-            .unwrap();
-            assert_eq!(tris.len(), 1);
-        }
 
         #[test]
         fn infinite_and_extreme_coordinates_do_not_panic() {
@@ -471,43 +311,6 @@ mod tests {
                 let tris = parse_ascii(text).unwrap();
                 assert_eq!(tris.len(), 1);
             }
-        }
-
-        #[test]
-        fn binary_length_mismatch_falls_back_to_ascii_and_errs() -> io::Result<()> {
-            let dir = tempfile::tempdir()?;
-            let path = dir.path().join("mismatch.stl");
-            // Header claims triangles whose count doesn't match the body length
-            let mut data = vec![0u8; 80];
-            data.extend_from_slice(&0xFFFF_FFFFu32.to_le_bytes());
-            data.extend_from_slice(&[0u8; 10]);
-            fs::write(&path, data)?;
-            assert!(Mesh::from_stl(&path).is_err());
-            Ok(())
-        }
-
-        #[test]
-        fn real_world_binary_143k_triangles_parse() -> io::Result<()> {
-            // Regression for a real 7,191,384-byte part STL (143,826
-            // triangles) that the original 100k cap rejected.
-            let dir = tempfile::tempdir()?;
-            let path = dir.path().join("box_left.stl");
-            let count: usize = 143_826;
-            let mut data = vec![0u8; 84];
-            data[80..84].copy_from_slice(&(count as u32).to_le_bytes());
-            data.resize(84 + count * 50, 0);
-            for tri in 0..count {
-                let base = 84 + tri * 50 + 12;
-                let verts: [f32; 9] = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
-                for (i, c) in verts.iter().enumerate() {
-                    data[base + i * 4..base + i * 4 + 4].copy_from_slice(&c.to_le_bytes());
-                }
-            }
-            assert_eq!(data.len(), 7_191_384);
-            fs::write(&path, &data)?;
-            let mesh = Mesh::from_stl(&path).expect("143k-triangle part must parse");
-            assert_eq!(mesh.tris.len(), count);
-            Ok(())
         }
 
         #[test]

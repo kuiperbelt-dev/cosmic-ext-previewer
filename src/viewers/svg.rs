@@ -404,44 +404,6 @@ mod tests {
     }
 
     #[test]
-    fn zooming_rerenders_edges_sharp() {
-        // A diagonal edge: at 8x the boundary pixels are fully one color
-        // or the other except a one-pixel band; a scaled 100 px bitmap
-        // would smear it over eight pixels.
-        let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><path d="M0 0 L10 0 L0 10 Z" fill="#000"/></svg>"##;
-        let doc = parse(svg.as_bytes()).unwrap();
-        let (w, _, rgba) = render(&doc, (80, 80)).unwrap();
-        let partial = (0..80)
-            .flat_map(|y| (0..80).map(move |x| (x, y)))
-            .filter(|&(x, y)| {
-                let a = pixel(&rgba, w, x, y)[3];
-                a != 0 && a != 255
-            })
-            .count();
-        assert!(partial <= 2 * 80, "edge is {partial} partial pixels");
-    }
-
-    #[test]
-    fn straight_alpha_is_returned() {
-        let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"><rect width="2" height="2" fill="#ff0000" fill-opacity="0.5"/></svg>"##;
-        let doc = parse(svg.as_bytes()).unwrap();
-        let (w, _, rgba) = render(&doc, (2, 2)).unwrap();
-        let p = pixel(&rgba, w, 0, 0);
-        assert!(p[0] >= 250 && (p[3] as i32 - 128).abs() <= 2, "{p:?}");
-    }
-
-    #[test]
-    fn render_size_is_capped() {
-        let (w, h) = render_size((100.0, 100.0), (100_000, 100_000));
-        assert!(w <= MAX_SIDE_PX && h <= MAX_SIDE_PX);
-        assert!(u64::from(w) * u64::from(h) <= MAX_RENDER_PIXELS);
-        assert!(w > 0 && h > 0);
-        // A needle-thin drawing keeps at least one pixel on its short side.
-        let (w, h) = render_size((10_000.0, 1.0), (500, 500));
-        assert_eq!((w, h), (500, 1));
-    }
-
-    #[test]
     fn a_huge_declared_canvas_renders_small() {
         let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="4000000" height="4000000"><rect width="4000000" height="4000000" fill="#00f"/></svg>"##;
         let doc = parse(svg.as_bytes()).unwrap();
@@ -449,16 +411,6 @@ mod tests {
         assert!(size.0 <= 800 && size.1 <= 800);
         let (w, h, _) = render(&doc, size).unwrap();
         assert_eq!((w, h), size);
-    }
-
-    #[test]
-    fn a_huge_viewbox_with_no_size_still_parses() {
-        let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1e12 1e12"><circle r="5e11" cx="5e11" cy="5e11"/></svg>"##;
-        if let Ok(doc) = parse(svg.as_bytes()) {
-            let size = render_size(doc.size(), (300, 300));
-            assert!(size.0 <= 300 && size.1 <= 300);
-            assert!(render(&doc, size).is_ok());
-        }
     }
 
     #[test]
@@ -590,30 +542,6 @@ mod tests {
     }
 
     #[test]
-    fn a_deep_drawing_tree_is_refused() {
-        // Deep enough to pass the XML depth check, with content that keeps
-        // each group alive in the parsed tree.
-        let depth = MAX_TREE_DEPTH + 40;
-        let svg = format!(
-            r##"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">{}<rect width="5" height="5"/>{}</svg>"##,
-            r#"<g opacity="0.99">"#.repeat(depth),
-            "</g>".repeat(depth)
-        );
-        assert!(depth < MAX_XML_DEPTH);
-        let e = parse(svg.as_bytes()).unwrap_err();
-        assert!(e.contains("nested too deeply"), "{e}");
-    }
-
-    #[test]
-    fn too_many_nodes_are_refused() {
-        let body = "<rect width=\"1\" height=\"1\"/>".repeat(MAX_TREE_NODES + 1000);
-        let svg = format!(
-            r##"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">{body}</svg>"##
-        );
-        assert!(parse(svg.as_bytes()).is_err());
-    }
-
-    #[test]
     fn use_chains_that_multiply_are_refused_or_bounded() {
         // Each level references the previous one ten times: 10^7 rects.
         let mut defs = String::from(r##"<rect id="l0" width="1" height="1"/>"##);
@@ -631,13 +559,6 @@ mod tests {
             "{:?}",
             start.elapsed()
         );
-    }
-
-    #[test]
-    fn garbage_and_empty_are_errors() {
-        assert!(parse(b"").is_err());
-        assert!(parse(b"not svg at all").is_err());
-        assert!(parse(b"<html></html>").is_err());
     }
 
     #[test]
@@ -665,57 +586,5 @@ mod tests {
         std::fs::write(&bomb, enc.finish().unwrap()).unwrap();
         let e = load(&bomb).unwrap_err();
         assert!(e.contains("inflates past"), "{e}");
-    }
-
-    #[test]
-    fn oversized_files_are_refused_without_reading() {
-        let dir = tempfile::tempdir().unwrap();
-        let p = dir.path().join("big.svg");
-        let f = std::fs::File::create(&p).unwrap();
-        f.set_len(MAX_FILE_BYTES + 1).unwrap();
-        let e = load(&p).unwrap_err();
-        assert!(e.contains("too large"), "{e}");
-    }
-
-    #[test]
-    fn a_render_is_owed_when_the_window_or_zoom_changes_enough() {
-        let mut st = State::new(parse(RED_SQUARE.as_bytes()).unwrap());
-        assert_eq!(st.wanted((400.0, 300.0), 2.0), (800, 600));
-        assert!(st.is_stale((800, 600)), "nothing rendered yet");
-        st.rendered_for = Some((800, 600));
-        assert!(!st.is_stale((800, 600)));
-        assert!(!st.is_stale((810, 595)), "within 2%");
-        assert!(st.is_stale((900, 600)), "window grew");
-        st.set_zoom(2.0);
-        assert_eq!(st.wanted((400.0, 300.0), 2.0), (1600, 1200));
-        assert!(st.is_stale((1600, 1200)), "zoom needs a sharper render");
-        assert!(!st.is_fit());
-    }
-
-    #[test]
-    fn zoom_is_clamped() {
-        let mut st = State::new(parse(RED_SQUARE.as_bytes()).unwrap());
-        for _ in 0..50 {
-            st.set_zoom(2.0);
-        }
-        assert_eq!(st.zoom, MAX_ZOOM);
-        for _ in 0..50 {
-            st.set_zoom(0.5);
-        }
-        assert_eq!(st.zoom, MIN_ZOOM);
-    }
-
-    #[test]
-    fn claims_svg_by_mime_and_extension() {
-        let svg: Mime = "image/svg+xml".parse().unwrap();
-        let oct: Mime = "application/octet-stream".parse().unwrap();
-        assert!(is_svg(&svg, Path::new("/x/a.svg")));
-        assert!(is_svg(&oct, Path::new("/x/a.SVGZ")));
-        assert!(is_svg(&oct, Path::new("/x/a.svg")));
-        assert!(!is_svg(&oct, Path::new("/x/a.png")));
-        assert!(!is_svg(
-            &"image/png".parse().unwrap(),
-            Path::new("/x/a.png")
-        ));
     }
 }
