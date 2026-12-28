@@ -172,7 +172,7 @@ fn choose_within(path: &Path, wait: std::time::Duration, picture: bool) -> Activ
     load_within(path, wait, move || {
         let mut active = choose(&of, &build_registry());
         if picture {
-            await_picture(&mut active, &of);
+            await_size(&mut active, &of);
         }
         active
     })
@@ -202,14 +202,29 @@ fn load_within(
 }
 
 /// Waits for what gives a window about to open its size: a video's first
-/// picture. Everything else knows its size by now, or opens with a stand-in.
-#[cfg_attr(not(feature = "media"), allow(unused_variables))]
-fn await_picture(active: &mut ActiveViewer, path: &Path) {
+/// picture, a spreadsheet's cells. Everything else knows its size by now, or
+/// opens with a stand-in.
+fn await_size(active: &mut ActiveViewer, path: &Path) {
     #[cfg(feature = "media")]
     if let ActiveViewer::Media(player) = active
         && let Err(reason) = player.wait_for_picture(VIDEO_SIZE_WAIT)
     {
         *active = ActiveViewer::Info(info::load_failed(path, reason));
+    }
+    if let ActiveViewer::Office(state) = active
+        && matches!(state.kind, office::Kind::Spreadsheet(_))
+        && matches!(state.shown, office::Shown::Loading)
+    {
+        let (of, kind, token) = (path.to_path_buf(), state.kind, state.guard.token());
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            drop(tx.send(no_panic(|| office::load(&of, kind, &token))));
+        });
+        // A slow one is read again in the background, behind the open window.
+        if let Ok(read) = rx.recv_timeout(OPENING_WAIT) {
+            state.loaded(read);
+            settle_office(active);
+        }
     }
 }
 
@@ -1205,6 +1220,10 @@ fn no_panic<T>(job: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
 /// The office viewer's background jobs: its built-in reader, and the
 /// LibreOffice conversion when there is one.
 fn office_tasks(state: &office::State) -> Task<Message> {
+    // A spreadsheet read before its window opened has nothing left to do.
+    if matches!(state.shown, office::Shown::Sheets { .. }) {
+        return Task::none();
+    }
     let (path, kind, token) = (state.path.clone(), state.kind, state.guard.token());
     let read = {
         let (path, token) = (path.clone(), token.clone());
@@ -3579,7 +3598,7 @@ impl App {
     /// Creates the app's own window for the file on show: the overlay where
     /// one is offered, else an ordinary window.
     fn open_own_window(&mut self, path: &Path) -> Task<Message> {
-        await_picture(&mut self.active, path);
+        await_size(&mut self.active, path);
         self.overlay = overlay::available();
         self.created = opening_size(
             &self.active,
@@ -4292,6 +4311,28 @@ mod tests {
         let rx = pending.lock().unwrap().take().unwrap();
         let loaded = rx.recv_timeout(std::time::Duration::from_secs(10)).unwrap();
         assert!(matches!(loaded, ActiveViewer::Start));
+    }
+
+    #[test]
+    fn a_small_spreadsheets_window_fits_its_table() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("costs.xlsx");
+        std::fs::write(&path, office::tests::sample_xlsx()).unwrap();
+        let mut active = choose(&path, &build_registry());
+        await_size(&mut active, &path);
+        let seen = Some(window_fit::memory::Seen {
+            monitor: cosmic::iced::Size::new(1920.0, 1080.0),
+            scale: 1.0,
+        });
+        let size = opening_size(&active, seen, true, Chrome::NONE);
+        assert!(
+            size.width >= window_fit::MIN_WINDOW.width && size.width < 640.0,
+            "{size:?}"
+        );
+        assert!(
+            size.height >= window_fit::TEXT_MIN_HEIGHT && size.height < 480.0,
+            "{size:?}"
+        );
     }
 
     #[test]
