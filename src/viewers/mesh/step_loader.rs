@@ -310,18 +310,6 @@ mod tests {
         assert!(near(max, [10.0, 20.0, 30.0]), "max {max:?}");
     }
 
-    /// Distinct points on rod.step's top rim (radius 1 at z = 40): the
-    /// number of sides its tessellation gives it.
-    fn rim_points(mesh: &Mesh) -> usize {
-        mesh.tris
-            .iter()
-            .flatten()
-            .filter(|v| (v[2] - 40.0).abs() < 1e-3 && (v[0].hypot(v[1]) - 1.0).abs() < 1e-3)
-            .map(|v| v.map(f32::to_bits))
-            .collect::<std::collections::HashSet<_>>()
-            .len()
-    }
-
     #[test]
     fn assembly_placements_are_applied() {
         let _serial = helper_lock();
