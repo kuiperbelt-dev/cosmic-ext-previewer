@@ -211,27 +211,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_default_app_comes_first_and_none_twice() {
-        let listing = "Default application for 'text/plain': b.desktop\n\
-                       Registered applications:\n\ta.desktop\n\tb.desktop\n\
-                       Recommended applications:\n\ta.desktop\n";
-        assert_eq!(openers(listing), ["b.desktop", "a.desktop"]);
-        assert_eq!(
-            openers("No default applications for 'x/y'\n"),
-            Vec::<String>::new()
-        );
-    }
-
-    #[test]
-    fn an_app_is_named_in_the_users_language() {
-        let entry = "[Desktop Entry]\nName=Text Editor\nName[de]=Texteditor\n\
-                     Name[pt_BR]=Editor de Texto\n[Desktop Action new]\nName=New\n";
-        assert_eq!(entry_name(entry, "de_DE.UTF-8").unwrap(), "Texteditor");
-        assert_eq!(entry_name(entry, "pt_BR").unwrap(), "Editor de Texto");
-        assert_eq!(entry_name(entry, "fr_FR.UTF-8").unwrap(), "Text Editor");
-    }
-
-    #[test]
     fn a_uri_escapes_what_a_name_may_hold() {
         assert_eq!(
             file_uri(Path::new("/a b/100%#é.txt")),

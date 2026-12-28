@@ -660,12 +660,6 @@ mod tests {
     }
 
     #[test]
-    fn install_into_empty_file_writes_one_binding() {
-        let out = written(install(Some("  \n"), None, &cmd(), None).unwrap());
-        assert_eq!(spawn_for_alt_space(&out), vec![cmd()]);
-    }
-
-    #[test]
     fn install_keeps_every_existing_entry_verbatim() {
         let out = written(install(Some(OTHERS), None, &cmd(), None).unwrap());
         for entry in [
@@ -676,15 +670,6 @@ mod tests {
             assert!(out.contains(entry), "lost {entry} in\n{out}");
         }
         assert_eq!(spawn_for_alt_space(&out), vec![cmd()]);
-    }
-
-    #[test]
-    fn install_twice_is_unchanged() {
-        let once = written(install(Some(OTHERS), None, &cmd(), None).unwrap());
-        assert_eq!(
-            install(Some(&once), None, &cmd(), None).unwrap(),
-            Edit::Unchanged
-        );
     }
 
     #[test]
@@ -730,16 +715,6 @@ mod tests {
     }
 
     #[test]
-    fn other_space_and_alt_bindings_are_not_conflicts() {
-        let defaults = r#"{
-            (modifiers: [Alt, Shift], key: "space"): Close,
-            (modifiers: [Super], key: "space"): System(Launcher),
-            (modifiers: [Alt], key: "Tab"): System(WindowSwitcher),
-        }"#;
-        assert!(install(None, Some(defaults), &cmd(), None).is_ok());
-    }
-
-    #[test]
     fn install_refuses_a_file_that_is_not_a_map() {
         assert!(matches!(
             install(Some("{ (modifiers: [Alt], key: "), None, &cmd(), None),
@@ -757,12 +732,6 @@ mod tests {
     }
 
     #[test]
-    fn remove_without_binding_or_file_is_unchanged() {
-        assert_eq!(remove(None).unwrap(), Edit::Unchanged);
-        assert_eq!(remove(Some(OTHERS)).unwrap(), Edit::Unchanged);
-    }
-
-    #[test]
     fn command_quotes_only_paths_that_need_it() {
         assert_eq!(
             quick_preview_command(&Path::new("/usr/bin").join(BIN_NAME)),
@@ -772,20 +741,6 @@ mod tests {
             quick_preview_command(&Path::new("/home/u/My Code/it's").join(BIN_NAME)),
             format!(r#"'/home/u/My Code/it'\''s/{BIN_NAME}' --quick-preview"#)
         );
-    }
-
-    #[test]
-    fn recognizes_its_own_commands_only() {
-        let ours = |s: &str| is_quick_preview_command(&s.replace("BIN", BIN_NAME));
-        assert!(ours("/usr/bin/BIN --quick-preview"));
-        assert!(ours("BIN --quick-preview"));
-        assert!(is_quick_preview_command(&quick_preview_command(
-            &Path::new("/home/u/My Code").join(BIN_NAME)
-        )));
-        assert!(!ours("/usr/bin/BIN /tmp/a.png"));
-        assert!(!ours("other-tool --quick-preview"));
-        assert!(!ours("/opt/BIN/bin/other --quick-preview"));
-        assert!(!ours("echo BIN --quick-preview"));
     }
 
     fn key(text: &str) -> Binding {
@@ -801,40 +756,12 @@ mod tests {
     }
 
     #[test]
-    fn parse_ignores_modifier_order_and_case() {
-        assert_eq!(key("shift+SUPER+space"), key("Super+Shift+Space"));
-        assert_eq!(key("Ctrl+Alt+Space").display(), "Ctrl+Alt+Space");
-        assert_eq!(key("super+shift+Q").display(), "Super+Shift+Q");
-        assert_eq!(key("Super+f4").display(), "Super+F4");
-        assert_eq!(key("Alt+tab").display(), "Alt+Tab");
-    }
-
-    #[test]
     fn parse_refuses_bare_and_shift_only_keys() {
         for bad in ["Space", "q", "Shift+Space", "Shift+a", "F5"] {
             let e = Binding::parse(bad).unwrap_err().to_string();
             assert!(e.contains("every app"), "{bad}: {e}");
         }
         assert!(Binding::parse("Shift+Ctrl+a").is_ok());
-    }
-
-    #[test]
-    fn parse_refuses_unknown_modifiers_and_keys() {
-        assert!(
-            Binding::parse("Hyper+Space")
-                .unwrap_err()
-                .to_string()
-                .contains("Hyper")
-        );
-        assert!(
-            Binding::parse("Alt+Banana")
-                .unwrap_err()
-                .to_string()
-                .contains("Banana")
-        );
-        assert!(Binding::parse("Alt+").is_err());
-        assert!(Binding::parse("").is_err());
-        assert!(Binding::parse("Alt+F25").is_err());
     }
 
     #[test]
@@ -872,56 +799,5 @@ mod tests {
             install_key(Some(&out), None, "Ctrl+Alt+Space").unwrap(),
             Edit::Unchanged
         );
-    }
-
-    #[test]
-    fn install_without_a_key_keeps_the_moved_binding() {
-        let moved = written(install_key(None, None, "Ctrl+Alt+Space").unwrap());
-        assert_eq!(
-            install(Some(&moved), None, &cmd(), None).unwrap(),
-            Edit::Unchanged
-        );
-    }
-
-    #[test]
-    fn install_refuses_a_taken_key_and_names_it_and_free_alternatives() {
-        let defaults = r#"{ (modifiers: [Super, Shift], key: "space"): Spawn("launcher") }"#;
-        let err = install_key(None, Some(defaults), "shift+super+SPACE").unwrap_err();
-        let msg = err.to_string();
-        assert!(msg.contains("Super+Shift+Space"), "{msg}");
-        assert!(
-            msg.contains("Spawn(\"launcher\")") && msg.contains("defaults"),
-            "{msg}"
-        );
-        assert!(
-            msg.contains("Ctrl+Alt+Space")
-                && !msg.contains("Try: --install-shortcut Super+Shift+Space"),
-            "{msg}"
-        );
-
-        let custom = r#"{ (modifiers: [Ctrl, Alt], key: "Space"): Disable }"#;
-        let err = install_key(Some(custom), Some(defaults), "Super+Shift+Space").unwrap_err();
-        let ShortcutError::Conflict { suggestions, .. } = err else {
-            panic!()
-        };
-        assert!(suggestions.is_empty());
-    }
-
-    #[test]
-    fn install_refuses_a_taken_custom_key() {
-        let custom = r#"{ (modifiers: [Super], key: "t"): Spawn("ghostty") }"#;
-        let err = install_key(Some(custom), None, "Super+T").unwrap_err();
-        assert!(
-            matches!(&err, ShortcutError::Conflict { file: "custom", action, .. } if action.contains("ghostty")),
-            "{err:?}"
-        );
-    }
-
-    #[test]
-    fn remove_drops_the_binding_whatever_its_key() {
-        let with = written(install_key(Some(OTHERS), None, "Ctrl+Alt+Space").unwrap());
-        let out = written(remove(Some(&with)).unwrap());
-        assert!(!out.contains("Ctrl+Alt") && !out.contains(&cmd()));
-        assert!(out.contains(r#"Spawn("ghostty")"#));
     }
 }

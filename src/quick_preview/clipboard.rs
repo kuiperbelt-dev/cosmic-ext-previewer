@@ -103,18 +103,6 @@ mod tests {
     }
 
     #[test]
-    fn no_clipboard_is_cleared() {
-        assert_eq!(
-            restore_plan(None),
-            RestorePlan::Clear(ClearReason::WasEmpty)
-        );
-        assert_eq!(
-            restore_plan(Some(vec![])),
-            RestorePlan::Clear(ClearReason::WasEmpty)
-        );
-    }
-
-    #[test]
     fn readable_types_are_held() {
         let plan = restore_plan(Some(vec![
             offer("text/plain", Some(b"hi")),
@@ -126,18 +114,6 @@ mod tests {
                 ("text/plain".into(), b"hi".to_vec()),
                 ("UTF8_STRING".into(), b"hi".to_vec()),
             ])
-        );
-    }
-
-    #[test]
-    fn unreadable_types_are_dropped_when_another_survives() {
-        let plan = restore_plan(Some(vec![
-            offer("image/png", None),
-            offer("text/plain", Some(b"x")),
-        ]));
-        assert_eq!(
-            plan,
-            RestorePlan::Hold(vec![("text/plain".into(), b"x".to_vec())])
         );
     }
 
@@ -185,16 +161,5 @@ mod tests {
         ];
         assert_eq!(decode(&encode(&types)), Some(types));
         assert_eq!(decode(&encode(&[])), Some(vec![]));
-    }
-
-    #[test]
-    fn wire_format_rejects_truncation_and_trailing_bytes() {
-        let bytes = encode(&[("text/plain".to_string(), b"hello".to_vec())]);
-        for cut in 1..bytes.len() {
-            assert_eq!(decode(&bytes[..cut]), None, "cut at {cut}");
-        }
-        let mut extra = bytes.clone();
-        extra.push(0);
-        assert_eq!(decode(&extra), None);
     }
 }

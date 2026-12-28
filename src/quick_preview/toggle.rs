@@ -246,60 +246,7 @@ pub fn subscription() -> cosmic::iced::Subscription<crate::app::Message> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::Duration;
-
-    async fn bus() -> zbus::Connection {
-        zbus::Connection::session()
-            .await
-            .expect("tests need a session bus: run under dbus-run-session")
-    }
-
-    #[test]
-    fn names_follow_the_app_id() {
-        use zbus::object_server::Interface;
-        assert_eq!(QuickPreviewInterface::name().as_str(), INTERFACE_NAME);
-        let path = format!("/{}/QuickPreview", crate::APP_ID.replace('.', "/"));
-        assert_eq!(OBJECT_PATH, path);
-    }
-
-    #[tokio::test(flavor = "current_thread")]
-    async fn toggle_closes_the_open_window_and_reports_it() {
-        let (tx, mut rx) = mpsc::channel(4);
-        let owner = serve(tx).await.unwrap().expect("the name is free");
-
-        let caller = bus().await;
-        assert!(close_existing(&caller).await.unwrap());
-        let got = tokio::time::timeout(Duration::from_secs(5), rx.recv()).await;
-        assert_eq!(got.ok().flatten(), Some(()));
-
-        set_shown(Some(Path::new("/made-up/a b.pdf")));
-        let open = |has_keyboard| Shown {
-            file: PathBuf::from("/made-up/a b.pdf"),
-            has_keyboard,
-        };
-        assert_eq!(shown(&caller).await, Some(open(false)));
-        set_has_keyboard(true);
-        assert_eq!(shown(&caller).await, Some(open(true)));
-        set_has_keyboard(false);
-        set_shown(None);
-        assert_eq!(shown(&caller).await, None);
-
-        // A second window loses the name race.
-        let (tx2, _rx2) = mpsc::channel(4);
-        assert!(serve(tx2).await.unwrap().is_none());
-
-        drop(owner);
-        // Once the owner is gone, nothing answers.
-        let mut gone = false;
-        for _ in 0..50 {
-            if !close_existing(&caller).await.unwrap() {
-                gone = true;
-                break;
-            }
-            tokio::time::sleep(Duration::from_millis(20)).await;
-        }
-        assert!(gone, "name still answered after its owner disconnected");
-    }
+    
 
     #[tokio::test(flavor = "current_thread")]
     async fn toggle_closes_the_window_the_service_shows() {

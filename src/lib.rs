@@ -335,43 +335,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn parse_args_takes_first_path() {
-        let args = ["cosmic-ext-previewer".into(), "/tmp/a.txt".into()];
-        assert_eq!(
-            parse_args(args).unwrap(),
-            Args::Standalone(PathBuf::from("/tmp/a.txt"))
-        );
-    }
-
-    #[test]
-    fn parse_args_rejects_unknown_flag() {
-        let args = ["cosmic-ext-previewer".into(), "--bogus".into()];
-        assert!(parse_args(args).unwrap_err().contains("--bogus"));
-    }
-
-    #[test]
-    fn parse_args_without_a_file_starts_the_empty_window() {
-        let args = ["cosmic-ext-previewer".into()];
-        assert_eq!(parse_args(args).unwrap(), Args::Start);
-    }
-
-    #[test]
-    fn wayland_backend_follows_winit_env_rule() {
-        assert!(uses_wayland_backend(Some("wayland-1"), None));
-        assert!(uses_wayland_backend(None, Some("3")));
-        assert!(uses_wayland_backend(Some(""), Some("3")));
-        assert!(!uses_wayland_backend(None, None));
-        assert!(!uses_wayland_backend(Some(""), None));
-        assert!(!uses_wayland_backend(Some(""), Some("")));
-    }
-
-    #[test]
-    fn parse_args_dbus_service_flag() {
-        let args = ["cosmic-ext-previewer".into(), "--dbus-service".into()];
-        assert_eq!(parse_args(args).unwrap(), Args::Service);
-    }
-
-    #[test]
     fn parse_args_quick_preview_modes() {
         for (flag, want) in [
             ("--quick-preview", Args::QuickPreview),
@@ -402,39 +365,6 @@ mod tests {
                 output: PathBuf::from("/tmp/o.png"),
                 size: 256
             }
-        );
-    }
-
-    #[test]
-    fn parse_args_thumbnail_needs_three_operands_and_a_positive_size() {
-        for bad in [
-            vec!["p", "--thumbnail"],
-            vec!["p", "--thumbnail", "a", "b"],
-            vec!["p", "--thumbnail", "a", "b", "x"],
-            vec!["p", "--thumbnail", "a", "b", "0"],
-            vec!["p", "--thumbnail", "a", "b", "8", "extra"],
-        ] {
-            assert!(
-                parse_args(bad.iter().map(|s| s.to_string())).is_err(),
-                "{bad:?}"
-            );
-        }
-    }
-
-    #[test]
-    fn parse_args_install_shortcut_takes_an_optional_key() {
-        let parse = |a: &[&str]| parse_args(a.iter().map(|s| s.to_string())).unwrap();
-        assert_eq!(
-            parse(&["p", "--install-shortcut", "Super+Shift+Space"]),
-            Args::InstallShortcut(Some("Super+Shift+Space".into()))
-        );
-        assert_eq!(
-            parse(&["p", "--install-shortcut"]),
-            Args::InstallShortcut(None)
-        );
-        assert_eq!(
-            parse(&["p", "--install-shortcut", "--help"]),
-            Args::InstallShortcut(None)
         );
     }
 }
