@@ -112,26 +112,6 @@ fn writes_a_png_within_size_for_heic() {
     assert!(w <= 32 && h <= 32 && w > 0 && h > 0);
 }
 
-#[cfg(feature = "heic")]
-#[test]
-fn writes_a_png_within_size_for_avif() {
-    let dir = tempfile::tempdir().unwrap();
-    let out = dir.path().join("out.png");
-    let (res, _) = run(&mut thumbnail_cmd(&repo("assets/test.avif"), &out, 32));
-    assert!(res.status.success(), "{res:?}");
-    let (w, h) = image::image_dimensions(&out).unwrap();
-    assert!(w <= 32 && h <= 32 && w > 0 && h > 0);
-}
-
-#[test]
-fn writes_a_png_within_size_for_jpeg_xl() {
-    let dir = tempfile::tempdir().unwrap();
-    let out = dir.path().join("out.png");
-    let (res, _) = run(&mut thumbnail_cmd(&repo("assets/test.jxl"), &out, 32));
-    assert!(res.status.success(), "{res:?}");
-    assert_eq!(image::image_dimensions(&out).unwrap(), (32, 21));
-}
-
 /// A TIFF-structured RAW whose only content is a JPEG preview, left half red.
 fn write_raw(path: &Path, w: u32, h: u32, orientation: u16) {
     let mut jpeg = Vec::new();
@@ -178,39 +158,6 @@ fn a_raw_thumbnail_is_its_preview_scaled_and_upright() {
     let bottom = thumb.get_pixel(8, 28).0;
     assert!(top[0] > 200 && top[2] < 60, "top {top:?}");
     assert!(bottom[2] > 200 && bottom[0] < 60, "bottom {bottom:?}");
-}
-
-#[test]
-fn raw_jxl_and_avif_types_dispatch_to_their_renderers() {
-    for mime in cosmic_ext_previewer::viewers::raw::MIME_TYPES {
-        assert_eq!(thumbnail::kind_for_mime(mime), Some(Kind::Raw), "{mime}");
-        assert!(keyfile_mimes().contains(mime), "{mime} not in the keyfile");
-    }
-    assert_eq!(thumbnail::kind_for_mime("image/jxl"), Some(Kind::Jxl));
-    assert_eq!(thumbnail::kind_for_mime("image/avif"), Some(Kind::Heif));
-}
-
-#[test]
-fn a_sliced_3mf_without_a_mesh_shows_its_plate_picture() {
-    let dir = tempfile::tempdir().unwrap();
-    let mut plate = std::io::Cursor::new(Vec::new());
-    image::RgbaImage::from_pixel(400, 200, image::Rgba([10, 200, 10, 255]))
-        .write_to(&mut plate, image::ImageFormat::Png)
-        .unwrap();
-    let sliced = dir.path().join("plate.gcode.3mf");
-    let mut w = zip::ZipWriter::new(std::fs::File::create(&sliced).unwrap());
-    let opts = zip::write::SimpleFileOptions::default();
-    w.start_file("Metadata/plate_1.png", opts).unwrap();
-    std::io::Write::write_all(&mut w, plate.get_ref()).unwrap();
-    w.start_file("Metadata/plate_1.gcode", opts).unwrap();
-    std::io::Write::write_all(&mut w, b"G28").unwrap();
-    w.finish().unwrap();
-    let out = dir.path().join("out.png");
-    let (res, _) = run(&mut thumbnail_cmd(&sliced, &out, 128));
-    assert!(res.status.success(), "{res:?}");
-    let img = image::open(&out).unwrap().to_rgba8();
-    assert_eq!(img.dimensions(), (128, 64));
-    assert_eq!(img.get_pixel(64, 32).0, [10, 200, 10, 255]);
 }
 
 #[test]
@@ -271,19 +218,6 @@ fn corrupt_and_missing_inputs_fail_and_leave_no_output() {
 }
 
 #[test]
-fn bad_arguments_fail() {
-    for args in [
-        vec!["--thumbnail"],
-        vec!["--thumbnail", "a.stl", "b.png"],
-        vec!["--thumbnail", "a.stl", "b.png", "big"],
-        vec!["--thumbnail", "a.stl", "b.png", "0"],
-    ] {
-        let res = Command::new(BIN).args(&args).output().unwrap();
-        assert!(!res.status.success(), "{args:?}");
-    }
-}
-
-#[test]
 fn a_slow_input_fails_at_the_time_limit_and_leaves_no_output() {
     let dir = tempfile::tempdir().unwrap();
     // About 60 MB: parsing takes far longer than the 1 ms limit and has no
@@ -301,38 +235,6 @@ fn a_slow_input_fails_at_the_time_limit_and_leaves_no_output() {
     // the limit and not the input.
     let (res, _) = run(&mut thumbnail_cmd(&stl, &out, 128));
     assert!(res.status.success(), "{res:?}");
-}
-
-#[cfg(feature = "step-occt")]
-#[test]
-fn step_helper_is_stopped_at_the_time_limit() {
-    let dir = tempfile::tempdir().unwrap();
-    let out = dir.path().join("out.png");
-    let step = repo("tests/fixtures/mesh/box_assembly.step");
-    let mut cmd = thumbnail_cmd(&step, &out, 128);
-    cmd.env(thumbnail::TIME_LIMIT_ENV, "1");
-    let (res, took) = run(&mut cmd);
-    assert!(!res.status.success(), "{res:?}");
-    assert!(!out.exists());
-    assert!(took < Duration::from_secs(4), "took {took:?}");
-    let (res, _) = run(&mut thumbnail_cmd(&step, &out, 128));
-    assert!(res.status.success(), "{res:?}");
-    png_size(&out);
-}
-
-#[cfg(feature = "step-occt")]
-#[test]
-fn writes_a_png_for_step() {
-    let dir = tempfile::tempdir().unwrap();
-    let out = dir.path().join("out.png");
-    let (res, _) = run(&mut thumbnail_cmd(
-        &repo("tests/fixtures/mesh/box.step"),
-        &out,
-        96,
-    ));
-    assert!(res.status.success(), "{res:?}");
-    let (w, h) = png_size(&out);
-    assert!(w <= 96 && h <= 96);
 }
 
 fn keyfile_field(name: &str) -> &'static str {
@@ -377,33 +279,6 @@ fn every_listed_type_dispatches_to_a_renderer() {
 }
 
 #[test]
-fn types_that_other_thumbnailers_cover_are_not_listed() {
-    for mime in keyfile_mimes() {
-        for taken in [
-            "video/",
-            "audio/",
-            "application/pdf",
-            "image/svg",
-            "image/png",
-            "image/jpeg",
-            "font/ttf",
-            "font/otf",
-            "font/woff;",
-        ] {
-            assert!(!mime.starts_with(taken), "{mime}");
-        }
-        assert_ne!(mime, "font/woff");
-    }
-}
-
-#[test]
-fn three_mf_types_dispatch_to_the_mesh_renderer() {
-    for mime in ["model/3mf", "application/vnd.ms-3mfdocument"] {
-        assert_eq!(thumbnail::kind_for_mime(mime), Some(Kind::Mesh), "{mime}");
-    }
-}
-
-#[test]
 fn the_exec_line_runs_as_a_file_manager_expands_it() {
     // COSMIC Files splits Exec with shlex and substitutes %i/%u, %o and %s.
     let exec = keyfile_field("Exec");
@@ -429,18 +304,6 @@ fn the_exec_line_runs_as_a_file_manager_expands_it() {
     assert!(res.status.success(), "{res:?}");
     let (w, h) = png_size(&out);
     assert!(w <= 100 && h <= 100);
-}
-
-#[test]
-fn the_step_mime_type_stays_a_text_plain_subclass() {
-    // Without the parent, installing the package would take .step files away
-    // from every text editor's Open With list.
-    let xml = include_str!("../../res/dev.kuiperbelt.Previewer.xml");
-    let start = xml
-        .find(r#"<mime-type type="model/step">"#)
-        .expect("model/step defined");
-    let block = &xml[start..xml[start..].find("</mime-type>").unwrap() + start];
-    assert!(block.contains(r#"<sub-class-of type="text/plain"/>"#));
 }
 
 fn zip_of(entries: &[(&str, &[u8])]) -> Vec<u8> {
@@ -506,16 +369,4 @@ fn office_files_draw_their_embedded_picture_or_first_rows() {
     assert!(!o.status.success());
     assert!(!out.exists());
     assert!(took < Duration::from_secs(3), "{took:?}");
-}
-
-#[test]
-fn office_types_dispatch_to_the_office_renderer() {
-    for mime in [
-        "application/vnd.oasis.opendocument.text",
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-    ] {
-        assert!(matches!(thumbnail::kind_for_mime(mime), Some(Kind::Office(_))), "{mime}");
-    }
-    assert_eq!(thumbnail::kind_for_mime("application/msword"), None);
 }

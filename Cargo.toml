@@ -115,8 +115,6 @@ tempfile = "3"
 tokio = { version = "1", default-features = false, features = ["macros", "rt", "time"] }
 zbus = { version = "5", default-features = false, features = ["tokio"] }
 futures-util = { version = "0.3", default-features = false }
-# Sets _NET_WM_STATE atoms for the GUI tests (xprop sets only one).
-x11rb = "0.13"
 
 [profile.dev]
 opt-level = 1

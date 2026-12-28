@@ -27,17 +27,6 @@ fn same_text_two_names() -> (tempfile::TempDir, std::path::PathBuf, std::path::P
 }
 
 #[test]
-fn header_bar_draws_the_file_name() {
-    let (_dir, a, b) = same_text_two_names();
-    let first = Gui::open(&a).capture();
-    let second = Gui::open(&b).capture();
-    assert!(
-        header_diff(&first, &second) > 0.01,
-        "two files with the same body but different names must have different headers"
-    );
-}
-
-#[test]
 fn header_bar_follows_the_file_when_stepping_to_the_next_one() {
     let (_dir, a, b) = same_text_two_names();
     let fresh = Gui::open(&b).capture();

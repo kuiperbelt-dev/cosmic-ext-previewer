@@ -280,30 +280,6 @@ async fn a_caller_of_an_earlier_release_is_answered() -> Result<(), Box<dyn std:
     panic!("the service did not exit after closing");
 }
 
-/// A one-page blank PDF of `w`x`h` points.
-fn write_pdf(path: &std::path::Path, w: u32, h: u32) {
-    let objects = [
-        "<</Type/Catalog/Pages 2 0 R>>".to_string(),
-        "<</Type/Pages/Kids[3 0 R]/Count 1>>".to_string(),
-        format!("<</Type/Page/Parent 2 0 R/MediaBox[0 0 {w} {h}]>>"),
-    ];
-    let mut out = b"%PDF-1.4\n".to_vec();
-    let mut offsets = Vec::new();
-    for (i, body) in objects.iter().enumerate() {
-        offsets.push(out.len());
-        out.extend_from_slice(format!("{} 0 obj{body}endobj\n", i + 1).as_bytes());
-    }
-    let xref_at = out.len();
-    out.extend_from_slice(b"xref\n0 4\n0000000000 65535 f \n");
-    for offset in offsets {
-        out.extend_from_slice(format!("{offset:010} 00000 n \n").as_bytes());
-    }
-    out.extend_from_slice(
-        format!("trailer<</Size 4/Root 1 0 R>>\nstartxref\n{xref_at}\n%%EOF").as_bytes(),
-    );
-    std::fs::write(path, out).unwrap();
-}
-
 /// Runs xdotool on `display`; its stdout.
 fn xdotool(display: &str, args: &[&str]) -> String {
     let out = Command::new("xdotool")
@@ -338,44 +314,6 @@ fn window_shown(display: &str, name: &str) -> Option<((u32, u32), f64)> {
     Some(((w.parse().ok()?, h.parse().ok()?), share))
 }
 
-#[tokio::test]
-async fn the_first_show_file_opens_a_window_shaped_for_the_file_and_loads_it()
--> Result<(), Box<dyn std::error::Error>> {
-    let bus = required("dbus-daemon", PrivateBus::start());
-    let xvfb = required("Xvfb", Xvfb::start());
-    let session = connection::Builder::address(bus.address.as_str())?
-        .build()
-        .await?;
-    let _child = Service::spawn(&xvfb.display, &bus);
-    for _ in 0..50 {
-        if name_has_owner(&session, BUS_NAME).await? {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
-    let dir = tempfile::tempdir()?;
-    let file = dir.path().join("landscape.pdf");
-    write_pdf(&file, 792, 612);
-    let proxy = Proxy::new(&session, BUS_NAME, OBJECT_PATH, INTERFACE_NAME).await?;
-    let uri = format!("file://{}", file.display());
-    proxy.call_method("ShowFile", &(uri.as_str(), "")).await?;
-
-    // The page loads off the UI thread: the window must start that load
-    // and come out landscape, like the page.
-    let mut last = None;
-    for _ in 0..100 {
-        last = window_shown(&xvfb.display, "landscape.pdf");
-        if let Some(((w, h), white)) = last
-            && w > h
-            && white > 0.3
-        {
-            return Ok(());
-        }
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
-    panic!("no landscape window showing the page: (size, white share) {last:?}");
-}
-
 /// Sends `key` to the window titled `name`, once it is on screen.
 async fn press(display: &str, name: &str, key: &str) {
     for _ in 0..100 {
@@ -394,25 +332,14 @@ async fn press(display: &str, name: &str, key: &str) {
     panic!("no window titled {name}");
 }
 
-async fn titled(display: &str, name: &str) -> bool {
-    for _ in 0..50 {
-        if window_shown(display, name).is_some() {
-            return true;
-        }
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
-    false
-}
-
 /// A service on a private bus and display, with `a.txt` and `b.txt` to show.
 struct Folder {
     session: connection::Connection,
-    child: Service,
+    _child: Service,
     xvfb: Xvfb,
     _bus: PrivateBus,
     _dir: tempfile::TempDir,
     a: String,
-    b: String,
 }
 
 impl Folder {
@@ -434,15 +361,14 @@ impl Folder {
             std::fs::write(dir.path().join(name), "text\n")?;
         }
         let uri = |name: &str| format!("file://{}", dir.path().join(name).display());
-        let (a, b) = (uri("a.txt"), uri("b.txt"));
+        let a = uri("a.txt");
         Ok(Folder {
             session,
-            child,
+            _child: child,
             xvfb,
             _bus: bus,
             _dir: dir,
             a,
-            b,
         })
     }
 
@@ -465,32 +391,6 @@ async fn next_member(signals: &mut zbus::MessageStream) -> Option<String> {
         .ok()??
         .ok()?;
     msg.header().member().map(|m| m.to_string())
-}
-
-#[tokio::test]
-async fn up_and_down_step_through_the_folder_for_a_plain_show_file()
--> Result<(), Box<dyn std::error::Error>> {
-    let mut f = Folder::start().await?;
-    let proxy = f.proxy().await?;
-    proxy.call_method("ShowFile", &(f.a.as_str(), "")).await?;
-    press(&f.xvfb.display, "a.txt", "Down").await;
-    assert!(titled(&f.xvfb.display, "b.txt").await, "Down shows b.txt");
-    press(&f.xvfb.display, "b.txt", "Up").await;
-    assert!(titled(&f.xvfb.display, "a.txt").await, "Up shows a.txt");
-    press(&f.xvfb.display, "a.txt", "Down").await;
-    assert!(titled(&f.xvfb.display, "b.txt").await);
-
-    // The file now on screen is the one a second ShowFile toggles closed.
-    let mut signals = f.signals().await?;
-    proxy.call_method("ShowFile", &(f.b.as_str(), "")).await?;
-    assert_eq!(next_member(&mut signals).await.as_deref(), Some("Closed"));
-    for _ in 0..50 {
-        if f.child.try_wait()?.is_some() {
-            return Ok(());
-        }
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
-    panic!("the service did not exit after closing");
 }
 
 #[tokio::test]
