@@ -1256,13 +1256,25 @@ async fn run_instance<P>(
                 window.draw_preedit();
 
                 let present_span = debug::present(id);
-                match current_compositor.present(
+                let raw = window.raw.clone();
+                let presented = std::cell::Cell::new(false);
+                let result = current_compositor.present(
                     &mut window.renderer,
                     &mut window.surface,
                     window.state.viewport(),
                     window.state.background_color(),
-                    || window.raw.pre_present_notify(),
-                ) {
+                    || {
+                        presented.set(true);
+                        raw.pre_present_notify();
+                    },
+                );
+                #[cfg(wayland_platform)]
+                if !presented.get() {
+                    platform_specific_handler.send_wayland(
+                        platform_specific::Action::FrameSkipped(raw.id()),
+                    );
+                }
+                match result {
                     Ok(()) => {
                         present_span.finish();
                     }

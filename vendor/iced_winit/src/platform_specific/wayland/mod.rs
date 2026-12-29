@@ -35,6 +35,8 @@ pub(crate) enum Action {
     SetCursor(ObjectId, CursorIcon),
     SetCursorVisible(ObjectId, bool),
     RequestRedraw(ObjectId),
+    /// A requested redraw ended without a present.
+    FrameSkipped(winit::window::WindowId),
     TrackWindow(Arc<dyn winit::window::Window>, window::Id),
     ResizeWindow(window::Id),
     RemoveWindow(window::Id),
@@ -59,6 +61,9 @@ impl std::fmt::Debug for Action {
                 .finish(),
             Self::RequestRedraw(arg0) => {
                 f.debug_tuple("RequestRedraw").field(arg0).finish()
+            }
+            Self::FrameSkipped(arg0) => {
+                f.debug_tuple("FrameSkipped").field(arg0).finish()
             }
             Self::TrackWindow(_arg0, arg1) => {
                 f.debug_tuple("TrackWindow").field(arg1).finish()
