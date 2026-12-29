@@ -10,7 +10,7 @@ use crate::viewers::load::CancelToken;
 use crate::viewers::mesh::{self, loader, raster, threemf_loader};
 #[cfg(feature = "pdf")]
 use crate::viewers::pdf;
-use crate::viewers::{jxl, office, pages, raw};
+use crate::viewers::{addon, jxl, office, raw};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::Duration;
@@ -79,11 +79,6 @@ pub const MIME_TYPES: &[&str] = &[
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     "application/vnd.ms-excel.sheet.macroEnabled.12",
-    "application/postscript",
-    "image/x-eps",
-    "application/vnd.ms-xpsdocument",
-    "application/oxps",
-    "application/x-dvi",
 ];
 
 /// What a thumbnail is drawn from.
@@ -99,8 +94,6 @@ pub enum Kind {
     Jxl,
     /// The picture an office file carries, or a spreadsheet's first rows.
     Office(office::Kind),
-    /// The first page of a PostScript, XPS or DVI file, through its converter.
-    Pages(pages::Kind),
 }
 
 /// The renderer for a listed MIME type.
@@ -117,11 +110,9 @@ pub fn kind_for_mime(mime: &str) -> Option<Kind> {
         "image/jxl" => Some(Kind::Jxl),
         m if raw::MIME_TYPES.contains(&m) => Some(Kind::Raw),
         m if loader::claimed_by(m, Path::new("")).is_some() => Some(Kind::Mesh),
-        m => pages::Kind::from_mime(m).map(Kind::Pages).or_else(|| {
-            office::Kind::from_mime(m)
-                .filter(|k| office::thumb::handles(*k))
-                .map(Kind::Office)
-        }),
+        m => office::Kind::from_mime(m)
+            .filter(|k| office::thumb::handles(*k))
+            .map(Kind::Office),
     }
 }
 
@@ -145,10 +136,7 @@ fn kind_for_file(path: &Path) -> Kind {
         ]
         .iter()
         .any(|b| &head[8..12] == *b);
-    let pages = pages::Kind::of(crate::filetype::detect(path).essence_str(), path);
-    if let Some(kind) = pages {
-        Kind::Pages(kind)
-    } else if head.starts_with(b"GCDE") || gcode::is_gcode_path(path) {
+    if head.starts_with(b"GCDE") || gcode::is_gcode_path(path) {
         Kind::Gcode
     } else if head.starts_with(b"wOF2") || ext == "woff2" {
         Kind::Woff2
@@ -207,6 +195,14 @@ pub struct Thumb {
 /// early once `cancel` is set.
 pub fn render(path: &Path, size: u32, cancel: &CancelToken) -> Result<Thumb, String> {
     let size = size.clamp(MIN_SIDE, MAX_SIDE);
+    let (mime, misnamed) = crate::filetype::identify(path);
+    match addon::claim(path, &mime, misnamed, &crate::app::build_registry()) {
+        Some(addon::Claim::Convert(converter)) => {
+            return render_addon(path, &converter, size, cancel);
+        }
+        Some(addon::Claim::Blocked { note, .. }) => return Err(note.to_string()),
+        None => {}
+    }
     match kind_for_file(path) {
         Kind::Mesh => render_mesh(path, size, cancel),
         Kind::Gcode => render_gcode(path, size, cancel),
@@ -214,7 +210,6 @@ pub fn render(path: &Path, size: u32, cancel: &CancelToken) -> Result<Thumb, Str
         Kind::Heif => render_heif(path, size),
         Kind::Raw => render_still(raw::load(path)?, size),
         Kind::Jxl => render_still(jxl::load(path)?, size),
-        Kind::Pages(kind) => render_pages(path, kind, size, cancel),
         Kind::Office(kind) => render_still(
             image::DynamicImage::ImageRgba8(office::thumb::render(
                 path, kind, size, cancel, TIME_LIMIT,
@@ -224,31 +219,32 @@ pub fn render(path: &Path, size: u32, cancel: &CancelToken) -> Result<Thumb, Str
     }
 }
 
-#[cfg(feature = "pdf")]
-fn render_pages(
+/// The first page or the picture of what an add-on makes of `path`.
+fn render_addon(
     path: &Path,
-    kind: pages::Kind,
+    converter: &addon::Converter,
     size: u32,
     cancel: &CancelToken,
 ) -> Result<Thumb, String> {
-    let converter = pages::Converter::detect(kind)?;
-    let pdf = converter.convert(path, cancel, &Default::default())?;
-    let page = pdf::render_filling(&pdf, 0, (size, size), pdf::Fit::Page, 1.0)?;
-    Ok(Thumb {
-        width: page.width,
-        height: page.height,
-        rgba: page.rgba,
-    })
-}
-
-#[cfg(not(feature = "pdf"))]
-fn render_pages(
-    _path: &Path,
-    _kind: pages::Kind,
-    _size: u32,
-    _cancel: &CancelToken,
-) -> Result<Thumb, String> {
-    Err("built without PDF support".to_string())
+    use addon::Output;
+    if matches!(converter.output(), Output::Text | Output::Csv) {
+        return Err("no picture for this kind".to_string());
+    }
+    let made = converter.convert(path, cancel, &Default::default())?;
+    match converter.output() {
+        #[cfg(feature = "pdf")]
+        Output::Pdf => {
+            let page = pdf::render_filling(&made, 0, (size, size), pdf::Fit::Page, 1.0)?;
+            Ok(Thumb {
+                width: page.width,
+                height: page.height,
+                rgba: page.rgba,
+            })
+        }
+        Output::Png => render_still(crate::viewers::image::decode(&made)?.0, size),
+        Output::Gltf | Output::Stl => render_mesh(&made, size, cancel),
+        _ => Err("no picture for this kind".to_string()),
+    }
 }
 
 fn render_gcode(path: &Path, size: u32, cancel: &CancelToken) -> Result<Thumb, String> {

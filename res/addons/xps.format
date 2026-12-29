@@ -1,0 +1,7 @@
+[Previewer Format]
+Version=1
+Name=XPS document
+MimeType=application/vnd.ms-xpsdocument;application/oxps;
+Extensions=xps;oxps;
+Exec=xpstopdf %i %o
+Output=pdf

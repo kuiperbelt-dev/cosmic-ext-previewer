@@ -110,16 +110,23 @@ impl Converter {
         cancel: &CancelToken,
         killer: &Killer,
     ) -> Result<PathBuf, String> {
-        convert::converted(&self.cache, path, self.limit, |work, deadline| {
-            let slot = self.claim_profile(cancel, killer, deadline)?;
-            let result = self.run(path, &slot, work, cancel, killer, deadline);
-            if result.is_err() && (cancel.is_canceled() || killer.killed()) {
-                // A profile LibreOffice was killed in the middle of writing is
-                // not trusted again.
-                let _ = fs::remove_dir_all(&slot.dir);
-            }
-            result
-        })
+        convert::converted(
+            &self.cache,
+            path,
+            &[],
+            "pdf",
+            self.limit,
+            |work, deadline| {
+                let slot = self.claim_profile(cancel, killer, deadline)?;
+                let result = self.run(path, &slot, work, cancel, killer, deadline);
+                if result.is_err() && (cancel.is_canceled() || killer.killed()) {
+                    // A profile LibreOffice was killed in the middle of writing is
+                    // not trusted again.
+                    let _ = fs::remove_dir_all(&slot.dir);
+                }
+                result
+            },
+        )
     }
 
     fn claim_profile(
@@ -329,7 +336,7 @@ mod tests {
         let err = c
             .convert(&doc, &CancelToken::default(), &Killer::default())
             .unwrap_err();
-        assert_eq!(err, "it produced no PDF");
+        assert_eq!(err, "it produced no output");
     }
 
     /// Starts a conversion of a hanging launcher on a thread and returns it
@@ -420,7 +427,7 @@ mod tests {
                 .set_modified(now - Duration::from_secs(age))
                 .unwrap();
         }
-        fs::write(dir.path().join("keep.txt"), vec![0u8; 5000]).unwrap();
+        fs::write(dir.path().join("keep.log"), vec![0u8; 5000]).unwrap();
         evict(dir.path(), 2000);
         let mut left: Vec<String> = fs::read_dir(dir.path())
             .unwrap()
@@ -428,6 +435,6 @@ mod tests {
             .map(|e| e.file_name().to_string_lossy().into_owned())
             .collect();
         left.sort();
-        assert_eq!(left, ["keep.txt", "mid.pdf", "new.pdf"]);
+        assert_eq!(left, ["keep.log", "mid.pdf", "new.pdf"]);
     }
 }

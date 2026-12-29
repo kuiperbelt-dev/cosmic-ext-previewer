@@ -1,0 +1,7 @@
+[Previewer Format]
+Version=1
+Name=PostScript document
+MimeType=application/postscript;
+Extensions=ps;
+Exec=gs -q -dSAFER -dBATCH -dNOPAUSE -sDEVICE=pdfwrite -sOutputFile=%o -f %i
+Output=pdf

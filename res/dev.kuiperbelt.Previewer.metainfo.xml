@@ -157,8 +157,10 @@
     <release version="0.3.0" date="2026-12-29">
       <description>
         <ul>
-          <li>PostScript, EPS, XPS and DVI files open as pages, with zoom, fit and thumbnails</li>
-          <li>A PostScript file is a program, so it is converted where it can't reach your other files or the network</li>
+          <li>PostScript, EPS, XPS and DVI files open as pages, with zoom, fit and thumbnails, through add-on packages</li>
+          <li>Installing Previewer brings much less with it</li>
+          <li>You can add kinds of file of your own with a small format file and a program</li>
+          <li>Add-ons get your file and nothing else: no network and none of your other files</li>
         </ul>
       </description>
     </release>

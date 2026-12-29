@@ -1,0 +1,7 @@
+[Previewer Format]
+Version=1
+Name=Encapsulated PostScript picture
+MimeType=image/x-eps;
+Extensions=eps;epsf;epsi;
+Exec=gs -q -dSAFER -dBATCH -dNOPAUSE -sDEVICE=pdfwrite -dEPSCrop -sOutputFile=%o -f %i
+Output=pdf

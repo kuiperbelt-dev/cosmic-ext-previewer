@@ -2,8 +2,10 @@
 
 ## 0.3.0 (not released yet)
 
-- PostScript, EPS, XPS and DVI files open as pages, with zoom, fit and thumbnails.
-- A PostScript file is a program, so it is converted where it can't reach your other files or the network.
+- PostScript, EPS, XPS and DVI files open as pages, with zoom, fit and thumbnails, through add-on packages: `cosmic-ext-previewer-postscript`, `-xps` and `-dvi`. The card of such a file says which one to install.
+- Installing Previewer brings much less with it.
+- You can add kinds of file of your own with a small format file and a program.
+- Add-ons get your file and nothing else: no network and none of your other files.
 
 ## 0.2.7 (2026-12-27)
 

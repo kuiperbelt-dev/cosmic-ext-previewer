@@ -1,0 +1,4 @@
+[Thumbnailer Entry]
+TryExec=cosmic-ext-previewer
+Exec=cosmic-ext-previewer --thumbnail %i %o %s
+MimeType=application/postscript;image/x-eps;

@@ -80,6 +80,12 @@ inflated against a 64 MiB cap first (256 MiB per package), the file is capped at
 (`src/viewers/table.rs`) takes plain `Vec<Vec<String>>` rows; the CSV viewer and
 tables inside documents use it too, with the same header and numeric-column rules.
 
+Add-ons (`src/viewers/addon/`, format files in `res/addons/`, the form in [ADDONS.md](ADDONS.md))
+are how PostScript, XPS and DVI are shown: the format file's program runs in bubblewrap and the
+built-in viewer for what it wrote shows the result, cached in `~/.cache/cosmic-ext-previewer/addons/`.
+`justfile` does not install them; each has a package in `debian/control`. To try one from the tree,
+copy its `.format` file to `~/.local/share/cosmic-ext-previewer/formats/`.
+
 Word-processor documents and presentations (`.docx`, `.doc`, `.odt`, `.rtf`, `.pptx`,
 `.ppt`, `.odp`) go to LibreOffice when `soffice` or `libreoffice` is on `PATH`
 (`COSMIC_EXT_PREVIEWER_SOFFICE` overrides the search; an empty value means "not

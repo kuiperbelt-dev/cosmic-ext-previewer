@@ -1,0 +1,3 @@
+res/addons/postscript.format usr/share/cosmic-ext-previewer/formats
+res/addons/eps.format usr/share/cosmic-ext-previewer/formats
+res/addons/dev.kuiperbelt.Previewer.postscript.thumbnailer usr/share/thumbnailers

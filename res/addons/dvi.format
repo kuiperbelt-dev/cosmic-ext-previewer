@@ -1,0 +1,8 @@
+[Previewer Format]
+Version=1
+Name=DVI document
+MimeType=application/x-dvi;
+Extensions=dvi;
+Magic=f702
+Exec=dvipdfmx -q -o %o %i
+Output=pdf
