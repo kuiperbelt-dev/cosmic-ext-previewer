@@ -62,9 +62,10 @@ fn safe_without_box(format: &Format) -> bool {
         .any(|text| Format::parse(text, false).is_ok_and(|own| own.exec == format.exec))
 }
 
-/// `argv` in bubblewrap, with `more` added to its arguments: it sees the system's programs and fonts, `input`
-/// as [`BOXED_IN`]`/name` and the work folder as [`BOXED_WORK`], and nothing
-/// else but its own program, when that lies outside the system's folders.
+/// `argv` in bubblewrap, with `more` added to its arguments: it sees the
+/// system's programs and fonts, `input` as [`BOXED_IN`]`/name` and the work
+/// folder as [`BOXED_WORK`], and nothing else but its own program, when that
+/// lies outside the system's folders.
 pub(crate) fn sandboxed(
     bwrap: &Path,
     input: &Path,
@@ -77,6 +78,8 @@ pub(crate) fn sandboxed(
     cmd.args([
         "--unshare-all",
         "--die-with-parent",
+        // Away from the terminal Previewer was started from.
+        "--new-session",
         "--ro-bind",
         "/usr",
         "/usr",

@@ -26,6 +26,7 @@ Rules-Requires-Root: no
 Package: cosmic-ext-previewer
 Architecture: amd64 arm64
 Depends: ${misc:Depends}, ${shlibs:Depends}, libheif1 (>= 1.17),
+ libheif-plugin-libde265,
  gstreamer1.0-plugins-base, gstreamer1.0-plugins-good,
  libwayland-client0, libxkbcommon0, libxkbcommon-x11-0
 Recommends: bubblewrap
@@ -52,24 +53,24 @@ Architecture: all
 Depends: ${misc:Depends}, cosmic-ext-previewer (>= ${source:Version}),
  ghostscript, bubblewrap
 Description: PostScript and EPS add-on for Previewer
- Lets the COSMIC(TM) file previewer cosmic-ext-previewer show PostScript and EPS files
- as pages, and gives them thumbnails.
+ Lets the COSMIC(TM) file previewer cosmic-ext-previewer show
+ PostScript and EPS files as pages, and gives them thumbnails.
 
 Package: cosmic-ext-previewer-xps
 Architecture: all
 Depends: ${misc:Depends}, cosmic-ext-previewer (>= ${source:Version}),
  libgxps-utils, bubblewrap
 Description: XPS add-on for Previewer
- Lets the COSMIC(TM) file previewer cosmic-ext-previewer show XPS files
- as pages, and gives them thumbnails.
+ Lets the COSMIC(TM) file previewer cosmic-ext-previewer show
+ XPS files as pages, and gives them thumbnails.
 
 Package: cosmic-ext-previewer-dvi
 Architecture: all
 Depends: ${misc:Depends}, cosmic-ext-previewer (>= ${source:Version}),
  texlive-binaries, bubblewrap
 Description: DVI add-on for Previewer
- Lets the COSMIC(TM) file previewer cosmic-ext-previewer show DVI files
- as pages, and gives them thumbnails.
+ Lets the COSMIC(TM) file previewer cosmic-ext-previewer show
+ DVI files as pages, and gives them thumbnails.
 
 Package: cosmic-ext-previewer-office
 Architecture: all
