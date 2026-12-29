@@ -82,11 +82,7 @@ fn heading_level(style_name: &str) -> Option<u8> {
     if lower == "title" {
         return Some(0);
     }
-    let n = lower
-        .strip_prefix("heading")?
-        .trim()
-        .parse::<u8>()
-        .ok()?;
+    let n = lower.strip_prefix("heading")?.trim().parse::<u8>().ok()?;
     (1..=9).contains(&n).then_some(n.min(6))
 }
 

@@ -16,7 +16,10 @@ fn sheet_xml(rows: &str) -> String {
 }
 
 fn shared(strings: &[&str]) -> String {
-    let items: String = strings.iter().map(|s| format!("<si><t>{s}</t></si>")).collect();
+    let items: String = strings
+        .iter()
+        .map(|s| format!("<si><t>{s}</t></si>"))
+        .collect();
     format!(
         r#"<?xml version="1.0" encoding="UTF-8"?><sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="{n}" uniqueCount="{n}">{items}</sst>"#,
         n = strings.len()
@@ -42,7 +45,11 @@ pub(crate) fn sample_xlsx() -> Vec<u8> {
         r#"<row r="3"><c r="A3" t="inlineStr"><is><t>inline</t></is></c><c r="B3"><v>0.1</v></c><c r="C3" t="b"><v>1</v></c></row>"#,
     ));
     let s2 = sheet_xml(r#"<row r="2"><c r="B2" t="s"><v>4</v></c></row>"#);
-    xlsx(&s1, &s2, &shared(&["Item", "Count", "Double", "bolts", "second sheet"]))
+    xlsx(
+        &s1,
+        &s2,
+        &shared(&["Item", "Count", "Double", "bolts", "second sheet"]),
+    )
 }
 
 fn cancel() -> CancelToken {
@@ -77,7 +84,10 @@ fn xlsx_shows_every_sheet_with_cached_formula_values() {
     assert!(sheet::has_header(&s.rows));
     assert_eq!((s.more_rows, s.more_cols), (0, 0));
     // A sheet whose data starts at B2 keeps its A1 origin.
-    assert_eq!(book.sheets[1].rows, vec![vec!["", ""], vec!["", "second sheet"]]);
+    assert_eq!(
+        book.sheets[1].rows,
+        vec![vec!["", ""], vec!["", "second sheet"]]
+    );
 }
 
 #[test]
@@ -102,14 +112,18 @@ fn xlsx_counts_what_lies_past_the_caps_without_building_it() {
 
 #[test]
 fn xlsx_whose_shared_strings_inflate_past_the_cap_is_refused() {
-    let mut huge = String::from(r#"<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">"#);
+    let mut huge =
+        String::from(r#"<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">"#);
     let item = format!("<si><t>{}</t></si>", "a".repeat(1000));
     while huge.len() as u64 <= package::MAX_ENTRY_BYTES {
         huge.push_str(&item);
     }
     huge.push_str("</sst>");
     let (_d, p) = write("bomb.xlsx", &xlsx(&sheet_xml(""), &sheet_xml(""), &huge));
-    assert!(std::fs::metadata(&p).unwrap().len() < 2_000_000, "the bomb is small on disk");
+    assert!(
+        std::fs::metadata(&p).unwrap().len() < 2_000_000,
+        "the bomb is small on disk"
+    );
     let err = load(&p, XLSX, &cancel()).unwrap_err();
     assert!(err.contains("too large"), "{err}");
 }
@@ -121,7 +135,10 @@ fn malformed_spreadsheets_are_errors_not_panics() {
     assert!(load(&p, XLSX, &cancel()).is_err());
     let (_d2, junk) = write("junk.xls", b"\xd0\xcf\x11\xe0 not a real compound file");
     assert!(load(&junk, Kind::Spreadsheet(sheet::Format::Xls), &cancel()).is_err());
-    let (_d3, ods) = write("broken.ods", &zip_of(&[("content.xml", b"<office:document-content><table:table")]));
+    let (_d3, ods) = write(
+        "broken.ods",
+        &zip_of(&[("content.xml", b"<office:document-content><table:table")]),
+    );
     assert!(load(&ods, ODS, &cancel()).is_err());
 }
 
@@ -130,7 +147,10 @@ fn ods(body: &str) -> Vec<u8> {
         r#"<?xml version="1.0" encoding="UTF-8"?><office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"><office:body><office:spreadsheet>{body}</office:spreadsheet></office:body></office:document-content>"#
     );
     zip_of(&[
-        ("mimetype", b"application/vnd.oasis.opendocument.spreadsheet"),
+        (
+            "mimetype",
+            b"application/vnd.oasis.opendocument.spreadsheet",
+        ),
         ("content.xml", content.as_bytes()),
     ])
 }
@@ -159,7 +179,11 @@ fn ods_reads_text_values_repeats_and_sheets() {
             vec!["", "", "", "1.50"],
         ]
     );
-    assert_eq!((s.more_rows, s.more_cols), (0, 0), "trailing empty rows are not data");
+    assert_eq!(
+        (s.more_rows, s.more_cols),
+        (0, 0),
+        "trailing empty rows are not data"
+    );
     assert_eq!(book.sheets[1].name, "Empty");
     assert!(book.sheets[1].rows.is_empty());
 }
@@ -177,7 +201,11 @@ fn an_ods_repeat_bomb_stays_within_the_caps() {
     assert_eq!(book.more_sheets, 3);
     let s = &book.sheets[0];
     assert_eq!(s.rows.len(), sheet::MAX_ROWS);
-    assert!(s.rows.iter().all(|r| r.len() == sheet::MAX_COLS && r.iter().all(|c| c == "7")));
+    assert!(
+        s.rows
+            .iter()
+            .all(|r| r.len() == sheet::MAX_COLS && r.iter().all(|c| c == "7"))
+    );
     assert_eq!(s.more_rows, 1_048_576 - sheet::MAX_ROWS as u64);
     assert_eq!(s.more_cols, 16_384 - sheet::MAX_COLS as u64);
 }
@@ -185,7 +213,9 @@ fn an_ods_repeat_bomb_stays_within_the_caps() {
 const W_NS: &str = r#"xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main""#;
 
 fn docx(body: &str, styles: Option<&str>) -> Vec<u8> {
-    let doc = format!(r#"<?xml version="1.0" encoding="UTF-8"?><w:document {W_NS}><w:body>{body}</w:body></w:document>"#);
+    let doc = format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?><w:document {W_NS}><w:body>{body}</w:body></w:document>"#
+    );
     let mut entries: Vec<(&str, &[u8])> = vec![("word/document.xml", doc.as_bytes())];
     let styles = styles.map(|s| format!(r#"<?xml version="1.0"?><w:styles {W_NS}>{s}</w:styles>"#));
     if let Some(s) = &styles {
@@ -195,7 +225,9 @@ fn docx(body: &str, styles: Option<&str>) -> Vec<u8> {
 }
 
 fn para(style: Option<&str>, text: &str) -> String {
-    let ppr = style.map_or(String::new(), |s| format!(r#"<w:pPr><w:pStyle w:val="{s}"/></w:pPr>"#));
+    let ppr = style.map_or(String::new(), |s| {
+        format!(r#"<w:pPr><w:pStyle w:val="{s}"/></w:pPr>"#)
+    });
     format!("<w:p>{ppr}<w:r><w:t>{text}</w:t></w:r></w:p>")
 }
 
@@ -225,7 +257,10 @@ fn docx_keeps_headings_lists_tables_and_content_controls() {
             Block::Heading(1, "Intro".into()),
             Block::Paragraph("Hello  world".into()),
             Block::ListItem(1, "nested item".into()),
-            Block::Table(vec![vec!["Name".into(), "Qty".into()], vec!["a".into(), "1".into()]]),
+            Block::Table(vec![
+                vec!["Name".into(), "Qty".into()],
+                vec!["a".into(), "1".into()]
+            ]),
             Block::Paragraph("inside a control".into()),
         ]
     );
@@ -246,9 +281,15 @@ fn a_huge_docx_is_cut_at_the_block_cap() {
 #[test]
 fn hostile_docx_xml_is_refused() {
     let lol = r#"<?xml version="1.0"?><!DOCTYPE d [<!ENTITY a "aaaaaaaaaa"><!ENTITY b "&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;"><!ENTITY c "&b;&b;&b;&b;&b;&b;&b;&b;&b;&b;">]><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>&c;</w:t></w:r></w:p></w:body></w:document>"#;
-    let (_d, p) = write("lol.docx", &zip_of(&[("word/document.xml", lol.as_bytes())]));
+    let (_d, p) = write(
+        "lol.docx",
+        &zip_of(&[("word/document.xml", lol.as_bytes())]),
+    );
     assert!(load(&p, Kind::Docx, &cancel()).is_err());
-    let (_d2, p2) = write("bad.docx", &zip_of(&[("word/document.xml", b"<w:document><w:body><w:p>")]));
+    let (_d2, p2) = write(
+        "bad.docx",
+        &zip_of(&[("word/document.xml", b"<w:document><w:body><w:p>")]),
+    );
     assert!(load(&p2, Kind::Docx, &cancel()).is_err());
     let (_d3, p3) = write("empty.docx", &zip_of(&[("other.xml", b"<a/>")]));
     assert!(load(&p3, Kind::Docx, &cancel()).is_err());
@@ -257,8 +298,11 @@ fn hostile_docx_xml_is_refused() {
 fn jpeg(w: u32, h: u32) -> Vec<u8> {
     let img = image::RgbImage::from_pixel(w, h, image::Rgb([200, 30, 10]));
     let mut out = Vec::new();
-    img.write_to(&mut std::io::Cursor::new(&mut out), image::ImageFormat::Jpeg)
-        .unwrap();
+    img.write_to(
+        &mut std::io::Cursor::new(&mut out),
+        image::ImageFormat::Jpeg,
+    )
+    .unwrap();
     out
 }
 
@@ -303,7 +347,10 @@ fn pptx_prefers_its_thumbnail_and_falls_back_to_slide_text_in_order() {
     let mut with_thumb = slides.clone();
     with_thumb.push(("docProps/thumbnail.jpeg", &thumb));
     let (_d2, p2) = write("thumb.pptx", &zip_of(&with_thumb));
-    assert!(matches!(load(&p2, Kind::Pptx, &cancel()), Ok(Preview::Picture(_))));
+    assert!(matches!(
+        load(&p2, Kind::Pptx, &cancel()),
+        Ok(Preview::Picture(_))
+    ));
 }
 
 #[test]
@@ -319,5 +366,8 @@ fn numbers_read_as_a_spreadsheet_shows_them() {
 fn an_ods_cell_repeated_across_columns_fills_each_column() {
     let body = r#"<table:table table:name="R"><table:table-row><table:table-cell table:number-columns-repeated="3" office:value-type="string"><text:p>x</text:p></table:table-cell><table:table-cell office:value-type="float" office:value="2"/></table:table-row></table:table>"#;
     let (_d, p) = write("rep.ods", &ods(body));
-    assert_eq!(sheets(&p, ODS).sheets[0].rows, vec![vec!["x", "x", "x", "2"]]);
+    assert_eq!(
+        sheets(&p, ODS).sheets[0].rows,
+        vec![vec!["x", "x", "x", "2"]]
+    );
 }

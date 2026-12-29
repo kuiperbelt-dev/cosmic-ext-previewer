@@ -99,7 +99,8 @@ pub struct Package {
 impl Package {
     pub fn open(path: &Path, budget: &Budget) -> Result<Self, String> {
         let reader = open_file(path, budget)?;
-        let zip = zip::ZipArchive::new(reader).map_err(|_| "not a valid office file".to_string())?;
+        let zip =
+            zip::ZipArchive::new(reader).map_err(|_| "not a valid office file".to_string())?;
         if zip.len() > MAX_ENTRIES {
             return Err(format!("package lists more than {MAX_ENTRIES} entries"));
         }
@@ -155,7 +156,10 @@ impl Package {
 
     /// A streaming reader over `name`, for parsers that never hold the whole
     /// entry; the budget still bounds how long it runs.
-    pub fn stream(&mut self, name: &str) -> Result<Option<zip::read::ZipFile<'_, FileReader>>, String> {
+    pub fn stream(
+        &mut self,
+        name: &str,
+    ) -> Result<Option<zip::read::ZipFile<'_, FileReader>>, String> {
         match self.zip.by_name(name) {
             Ok(e) => Ok(Some(e)),
             Err(zip::result::ZipError::FileNotFound) => Ok(None),
@@ -168,7 +172,9 @@ impl Package {
         let Some(bytes) = self.read_capped(name, 32 << 20)? else {
             return Ok(None);
         };
-        decode_picture(&bytes).map(Some).map_err(|e| format!("{name}: {e}"))
+        decode_picture(&bytes)
+            .map(Some)
+            .map_err(|e| format!("{name}: {e}"))
     }
 }
 
@@ -268,7 +274,11 @@ mod tests {
         let bomb = vec![b'a'; (MAX_ENTRY_BYTES + 1) as usize];
         let (_d, p) = write("bomb.docx", &zip_of(&[("word/document.xml", &bomb)]));
         let mut pkg = Package::open(&p, &budget()).unwrap();
-        assert!(pkg.read("word/document.xml").unwrap_err().contains("too large"));
+        assert!(
+            pkg.read("word/document.xml")
+                .unwrap_err()
+                .contains("too large")
+        );
         let err = check_inflated_sizes(&p, &budget(), |_| true).unwrap_err();
         assert!(err.contains("too large"), "{err}");
         assert!(check_inflated_sizes(&p, &budget(), |n| n != "word/document.xml").is_ok());

@@ -147,7 +147,12 @@ fn format_datetime(dt: &calamine::ExcelDateTime) -> String {
         let secs = (dt.as_f64() * 86_400.0).round() as i64;
         let sign = if secs < 0 { "-" } else { "" };
         let secs = secs.abs();
-        return format!("{sign}{}:{:02}:{:02}", secs / 3600, secs / 60 % 60, secs % 60);
+        return format!(
+            "{sign}{}:{:02}:{:02}",
+            secs / 3600,
+            secs / 60 % 60,
+            secs % 60
+        );
     }
     let (y, mo, d, h, mi, s, _) = dt.to_ymd_hms_milli();
     let v = dt.as_f64();
@@ -262,8 +267,7 @@ fn load_xls(path: &Path, budget: &Budget) -> Result<Workbook, String> {
     let reader = package::open_file(path, budget)?;
     let mut options = calamine::XlsOptions::default();
     options.max_cells = MAX_XLS_CELLS;
-    let mut book =
-        calamine::Xls::new_with_options(reader, options).map_err(|e| e.to_string())?;
+    let mut book = calamine::Xls::new_with_options(reader, options).map_err(|e| e.to_string())?;
     let names = shown_sheets(book.sheets_metadata());
     let mut out = Workbook {
         more_sheets: names.len().saturating_sub(MAX_SHEETS),
@@ -502,10 +506,7 @@ fn ods_value(e: &quick_xml::events::BytesStart<'_>) -> String {
     };
     let raw = attr(e, key).unwrap_or_default();
     match kind.as_str() {
-        "float" | "percentage" | "currency" => raw
-            .parse::<f64>()
-            .map(format_number)
-            .unwrap_or(raw),
+        "float" | "percentage" | "currency" => raw.parse::<f64>().map(format_number).unwrap_or(raw),
         "boolean" => raw.to_ascii_uppercase(),
         _ => raw,
     }
