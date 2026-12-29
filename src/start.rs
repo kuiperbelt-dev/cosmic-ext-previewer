@@ -13,6 +13,8 @@ use cosmic_ext_parts::empty;
 use std::path::PathBuf;
 
 const URI_LIST: &str = "text/uri-list";
+/// A start page with less height than this is laid out short.
+const SHORT_PAGE: f32 = 260.0;
 
 /// The file chooser, answered through the desktop portal.
 pub fn choose_file() -> Task<Message> {
@@ -81,15 +83,47 @@ fn words(switch: Option<Option<&str>>) -> Words {
     }
 }
 
-pub fn view(switch: Option<&Switch>) -> Element<'static, Message> {
+pub fn view<'a>(switch: Option<&'a Switch>) -> Element<'a, Message> {
+    let page = widget::responsive(move |size| page(switch, size.height < SHORT_PAGE));
+    widget::dnd_destination(page, vec![URI_LIST.into()])
+        .on_finish(|_, data, _, _, _| Message::OpenPaths(dropped_paths(&data)))
+        .into()
+}
+
+/// A short window has only the title and the buttons, so these stay in view.
+fn page<'a>(switch: Option<&'a Switch>, short: bool) -> Element<'a, Message> {
     let spacing = cosmic::theme::spacing();
     let words = words(switch.map(|s| s.key.as_deref()));
-    let mut page = empty::page("text-x-generic-symbolic", words.title).buttons(words.buttons);
-    if let Some(line) = words.line {
-        page = page.line(line);
-    }
+    let top: Element<'a, Message> = if short {
+        let buttons = words
+            .buttons
+            .into_iter()
+            .enumerate()
+            .map(|(at, (label, m))| {
+                if at == 0 {
+                    widget::button::suggested(label).on_press(m).into()
+                } else {
+                    widget::button::standard(label).on_press(m).into()
+                }
+            });
+        let column = widget::column::with_capacity(2)
+            .spacing(spacing.space_xs)
+            .align_x(Horizontal::Center)
+            .push(widget::text::heading(words.title).align_x(Horizontal::Center))
+            .push(widget::flex_row(buttons.collect()).spacing(spacing.space_xs));
+        widget::container(column)
+            .center(Length::Fill)
+            .padding(spacing.space_xxs)
+            .into()
+    } else {
+        let mut page = empty::page("text-x-generic-symbolic", words.title).buttons(words.buttons);
+        if let Some(line) = words.line {
+            page = page.line(line);
+        }
+        page.view()
+    };
     let mut column = widget::column::with_capacity(2)
-        .push(page.view())
+        .push(top)
         .align_x(Horizontal::Center)
         .width(Length::Fill)
         .height(Length::Fill);
@@ -100,9 +134,7 @@ pub fn view(switch: Option<&Switch>) -> Element<'static, Message> {
                 .padding(spacing.space_m),
         );
     }
-    widget::dnd_destination(column, vec![URI_LIST.into()])
-        .on_finish(|_, data, _, _, _| Message::OpenPaths(dropped_paths(&data)))
-        .into()
+    column.into()
 }
 
 /// The switch as a menu entry, with what kept it from turning under it.
@@ -121,7 +153,9 @@ pub fn menu_switch(switch: &Switch) -> Element<'static, Message> {
     if let Some(problem) = &switch.problem {
         column = column.push(problem_view(problem));
     }
-    widget::container(column).padding([4, 16]).into()
+    widget::container(column)
+        .padding([spacing.space_xxxs, spacing.space_s])
+        .into()
 }
 
 fn problem_view(problem: &Problem) -> Element<'static, Message> {

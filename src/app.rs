@@ -640,7 +640,7 @@ fn content_size(active: &ActiveViewer) -> Option<(ContentSize, Chrome, bool)> {
         _ => ContentSize::Card,
     };
     #[cfg(feature = "pdf")]
-    let page_footer = below(page_bar::HEIGHT);
+    let page_footer = below(page_bar::height());
     let (content, chrome, known) = match active {
         ActiveViewer::Start => return None,
         ActiveViewer::Loading(..) => (ContentSize::Card, header, false),
@@ -714,7 +714,7 @@ fn content_size(active: &ActiveViewer) -> Option<(ContentSize, Chrome, bool)> {
         ),
         #[cfg(feature = "media")]
         ActiveViewer::Media(player) => {
-            let transport = page_bar::HEIGHT;
+            let transport = page_bar::height();
             match &player.frame {
                 Some(frame) => (
                     ContentSize::Pixels {
@@ -809,7 +809,7 @@ fn office_content_size(state: &office::State, header: Chrome) -> (ContentSize, C
             };
             let tabs = if book.sheets.len() > 1 || book.more_sheets > 0 {
                 // A row of standard buttons.
-                32.0 + f32::from(spacing.space_xxs)
+                f32::from(spacing.space_l) + f32::from(spacing.space_xxs)
             } else {
                 0.0
             };
@@ -1673,6 +1673,8 @@ struct EdgeDrag {
 /// How far into the overlay its edges can be grabbed, in logical units;
 /// corners take twice that along each side.
 const EDGE_BAND: f32 = 6.0;
+/// A details card with less height than this is laid out short.
+const SHORT_CARD: f32 = 340.0;
 
 fn image_scroll_id() -> cosmic::iced::widget::Id {
     cosmic::iced::widget::Id::new("image-zoom")
@@ -3199,7 +3201,7 @@ impl App {
         // none.
         let sides = self.side_margins();
         let bottom = sides / 2.0;
-        let footer = page_bar::HEIGHT;
+        let footer = page_bar::height();
         let k = self.px_per_unit();
         let px = |v: f32| (v * k).round().max(1.0) as u32;
         (
@@ -4103,48 +4105,72 @@ impl App {
     }
 
     /// The details card: what the file is, why it is not shown, and the way
-    /// to the app that can.
+    /// to the app that can. A window too short for all of it leaves the icon
+    /// out, scrolls the text and keeps the controls below it.
     fn view_info<'a>(&'a self, data: &'a info::InfoData) -> Element<'a, Message> {
+        widget::responsive(move |size| self.info_card(data, size.height < SHORT_CARD)).into()
+    }
+
+    fn info_card<'a>(&'a self, data: &'a info::InfoData, short: bool) -> Element<'a, Message> {
         let spacing = cosmic::theme::spacing();
-        let missing = data.problem == Some(info::NOT_FOUND);
-        let icon = widget::icon::from_name(data.icon())
-            .size(128)
-            .fallback(Some(cosmic::widget::icon::IconFallback::Names(vec![
-                "text-x-generic".into(),
-            ])));
+        let gap = if short {
+            spacing.space_xxs
+        } else {
+            spacing.space_s
+        };
+        let column = || {
+            widget::column::with_capacity(5)
+                .spacing(gap)
+                .align_x(cosmic::iced::Alignment::Center)
+        };
         let line = |text: String| widget::text::body(text).align_x(Horizontal::Center);
-        let mut column = widget::column::with_capacity(5)
-            .spacing(spacing.space_s)
-            .align_x(cosmic::iced::Alignment::Center)
-            .push(icon)
-            .push(widget::text::title3(data.name.as_str()).align_x(Horizontal::Center));
+        let mut about = column();
+        if !short {
+            let icon = widget::icon::from_name(data.icon())
+                .size(128)
+                .fallback(Some(cosmic::widget::icon::IconFallback::Names(vec![
+                    "text-x-generic".into(),
+                ])));
+            about = about.push(icon);
+        }
+        about = about.push(widget::text::title3(data.name.as_str()).align_x(Horizontal::Center));
         // A missing file has nothing more to say.
-        if !missing {
-            column = column.push(line(data.summary()));
+        if data.problem != Some(info::NOT_FOUND) {
+            about = about.push(line(data.summary()));
         }
         if let Some(problem) = data.problem {
-            column = column.push(line(problem.to_string()));
+            about = about.push(line(problem.to_string()));
         }
+        let mut controls: Vec<Element<'a, Message>> = Vec::with_capacity(2);
         #[cfg(feature = "pdf")]
         if self.locked_pdf() {
-            column = column.push(
-                widget::secure_input("Password", self.password.as_str(), None, true)
-                    .id(cosmic::widget::Id::new(PASSWORD_FIELD))
-                    .on_input(Message::Password)
-                    .on_submit(|_| Message::Unlock)
-                    .width(Length::Fixed(280.0)),
-            );
+            let password = widget::secure_input("Password", self.password.as_str(), None, true)
+                .id(cosmic::widget::Id::new(PASSWORD_FIELD))
+                .on_input(Message::Password)
+                .on_submit(|_| Message::Unlock)
+                .width(Length::Fixed(280.0));
+            controls.push(password.into());
         }
-        let file = self.file_menu();
-        if let Some(app) = file.apps.first() {
-            column = column.push(
-                widget::button::standard(format!("Open in {}", app.name))
-                    .on_press(Message::OpenIn(0)),
-            );
+        if let Some(app) = self.file_menu().apps.first() {
+            let open = widget::button::standard(format!("Open in {}", app.name))
+                .on_press(Message::OpenIn(0));
+            controls.push(open.into());
         }
-        widget::container(column)
+        if !short {
+            let all = controls.into_iter().fold(about, |all, c| all.push(c));
+            return widget::container(all)
+                .center(Length::Fill)
+                .padding(spacing.space_m)
+                .into();
+        }
+        let text = widget::scrollable(widget::container(about).center_x(Length::Fill))
+            .height(Length::Fill);
+        let card = controls
+            .into_iter()
+            .fold(column().push(text), |card, c| card.push(c));
+        widget::container(card)
             .center(Length::Fill)
-            .padding(spacing.space_m)
+            .padding(spacing.space_xxs)
             .into()
     }
 
