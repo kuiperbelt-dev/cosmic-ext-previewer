@@ -5,7 +5,10 @@ Vendored from the pinned libcosmic revision `b713738bb8d950d951d95b7b4b56da9839b
 `[patch."https://github.com/pop-os/libcosmic.git"]` in the root `Cargo.toml`.
 Everything except `Cargo.toml` (an `x11rb` dependency), the
 `window::Action::Resize` arm of `run_action` in `src/lib.rs`, the
-`center::opened` call after `create_window` and the `mod center;` line there,
+`center::opened` call after `create_window`, the `mod center;` line and the
+`FrameSkipped` action after a present there (with its arm in
+`src/platform_specific/wayland/event_loop/mod.rs` and its variant in
+`src/platform_specific/wayland/mod.rs`),
 `src/center.rs`, and one line of the layer-surface `Size` action in
 `src/platform_specific/wayland/event_loop/state.rs` is byte-identical to
 upstream. Upstream's README
@@ -65,3 +68,13 @@ once, before the compositor's. Upstream built its height from the requested
 width, so every resize briefly made the surface square (the previewer's
 overlay, `src/overlay.rs`, resizes this way for each file). The patch takes
 the height from the requested height.
+
+## Redraws without a present
+
+For a layer surface, a popup or a lock surface, the event loop asks for a
+frame callback with each redraw and holds back the next redraw until it
+comes. The request takes effect with the surface's next commit. The software
+renderer (`vendor/iced_tiny_skia`) does not present a frame equal to the one
+on screen, so there was no commit, no callback, and the overlay stayed as it
+was from then on. `FrameSkipped` commits the surface, with nothing new
+attached, whenever a redraw ends without a present.
