@@ -14,12 +14,12 @@ use crate::start;
 use crate::viewers::media;
 #[cfg(feature = "pdf")]
 use crate::viewers::pdf;
+#[cfg(feature = "pdf")]
+use crate::viewers::{addon, convert};
 use crate::viewers::{
     anim, archive, font, gcode, image, info, jxl, load, markdown, mesh, office, raw, svg, table,
     text, text_view,
 };
-#[cfg(feature = "pdf")]
-use crate::viewers::{convert, pages};
 use crate::window_fit::{self, Chrome, ContentSize};
 use crate::zoom_view;
 use cosmic::app::{ApplicationExt, Task};
@@ -346,14 +346,10 @@ pub enum Message {
     ),
     /// Show this sheet of the open spreadsheet.
     OfficeSheet(usize),
-    /// A converter made a PDF of a PostScript, XPS or DVI file: the PDF and
-    /// its first page.
+    /// An add-on ran on a file: the viewer of what it made, or its kind's
+    /// name and the reason it could not.
     #[cfg(feature = "pdf")]
-    Converted(
-        PathBuf,
-        load::CancelToken,
-        Result<(PathBuf, u32, u32, u32, Vec<u8>), String>,
-    ),
+    Converted(PathBuf, load::CancelToken, Result<Chosen, (String, String)>),
     /// Frame/position refresh while a media viewer is open.
     #[cfg(feature = "media")]
     MediaTick,
@@ -474,7 +470,7 @@ pub enum ActiveViewer {
         PathBuf,
         load::LoadGuard,
         convert::KillOnDrop,
-        pages::Converter,
+        addon::Converter,
     ),
     #[cfg(feature = "media")]
     Media(Box<media::Player>),
@@ -840,7 +836,7 @@ fn office_content_size(state: &office::State, header: Chrome) -> (ContentSize, C
     }
 }
 
-fn build_registry() -> Registry {
+pub(crate) fn build_registry() -> Registry {
     let mut viewers = registry::Registry::new();
     // Mesh first: file managers often sniff ASCII STL as text/plain, so the
     // .stl extension claim must rank before generic viewers.
@@ -849,9 +845,6 @@ fn build_registry() -> Registry {
     // sniffs archives.
     viewers.register(Box::new(office::OfficeViewer));
     viewers.register(Box::new(gcode::GcodeViewer));
-    // Ahead of the picture viewer: an EPS file's type says it is a picture.
-    #[cfg(feature = "pdf")]
-    viewers.register(Box::new(pages::PagesViewer));
     #[cfg(feature = "media")]
     viewers.register(Box::new(media::MediaViewer));
     #[cfg(feature = "pdf")]
@@ -891,6 +884,24 @@ fn choose(path: &Path, registry: &Registry) -> ActiveViewer {
         }
     }
     let (mime, misnamed) = crate::filetype::identify(path);
+    #[cfg(feature = "pdf")]
+    match addon::claim(path, &mime, misnamed, registry) {
+        Some(addon::Claim::Convert(converter)) => {
+            return ActiveViewer::Converting(
+                path.to_path_buf(),
+                Default::default(),
+                Default::default(),
+                converter,
+            );
+        }
+        Some(addon::Claim::Blocked { note, kind }) => {
+            return ActiveViewer::Info(info::InfoData {
+                kind,
+                ..card(path, note)
+            });
+        }
+        None => {}
+    }
     // A wrong name must not pick the viewer.
     let by = if misnamed { Path::new("") } else { path };
     match registry.select(&mime, by).map(|(id, _)| id) {
@@ -937,19 +948,6 @@ fn choose(path: &Path, registry: &Registry) -> ActiveViewer {
         },
         #[cfg(feature = "pdf")]
         Some("pdf") => ActiveViewer::PdfLoading(path.to_path_buf(), Default::default()),
-        #[cfg(feature = "pdf")]
-        Some("pages") => match pages::Kind::of(mime.essence_str(), path) {
-            Some(kind) => match pages::Converter::detect(kind) {
-                Ok(converter) => ActiveViewer::Converting(
-                    path.to_path_buf(),
-                    Default::default(),
-                    Default::default(),
-                    converter,
-                ),
-                Err(note) => ActiveViewer::Info(card(path, note)),
-            },
-            None => ActiveViewer::Info(info::load(path)),
-        },
         #[cfg(feature = "media")]
         Some("media") => match media::Player::open(path) {
             Ok(mut player) => {
@@ -1182,19 +1180,21 @@ fn pdf_parse_async(path: PathBuf, load: load::CancelToken) -> Task<Message> {
     })
 }
 
-/// Converts a file and renders the first page of what came out.
+/// Runs an add-on on a file and loads what came out.
 #[cfg(feature = "pdf")]
 fn convert_async(
     path: PathBuf,
     load: load::CancelToken,
     killer: convert::Killer,
-    converter: pages::Converter,
+    converter: addon::Converter,
 ) -> Task<Message> {
     off_thread(move || {
         let result = no_panic(|| {
-            let pdf = converter.convert(&path, &load, &killer)?;
-            first_page(pdf)
-        });
+            let made = converter.convert(&path, &load, &killer)?;
+            converted_viewer(converter.output(), made)
+        })
+        .map(|active| Chosen(Arc::new(Mutex::new(Some(active)))))
+        .map_err(|reason| (converter.format.name.clone(), reason));
         Message::Converted(path, load, result)
     })
 }
@@ -1205,6 +1205,37 @@ fn first_page(pdf: PathBuf) -> Result<(PathBuf, u32, u32, u32, Vec<u8>), String>
     let pages = pdf::page_count(&pdf)?;
     let (w, h, rgba) = pdf::render_page(&pdf, 0, 1.0)?;
     Ok((pdf, pages, w, h, rgba))
+}
+
+/// The viewer of what an add-on made, loaded whole on the calling thread.
+#[cfg(feature = "pdf")]
+fn converted_viewer(output: addon::Output, made: PathBuf) -> Result<ActiveViewer, String> {
+    use addon::Output;
+    let text = || match text::load(&made) {
+        Ok(text::TextLoad::Loaded(content)) => Ok(content),
+        _ => Err("the output is not text".to_string()),
+    };
+    Ok(match output {
+        Output::Pdf => {
+            let pages = pdf::page_count(&made)?;
+            let (w, h, rgba) = pdf::render_page(&made, 0, 1.0)?;
+            pdf_viewer(made, Ok((pages, w, h, rgba)))
+        }
+        Output::Png => {
+            let (img, dims) = image::decode(&made)?;
+            image_viewer(&made, Ok(Decoded::Still(img, dims)))
+        }
+        Output::Text => ActiveViewer::Text(text::State::new(
+            text()?,
+            text::exceeds_read_cap(&made),
+            &made,
+        )),
+        Output::Csv => ActiveViewer::Table(table::parse(&text()?, text::exceeds_read_cap(&made))),
+        Output::Gltf | Output::Stl => {
+            let loaded = mesh::loader::load_noted(&made)?;
+            ActiveViewer::Mesh(mesh::State::from_prepared(mesh::Prepared::new(loaded)))
+        }
+    })
 }
 
 /// Scrolls a page shown fit to width back to its top.
@@ -2841,8 +2872,14 @@ impl App {
                     return Task::none();
                 }
                 self.active = match result {
-                    Ok((pdf, pages, w, h, rgba)) => pdf_viewer(pdf, Ok((pages, w, h, rgba))),
-                    Err(reason) => ActiveViewer::Info(info::load_failed(&path, reason)),
+                    Ok(chosen) => match chosen.0.lock().ok().and_then(|mut c| c.take()) {
+                        Some(active) => active,
+                        None => return Task::none(),
+                    },
+                    Err((kind, reason)) => ActiveViewer::Info(info::InfoData {
+                        kind: Some(kind),
+                        ..info::load_failed(&path, reason)
+                    }),
                 };
                 Task::none()
             }

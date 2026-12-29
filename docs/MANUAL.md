@@ -227,9 +227,9 @@ Scroll long files with the mouse or touchpad; Up and Down go to the next file. I
 | Format | Extensions | What you see |
 |---|---|---|
 | PDF | `.pdf` | Pages |
-| PostScript | `.ps`, `.eps` | Pages, with Ghostscript. An EPS picture is cut to its edges |
-| XPS | `.xps`, `.oxps` | Pages, with `libgxps-utils` or MuPDF's `mutool` |
-| DVI | `.dvi` | Pages, with TeX's `dvipdfmx`, or `dvips` and Ghostscript |
+| PostScript | `.ps`, `.eps` | Pages, with the PostScript add-on. An EPS picture is cut to its edges |
+| XPS | `.xps`, `.oxps` | Pages, with the XPS add-on |
+| DVI | `.dvi` | Pages, with the DVI add-on |
 | Markdown | `.md`, `.markdown` | Headings, lists, quotes, code and tables |
 | Source code and settings files | Rust, C, Python, JavaScript, shell, TOML, YAML, JSON and many more | Colored by language, following the light or dark theme |
 | Other text | `.txt`, logs, files with no extension that hold text | Plain text |
@@ -242,7 +242,7 @@ In a PDF or a converted document, `,` and `.` turn the page, + and - zoom, and F
 
 ![A spreadsheet with a tab for each sheet](images/spreadsheet.png)
 
-**LibreOffice** is needed to show word-processor files and presentations as they print. Previewer runs it in the background with macros off, for at most 30 seconds, and keeps the result so the same file opens faster next time. Without LibreOffice you get:
+**LibreOffice** is needed to show word-processor files and presentations as they print. Previewer runs it in the background with macros off, in the same box as add-ons where that works, for at most 30 seconds, and keeps the result so the same file opens faster next time. Without LibreOffice you get:
 
 - `.docx`: the text, with headings, lists and tables.
 - `.pptx`: the picture stored in the file, or the text of each slide.
@@ -251,7 +251,18 @@ In a PDF or a converted document, `,` and `.` turn the page, + and - zoom, and F
 
 Spreadsheets do not need it.
 
-**PostScript, XPS and DVI** files are turned into pages by the programs named above, for at most 30 seconds. A PostScript file is a program, so with `bubblewrap` installed the converter sees no network and none of your files but the one you open.
+## Add-ons
+
+Some kinds are shown by add-on packages, so that Previewer itself does not bring their programs with it. Install the ones you want:
+
+| Package | Shows | Brings |
+|---|---|---|
+| `cosmic-ext-previewer-postscript` | PostScript and EPS | Ghostscript |
+| `cosmic-ext-previewer-xps` | XPS | `libgxps-utils` |
+| `cosmic-ext-previewer-dvi` | DVI | `texlive-binaries` |
+| `cosmic-ext-previewer-office` | Word-processor files and presentations as they print | LibreOffice |
+
+An add-on's program runs for at most 30 seconds in a `bubblewrap` box: it sees no network and none of your files but the one you open. Anyone can [write an add-on](ADDONS.md) for another kind of file.
 
 Long files are cut short: 256 kB of text, 200 rows and 40 columns of a table or sheet, and 32 sheets of a spreadsheet. A text file over 8 MB shows its details only.
 
@@ -363,7 +374,7 @@ Programs that want to show previews can use the [D-Bus interface](DEVELOPING.md#
 |---|---|---|---|
 | Every other file type above | Yes | Yes | Yes |
 | Pages for office files (LibreOffice) | Yes | No | Yes, with LibreOffice installed |
-| PostScript, XPS and DVI | Yes | No | Yes, with their programs installed |
+| Add-ons (PostScript, XPS, DVI and your own) | Yes | No | Yes, with their packages installed |
 | Open With entry | Yes | Yes | Only if you add one |
 | Thumbnails | Yes | No | No |
 | Quick preview with Alt+Space | Yes | No | No |
@@ -385,9 +396,11 @@ The [preview key for other desktops](#a-preview-key-on-other-desktops) works wit
 
 **"File not found".** The path does not exist, or the Flatpak cannot see it.
 
-**"Install LibreOffice for a full preview".** Install `libreoffice-writer` and `libreoffice-impress`.
+**"Install LibreOffice for a full preview".** Install `cosmic-ext-previewer-office`, or `libreoffice-writer` and `libreoffice-impress`.
 
-**"Install ghostscript to preview PostScript files"** (or `libgxps-utils` for XPS, `texlive-binaries` for DVI). Install the package it names.
+**"Install cosmic-ext-previewer-postscript to preview PostScript files"** (or `-xps` for XPS, `-dvi` for DVI). Install the add-on it names.
+
+**"Add-ons need bubblewrap, which does not work here".** Install `bubblewrap`. Some systems do not let it make its box; add-ons other than PostScript do not run there.
 
 **"LibreOffice could not convert this file".** The rest of the line says why, for example that it took longer than 30 s. The built-in view stays.
 

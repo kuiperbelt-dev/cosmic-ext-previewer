@@ -55,7 +55,7 @@ jobs:
       - name: Collect the package and the OpenCASCADE source
         run: |
           mkdir -p dist
-          mv ../${APP_NAME}_*.deb dist/
+          mv ../${APP_NAME}*.deb dist/
           occt=$(sed -n '/^name = "occt-sys"$/,/^$/p' Cargo.lock)
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' <<<"$occt")
           checksum=$(sed -n 's/^checksum = "\(.*\)"/\1/p' <<<"$occt")

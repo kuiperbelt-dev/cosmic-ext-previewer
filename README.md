@@ -8,7 +8,7 @@ See what's in a photo, PDF, 3D model or office document without opening every si
 
 ![Six preview windows: a 3D model, a song with its cover, Markdown, a Word document, Python source and a spreadsheet](docs/images/viewers.png)
 
-It opens images (camera RAW and HEIC too), PDF, PostScript, EPS, XPS, DVI, Word, Excel and PowerPoint files, video, music, fonts, source code, Markdown and archives. If you have a 3D printer, it also shows STL, 3MF, STEP, glTF, OBJ, PLY and G-code. The `.deb` gives your file manager thumbnails for many of these.
+It opens images (camera RAW and HEIC too), PDF, Word, Excel and PowerPoint files, video, music, fonts, source code, Markdown and archives. If you have a 3D printer, it also shows STL, 3MF, STEP, glTF, OBJ, PLY and G-code. The `.deb` gives your file manager thumbnails for many of these.
 
 ## Install
 
@@ -47,6 +47,18 @@ flatpak install --user ./cosmic-ext-previewer-*-x86_64.flatpak
 
 The AppImage needs glibc 2.39 or newer. For Word and PowerPoint files that look the way they print, install LibreOffice. [What differs between the packages](docs/MANUAL.md#the-deb-flatpak-and-appimage).
 
+## Add-ons
+
+PostScript and EPS, XPS and DVI files need an add-on, so that Previewer does not bring their programs to everyone:
+
+```sh
+sudo apt install cosmic-ext-previewer-postscript cosmic-ext-previewer-xps cosmic-ext-previewer-dvi
+```
+
+`cosmic-ext-previewer-office` brings LibreOffice, for Word and PowerPoint files that look the way they print.
+
+[Write one of your own](docs/ADDONS.md) for another kind of file.
+
 ## First steps
 
 Open Previewer from the app library and click **Turn on Alt+Space**. Then select a file in COSMIC Files and press Alt+Space for a quick look; press it again and you are back in Files. This part is experimental. On GNOME, KDE Plasma, Cinnamon and Xfce you can [set up a key yourself](docs/MANUAL.md#a-preview-key-on-other-desktops).
@@ -77,7 +89,7 @@ Previewer doesn't collect anything and makes no network connections. Links and w
 
 | Where | What |
 |---|---|
-| `~/.cache/cosmic-ext-previewer/` | Converted documents (up to 256 MB of office files and as much of PostScript, XPS and DVI) and the PDF library |
+| `~/.cache/cosmic-ext-previewer/` | Converted documents (up to 256 MB of office files and as much from add-ons) and the PDF library |
 | `~/.cache/thumbnails/` | Thumbnails, written by your file manager |
 
 There's no settings file. The Alt+Space shortcut is in COSMIC's own shortcut settings.

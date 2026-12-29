@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! What every converter to PDF shares (LibreOffice, and the programs behind
-//! [`super::pages`]): results cached by path, modification time and size, a
+//! What every converter shares (LibreOffice, and the programs of
+//! [`super::addon`]): results cached by path, modification time and size, a
 //! process group of its own for each run, killed as a group on cancel or
 //! timeout, and eviction of old results.
 
+use crate::viewers::addon::format::Output;
 use crate::viewers::load::CancelToken;
 use std::fs::{self, File};
 use std::os::unix::ffi::OsStrExt;
@@ -17,10 +18,10 @@ use std::time::{Duration, Instant, SystemTime};
 
 /// Longest a conversion may run.
 pub const TIME_LIMIT: Duration = Duration::from_secs(30);
-/// Converted PDFs kept in the cache, in bytes; the oldest go first.
+/// Converted files kept in the cache, in bytes; the oldest go first.
 pub const CACHE_CAP_BYTES: u64 = 256 << 20;
-/// Largest PDF a conversion may produce.
-pub const MAX_PDF_BYTES: u64 = 200 << 20;
+/// Largest file a conversion may produce.
+pub const MAX_OUTPUT_BYTES: u64 = 200 << 20;
 /// Unfinished work directories older than this belong to a crashed run.
 const STALE_WORK: Duration = Duration::from_secs(600);
 const POLL: Duration = Duration::from_millis(20);
@@ -145,6 +146,12 @@ pub fn find_on_path(names: &[&str]) -> Option<PathBuf> {
 
 /// Where the PDF for `path` as it is now lives in `cache`.
 pub fn cached_pdf(cache: &Path, path: &Path) -> Result<PathBuf, String> {
+    cached(cache, path, &[], "pdf")
+}
+
+/// Where the result with `ending` for `path` as it is now lives in `cache`;
+/// `salt` names what made it, where that can change.
+fn cached(cache: &Path, path: &Path, salt: &[u8], ending: &str) -> Result<PathBuf, String> {
     let canonical = fs::canonicalize(path).map_err(|e| e.to_string())?;
     let meta = fs::metadata(&canonical).map_err(|e| e.to_string())?;
     let mtime = meta
@@ -156,20 +163,24 @@ pub fn cached_pdf(cache: &Path, path: &Path) -> Result<PathBuf, String> {
         canonical.as_os_str().as_bytes(),
         &mtime.to_le_bytes(),
         &meta.len().to_le_bytes(),
+        salt,
     ]);
-    Ok(cache.join(format!("{key:016x}.pdf")))
+    Ok(cache.join(format!("{key:016x}.{ending}")))
 }
 
-/// The PDF of `path`, from `cache` or a fresh conversion: `make` leaves one
-/// `.pdf` in the empty work folder it is given, before the deadline.
+/// The result for `path`, from `cache` or a fresh conversion: `make` leaves
+/// one file with `ending` in the empty work folder it is given, before the
+/// deadline.
 pub fn converted(
     cache: &Path,
     path: &Path,
+    salt: &[u8],
+    ending: &str,
     limit: Duration,
     make: impl FnOnce(&Path, Instant) -> Result<(), String>,
 ) -> Result<PathBuf, String> {
     let deadline = Instant::now() + limit;
-    let out = cached_pdf(cache, path)?;
+    let out = cached(cache, path, salt, ending)?;
     if out.is_file() {
         if let Ok(f) = File::options().append(true).open(&out) {
             let _ = f.set_modified(SystemTime::now());
@@ -187,12 +198,14 @@ pub fn converted(
     ));
     fs::create_dir_all(&work).map_err(|e| e.to_string())?;
     let result = make(&work, deadline).and_then(|()| {
-        let pdf = produced_pdf(&work).ok_or("it produced no PDF")?;
-        let len = fs::metadata(&pdf).map_err(|e| e.to_string())?.len();
-        if len > MAX_PDF_BYTES {
+        let made = produced(&work, ending).ok_or("it produced no output")?;
+        let len = fs::symlink_metadata(&made)
+            .map_err(|e| e.to_string())?
+            .len();
+        if len > MAX_OUTPUT_BYTES {
             return Err("the converted document is too large".to_string());
         }
-        fs::rename(&pdf, &out).map_err(|e| e.to_string())?;
+        fs::rename(&made, &out).map_err(|e| e.to_string())?;
         Ok(out)
     });
     let _ = fs::remove_dir_all(&work);
@@ -264,15 +277,18 @@ pub(crate) fn stop_reason(
     }
 }
 
-fn produced_pdf(work: &Path) -> Option<PathBuf> {
+/// The regular file with `ending` in `work`. A link is not one: a program
+/// could point it at a file of the user's.
+fn produced(work: &Path, ending: &str) -> Option<PathBuf> {
     fs::read_dir(work)
         .ok()?
         .flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
         .map(|e| e.path())
-        .find(|p| p.extension().is_some_and(|e| e == "pdf") && p.is_file())
+        .find(|p| p.extension().is_some_and(|e| e == ending))
 }
 
-/// Deletes the oldest cached PDFs until the rest fit in `cap` bytes, and
+/// Deletes the oldest cached results until the rest fit in `cap` bytes, and
 /// work directories a crashed run left behind.
 pub fn evict(cache: &Path, cap: u64) {
     let Ok(entries) = fs::read_dir(cache) else {
@@ -289,7 +305,11 @@ pub fn evict(cache: &Path, cap: u64) {
             if now.duration_since(mtime).unwrap_or_default() > STALE_WORK {
                 let _ = fs::remove_dir_all(&path);
             }
-        } else if path.extension().is_some_and(|e| e == "pdf") && meta.is_file() {
+        } else if path
+            .extension()
+            .is_some_and(|e| Output::ENDINGS.iter().any(|known| e == *known))
+            && meta.is_file()
+        {
             pdfs.push((mtime, meta.len(), path));
         }
     }

@@ -26,6 +26,8 @@ pub struct InfoData {
     pub modified: Option<String>,
     /// Why no richer preview exists, as the one line the card shows.
     pub problem: Option<&'static str>,
+    /// An add-on's own name for the kind.
+    pub kind: Option<String>,
 }
 
 impl InfoData {
@@ -33,6 +35,8 @@ impl InfoData {
     pub fn summary(&self) -> String {
         let kind = if self.folder {
             "Folder".to_string()
+        } else if let Some(kind) = &self.kind {
+            kind.clone()
         } else {
             describe(&self.mime, &crate::actions::data_dirs())
         };
@@ -102,7 +106,7 @@ fn failure_line(reason: &str) -> &'static str {
         NOT_CONVERTED,
     ]
     .into_iter()
-    .chain(crate::viewers::pages::NOTES)
+    .chain(crate::viewers::addon::NOTES)
     {
         if reason == note {
             return note;
@@ -220,6 +224,7 @@ pub fn gather(path: &Path) -> InfoData {
             .flatten(),
         modified: meta.as_ref().and_then(|m| m.modified().ok()).map(fmt_time),
         problem: None,
+        kind: None,
     }
 }
 

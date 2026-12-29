@@ -1,6 +1,5 @@
 //! What kind of file a path is, for choosing its viewer.
 
-use crate::viewers::pages;
 use mime::Mime;
 use std::io::Read;
 use std::path::Path;
@@ -9,6 +8,11 @@ use std::path::Path;
 const SNIFF_BYTES: usize = 8192;
 const POSTSCRIPT: &str = "application/postscript";
 const DVI: &str = "application/x-dvi";
+const EPS: &str = "image/x-eps";
+/// First bytes of a DVI file.
+const DVI_MAGIC: &[u8] = &[0xf7, 0x02];
+/// First bytes of an EPS file with a preview picture in a binary header.
+const DOS_EPS: &[u8] = &[0xc5, 0xd0, 0xd3, 0xc6];
 
 /// The file's MIME type. The extension decides, except when it is missing or
 /// unknown, or names two different formats (`.ts`): then the first bytes do,
@@ -18,7 +22,21 @@ pub fn detect(path: &Path) -> Mime {
 }
 
 /// [`detect`], and whether the file's name says something it is not.
+/// PostScript that says it is encapsulated is EPS under any name.
 pub fn identify(path: &Path) -> (Mime, bool) {
+    let (mime, misnamed) = by_name_and_bytes(path);
+    if mime.essence_str() == POSTSCRIPT && read_head(path).is_some_and(|h| encapsulated(&h)) {
+        return (EPS.parse().expect("valid MIME type"), misnamed);
+    }
+    (mime, misnamed)
+}
+
+fn encapsulated(head: &[u8]) -> bool {
+    let first = head.split(|&b| b == b'\n' || b == b'\r').next();
+    head.starts_with(DOS_EPS) || first.is_some_and(|l| l.windows(5).any(|w| w == b"EPSF-"))
+}
+
+fn by_name_and_bytes(path: &Path) -> (Mime, bool) {
     let guess = mime_guess::from_path(path).first_or_octet_stream();
     let typescript_or_video = path
         .extension()
@@ -54,7 +72,7 @@ fn misnamed(head: &[u8], guess: &Mime) -> Option<Mime> {
         return (guess.essence_str() != POSTSCRIPT)
             .then(|| POSTSCRIPT.parse().expect("valid MIME type"));
     }
-    if head.starts_with(pages::DVI_MAGIC) {
+    if head.starts_with(DVI_MAGIC) {
         return (guess.essence_str() != DVI).then(|| DVI.parse().expect("valid MIME type"));
     }
     if head.starts_with(b"%PDF-") {
