@@ -44,6 +44,7 @@ const SYSTEM_FOLDERS: &[&str] = &[
     "/etc/fonts",
     "/etc/ghostscript",
     "/etc/papersize",
+    "/etc/paperspecs",
     "/etc/texmf",
     "/var/cache/fontconfig",
     "/var/lib/ghostscript",
