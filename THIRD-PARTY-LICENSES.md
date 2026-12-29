@@ -16,21 +16,16 @@ Fonts built into the program: Open Sans and Noto Sans Mono (license texts under 
 | ahash | 0.8.12 | MIT OR Apache-2.0 | [954f335b8baf](#text-954f335b8baf), [d03325792f3d](#text-d03325792f3d) |
 | aho-corasick | 1.1.5 | Unlicense OR MIT | [65314a6c9668](#text-65314a6c9668), [154c1af2b38e](#text-154c1af2b38e), [ca2abdf69588](#text-ca2abdf69588) |
 | aliasable | 0.1.3 | MIT | [11c9f8b2a209](#text-11c9f8b2a209) |
-| aligned | 0.4.3 | MIT OR Apache-2.0 | [954f335b8baf](#text-954f335b8baf), [8adee6e9dc6d](#text-8adee6e9dc6d) |
-| aligned-vec | 0.6.4 | MIT | [f3d5a6ab65e6](#text-f3d5a6ab65e6) |
 | alloc-no-stdlib | 2.0.4 | BSD-3-Clause | [6c91ec82929f](#text-6c91ec82929f) |
 | alloc-stdlib | 0.2.4 | BSD-3-Clause | - |
 | allocator-api2 | 0.2.22 | MIT OR Apache-2.0 | [85ad950cce87](#text-85ad950cce87), [30fefc3a7d6a](#text-30fefc3a7d6a) |
 | almost | 0.2.0 | CC0-1.0 | [6d489af62926](#text-6d489af62926) |
-| anyhow | 1.0.104 | MIT OR Apache-2.0 | [85ad950cce87](#text-85ad950cce87), [30fefc3a7d6a](#text-30fefc3a7d6a) |
 | apply | 0.3.0 | see license text | [79d0fc447160](#text-79d0fc447160) |
 | approx | 0.5.1 | Apache-2.0 | [283ea6cc2997](#text-283ea6cc2997) |
 | arc-swap | 1.9.2 | MIT OR Apache-2.0 | [954f335b8baf](#text-954f335b8baf), [0f1d575cfca3](#text-0f1d575cfca3) |
-| arg_enum_proc_macro | 0.3.4 | MIT | [d35b20f68e40](#text-d35b20f68e40) |
 | arrayref | 0.3.9 | BSD-2-Clause | [112d1beb5fcb](#text-112d1beb5fcb) |
 | arrayvec | 0.7.8 | MIT OR Apache-2.0 | [954f335b8baf](#text-954f335b8baf), [92c666480f81](#text-92c666480f81) |
 | as-raw-xcb-connection | 1.0.1 | MIT OR Apache-2.0 | [283ea6cc2997](#text-283ea6cc2997), [5de94d6e6075](#text-5de94d6e6075) |
-| as-slice | 0.2.1 | MIT OR Apache-2.0 | [954f335b8baf](#text-954f335b8baf), [42926e590380](#text-42926e590380) |
 | ash | 0.38.0+1.3.281 | MIT OR Apache-2.0 | [d1c73a99eb11](#text-d1c73a99eb11), [14bcf8625560](#text-14bcf8625560) |
 | ashpd | 0.14.3 | MIT | [28f22dc50ebc](#text-28f22dc50ebc) |
 | async-broadcast | 0.7.2 | MIT OR Apache-2.0 | [a7c537a25fc8](#text-a7c537a25fc8), [48d36a6709db](#text-48d36a6709db) |
@@ -40,9 +35,6 @@ Fonts built into the program: Open Sans and Noto Sans Mono (license texts under 
 | atomic_refcell | 0.1.14 | Apache-2.0 OR MIT | [283ea6cc2997](#text-283ea6cc2997), [7a6d3572bafa](#text-7a6d3572bafa) |
 | atomicwrites | 0.4.2 | MIT | [36e5d466134c](#text-36e5d466134c) |
 | auto_enums | 0.8.10 | Apache-2.0 OR MIT | [4bf96504d6e8](#text-4bf96504d6e8), [30fefc3a7d6a](#text-30fefc3a7d6a) |
-| av-scenechange | 0.14.1 | MIT | [1adaa62299b4](#text-1adaa62299b4) |
-| av1-grain | 0.2.5 | BSD-2-Clause | [c65bfe3f2047](#text-c65bfe3f2047) |
-| avif-serialize | 0.8.9 | BSD-3-Clause | [a0d6ea9932a4](#text-a0d6ea9932a4) |
 | base64 | 0.22.1 | MIT OR Apache-2.0 | [954f335b8baf](#text-954f335b8baf), [6a8da4c78c72](#text-6a8da4c78c72) |
 | base64 | 0.23.1 | MIT OR Apache-2.0 | [954f335b8baf](#text-954f335b8baf), [2ff8d9734312](#text-2ff8d9734312) |
 | basic-toml | 0.1.10 | MIT OR Apache-2.0 | [85ad950cce87](#text-85ad950cce87), [30fefc3a7d6a](#text-30fefc3a7d6a) |
@@ -52,7 +44,6 @@ Fonts built into the program: Open Sans and Noto Sans Mono (license texts under 
 | bit_field | 0.10.3 | Apache-2.0/MIT | [6dc0e068dcf3](#text-6dc0e068dcf3), [3e772b508808](#text-3e772b508808) |
 | bitflags | 1.3.2 | MIT/Apache-2.0 | [954f335b8baf](#text-954f335b8baf), [14435fbcd271](#text-14435fbcd271) |
 | bitflags | 2.13.2 | MIT OR Apache-2.0 | [954f335b8baf](#text-954f335b8baf), [14435fbcd271](#text-14435fbcd271) |
-| bitstream-io | 4.10.0 | MIT/Apache-2.0 | [954f335b8baf](#text-954f335b8baf), [39cf2da102e4](#text-39cf2da102e4) |
 | block-buffer | 0.12.1 | MIT OR Apache-2.0 | [e8541ea93f02](#text-e8541ea93f02), [775a3e20a9af](#text-775a3e20a9af) |
 | brotli | 7.0.0 | BSD-3-Clause AND MIT | [6c91ec82929f](#text-6c91ec82929f), [2a57418d6b10](#text-2a57418d6b10) |
 | brotli-decompressor | 4.0.3 | BSD-3-Clause/MIT | [6c91ec82929f](#text-6c91ec82929f) |
@@ -132,8 +123,6 @@ Fonts built into the program: Open Sans and Noto Sans Mono (license texts under 
 | enumflags2 | 0.7.12 | MIT OR Apache-2.0 | [1f6efa554fb0](#text-1f6efa554fb0), [de561d2b653a](#text-de561d2b653a) |
 | enumflags2_derive | 0.7.12 | MIT OR Apache-2.0 | [424707581767](#text-424707581767), [12a9724e2927](#text-12a9724e2927) |
 | enumn | 0.1.14 | MIT OR Apache-2.0 | [85ad950cce87](#text-85ad950cce87), [30fefc3a7d6a](#text-30fefc3a7d6a) |
-| equator | 0.4.2 | MIT | [fcda9ee8d6c9](#text-fcda9ee8d6c9) |
-| equator-macro | 0.4.2 | MIT | [fcda9ee8d6c9](#text-fcda9ee8d6c9) |
 | equivalent | 1.0.2 | Apache-2.0 OR MIT | [954f335b8baf](#text-954f335b8baf), [4428cd87371a](#text-4428cd87371a) |
 | errno | 0.3.14 | MIT OR Apache-2.0 | [954f335b8baf](#text-954f335b8baf), [7f91c2a4eddb](#text-7f91c2a4eddb) |
 | etagere | 0.2.15 | MIT/Apache-2.0 | [ce664ff0221e](#text-ce664ff0221e), [f4a78942160e](#text-f4a78942160e) |
@@ -248,7 +237,6 @@ Fonts built into the program: Open Sans and Noto Sans Mono (license texts under 
 | image | 0.25.10 | MIT OR Apache-2.0 | [4bf96504d6e8](#text-4bf96504d6e8), [77949ead506e](#text-77949ead506e) |
 | image-webp | 0.2.4 | MIT OR Apache-2.0 | [4bf96504d6e8](#text-4bf96504d6e8), [77949ead506e](#text-77949ead506e) |
 | imagesize | 0.13.0 | MIT | [46404bc95dfc](#text-46404bc95dfc) |
-| imgref | 1.12.2 | CC0-1.0 OR Apache-2.0 | [283ea6cc2997](#text-283ea6cc2997), [6d489af62926](#text-6d489af62926) |
 | indexmap | 2.14.0 | Apache-2.0 OR MIT | [954f335b8baf](#text-954f335b8baf), [4f2ac128e429](#text-4f2ac128e429) |
 | inflections | 1.1.1 | MIT | [ac0c05709699](#text-ac0c05709699) |
 | inotify | 0.11.5 | ISC | [f68878c9ca61](#text-f68878c9ca61) |
@@ -298,14 +286,12 @@ Fonts built into the program: Open Sans and Noto Sans Mono (license texts under 
 | litrs | 1.0.0 | MIT OR Apache-2.0 | [85ad950cce87](#text-85ad950cce87), [da6604db16c0](#text-da6604db16c0) |
 | lock_api | 0.4.14 | MIT OR Apache-2.0 | [954f335b8baf](#text-954f335b8baf), [8d1f81ea4e87](#text-8d1f81ea4e87) |
 | log | 0.4.35 | MIT OR Apache-2.0 | [954f335b8baf](#text-954f335b8baf), [14435fbcd271](#text-14435fbcd271) |
-| loop9 | 0.1.5 | MIT | [e8b343631bd8](#text-e8b343631bd8) |
 | lru | 0.16.4 | MIT | [061dc50af2cd](#text-061dc50af2cd) |
 | lyon_geom | 1.0.19 | MIT OR Apache-2.0 | - |
 | lyon_path | 1.0.19 | MIT OR Apache-2.0 | - |
 | lzma-rust2 | 0.15.8 | Apache-2.0 | [283ea6cc2997](#text-283ea6cc2997) |
 | lzma-rust2 | 0.16.5 | Apache-2.0 | [283ea6cc2997](#text-283ea6cc2997) |
 | maybe-owned | 0.3.4 | MIT OR Apache-2.0 | [16233b557b61](#text-16233b557b61), [ace289579c42](#text-ace289579c42) |
-| maybe-rayon | 0.1.1 | MIT | [0492c8a4e61d](#text-0492c8a4e61d) |
 | memchr | 2.8.3 | Unlicense OR MIT | [65314a6c9668](#text-65314a6c9668), [154c1af2b38e](#text-154c1af2b38e), [ca2abdf69588](#text-ca2abdf69588) |
 | memmap2 | 0.8.0 | MIT OR Apache-2.0 | [b733dbc79d3d](#text-b733dbc79d3d), [c18ee669bac9](#text-c18ee669bac9) |
 | memmap2 | 0.9.11 | MIT OR Apache-2.0 | [b733dbc79d3d](#text-b733dbc79d3d), [c18ee669bac9](#text-c18ee669bac9) |
@@ -320,16 +306,10 @@ Fonts built into the program: Open Sans and Noto Sans Mono (license texts under 
 | multiversion_no_op | 1.0.0 | Apache-2.0 OR MIT | [283ea6cc2997](#text-283ea6cc2997), [7dc2f6402447](#text-7dc2f6402447) |
 | mutate_once | 0.1.2 | BSD-2-Clause | [ac8a998b4ec5](#text-ac8a998b4ec5) |
 | naga | 28.0.0 | MIT OR Apache-2.0 | [4bf96504d6e8](#text-4bf96504d6e8), [359c5310b394](#text-359c5310b394) |
-| new_debug_unreachable | 1.0.6 | MIT | [42d8a095dbff](#text-42d8a095dbff) |
-| no_std_io2 | 0.9.4 | Apache-2.0 OR MIT | [6dc0e068dcf3](#text-6dc0e068dcf3), [8b36c5b71ae0](#text-8b36c5b71ae0) |
-| nom | 8.0.0 | MIT | [e9f8a16f9ed6](#text-e9f8a16f9ed6) |
-| noop_proc_macro | 0.3.0 | MIT | [c458d35c33fe](#text-c458d35c33fe) |
 | notify | 8.2.2 | CC0-1.0 | [3b9a96c5f747](#text-3b9a96c5f747) |
 | notify-types | 2.1.0 | MIT OR Apache-2.0 | [6f5cc4b4fa98](#text-6f5cc4b4fa98), [4b2af3889ac2](#text-4b2af3889ac2) |
-| num-bigint | 0.4.8 | MIT OR Apache-2.0 | [954f335b8baf](#text-954f335b8baf), [14435fbcd271](#text-14435fbcd271) |
 | num-complex | 0.4.6 | MIT OR Apache-2.0 | [954f335b8baf](#text-954f335b8baf), [14435fbcd271](#text-14435fbcd271) |
 | num-conv | 0.2.2 | MIT OR Apache-2.0 | [4bf96504d6e8](#text-4bf96504d6e8), [4d83b119f786](#text-4d83b119f786) |
-| num-derive | 0.4.2 | MIT OR Apache-2.0 | [954f335b8baf](#text-954f335b8baf), [14435fbcd271](#text-14435fbcd271) |
 | num-integer | 0.1.47 | MIT OR Apache-2.0 | [954f335b8baf](#text-954f335b8baf), [14435fbcd271](#text-14435fbcd271) |
 | num-rational | 0.4.2 | MIT OR Apache-2.0 | [954f335b8baf](#text-954f335b8baf), [14435fbcd271](#text-14435fbcd271) |
 | num-traits | 0.2.19 | MIT OR Apache-2.0 | [954f335b8baf](#text-954f335b8baf), [14435fbcd271](#text-14435fbcd271) |
@@ -349,7 +329,6 @@ Fonts built into the program: Open Sans and Noto Sans Mono (license texts under 
 | parking_lot | 0.12.5 | MIT OR Apache-2.0 | [954f335b8baf](#text-954f335b8baf), [8d1f81ea4e87](#text-8d1f81ea4e87) |
 | parking_lot_core | 0.9.12 | MIT OR Apache-2.0 | [954f335b8baf](#text-954f335b8baf), [8d1f81ea4e87](#text-8d1f81ea4e87) |
 | paste | 1.0.15 | MIT OR Apache-2.0 | [85ad950cce87](#text-85ad950cce87), [30fefc3a7d6a](#text-30fefc3a7d6a) |
-| pastey | 0.1.1 | MIT OR Apache-2.0 | [85ad950cce87](#text-85ad950cce87), [30fefc3a7d6a](#text-30fefc3a7d6a) |
 | pdfium-render | 0.9.3 | MIT OR Apache-2.0 | [0fd3c0d940f1](#text-0fd3c0d940f1) |
 | percent-encoding | 2.3.2 | MIT OR Apache-2.0 | [954f335b8baf](#text-954f335b8baf), [7a8093fb4a93](#text-7a8093fb4a93) |
 | phf | 0.13.1 | MIT | [ec5d7c323662](#text-ec5d7c323662) |
@@ -370,7 +349,6 @@ Fonts built into the program: Open Sans and Noto Sans Mono (license texts under 
 | proc-macro2 | 1.0.107 | MIT OR Apache-2.0 | [85ad950cce87](#text-85ad950cce87), [30fefc3a7d6a](#text-30fefc3a7d6a) |
 | proc-macro2-diagnostics | 0.10.1 | MIT/Apache-2.0 | [85ad950cce87](#text-85ad950cce87), [b35c3cb20c9c](#text-b35c3cb20c9c) |
 | profiling | 1.0.18 | MIT OR Apache-2.0 | - |
-| profiling-procmacros | 1.0.18 | MIT OR Apache-2.0 | - |
 | pulldown-cmark | 0.12.2 | MIT | [bef062f5b1d5](#text-bef062f5b1d5) |
 | pulldown-cmark-escape | 0.11.0 | MIT | [bef062f5b1d5](#text-bef062f5b1d5) |
 | pulp | 0.22.3 | MIT | [5c04b92aec59](#text-5c04b92aec59) |
@@ -382,8 +360,6 @@ Fonts built into the program: Open Sans and Noto Sans Mono (license texts under 
 | quick-xml | 0.42.0 | MIT | [12bfa73c9eac](#text-12bfa73c9eac) |
 | quote | 1.0.47 | MIT OR Apache-2.0 | [85ad950cce87](#text-85ad950cce87), [30fefc3a7d6a](#text-30fefc3a7d6a) |
 | rangemap | 1.8.0 | MIT/Apache-2.0 | [669312b448b7](#text-669312b448b7), [d67de7009d65](#text-d67de7009d65) |
-| rav1e | 0.8.1 | BSD-2-Clause | [c0333bf27066](#text-c0333bf27066) |
-| ravif | 0.13.0 | BSD-3-Clause | [15422e729573](#text-15422e729573) |
 | raw-cpuid | 11.6.0 | MIT | [cdd45f4d0c55](#text-cdd45f4d0c55) |
 | raw-window-handle | 0.6.2 | MIT OR Apache-2.0 OR Zlib | [4bf96504d6e8](#text-4bf96504d6e8), [aa69fda6dd94](#text-aa69fda6dd94), [81976b4834c3](#text-81976b4834c3) |
 | rayon | 1.12.0 | MIT OR Apache-2.0 | [954f335b8baf](#text-954f335b8baf), [9e0027807b0c](#text-9e0027807b0c) |
@@ -424,7 +400,6 @@ Fonts built into the program: Open Sans and Noto Sans Mono (license texts under 
 | sha2 | 0.11.0 | MIT OR Apache-2.0 | [e8541ea93f02](#text-e8541ea93f02), [535a6aa345e8](#text-535a6aa345e8) |
 | signal-hook-registry | 1.4.8 | MIT OR Apache-2.0 | [954f335b8baf](#text-954f335b8baf), [aaac889d0a4a](#text-aaac889d0a4a) |
 | simd-adler32 | 0.3.10 | MIT | [627eff66d6c4](#text-627eff66d6c4) |
-| simd_helpers | 0.1.0 | MIT | - |
 | simdutf8 | 0.1.5 | MIT OR Apache-2.0 | [4bf96504d6e8](#text-4bf96504d6e8), [1847e0e06981](#text-1847e0e06981) |
 | simplecss | 0.2.2 | Apache-2.0 OR MIT | [954f335b8baf](#text-954f335b8baf), [c1ecaa7721a2](#text-c1ecaa7721a2) |
 | siphasher | 1.0.3 | MIT/Apache-2.0 | [24e26e8fb783](#text-24e26e8fb783) |
@@ -505,7 +480,6 @@ Fonts built into the program: Open Sans and Noto Sans Mono (license texts under 
 | utf8_iter | 1.0.4 | Apache-2.0 OR MIT | [283ea6cc2997](#text-283ea6cc2997), [7dc2f6402447](#text-7dc2f6402447) |
 | utf_types | 1.0.0 | Apache-2.0 OR MIT | [283ea6cc2997](#text-283ea6cc2997), [7dc2f6402447](#text-7dc2f6402447) |
 | uuid | 1.24.1 | Apache-2.0 OR MIT | [954f335b8baf](#text-954f335b8baf), [11cd7e6caed4](#text-11cd7e6caed4) |
-| v_frame | 0.3.9 | BSD-2-Clause | [615e13b59408](#text-615e13b59408) |
 | vecmath | 1.0.0 | MIT | [c7766d2e29f8](#text-c7766d2e29f8) |
 | walkdir | 2.5.0 | Unlicense/MIT | [65314a6c9668](#text-65314a6c9668), [154c1af2b38e](#text-154c1af2b38e), [ca2abdf69588](#text-ca2abdf69588) |
 | wayland-backend | 0.3.17 | MIT | [b5c6626f6831](#text-b5c6626f6831) |
@@ -547,7 +521,6 @@ Fonts built into the program: Open Sans and Noto Sans Mono (license texts under 
 | xkbcommon-dl | 0.4.2 | MIT | [bddfa77a3498](#text-bddfa77a3498) |
 | xkeysym | 0.2.1 | MIT OR Apache-2.0 OR Zlib | [25b0aac9b4bf](#text-25b0aac9b4bf), [cfbf6a2ee585](#text-cfbf6a2ee585), [92cae7c2e9ac](#text-92cae7c2e9ac) |
 | xmlwriter | 0.1.0 | MIT | [772abf07e583](#text-772abf07e583) |
-| y4m | 0.8.0 | MIT | [6e2d308b0350](#text-6e2d308b0350) |
 | yaml-rust | 0.4.5 | MIT/Apache-2.0 | [954f335b8baf](#text-954f335b8baf), [f853326256f7](#text-f853326256f7) |
 | yansi | 1.0.1 | MIT OR Apache-2.0 | [6b2b73c04ae9](#text-6b2b73c04ae9), [aa62629b3907](#text-aa62629b3907) |
 | yazi | 0.2.1 | Apache-2.0 OR MIT | [954f335b8baf](#text-954f335b8baf), [5aa6355ba426](#text-5aa6355ba426) |
@@ -618,35 +591,6 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
-```
-
-<a id="text-0492c8a4e61d"></a>
-### Text 0492c8a4e61d
-
-Used by: maybe-rayon 0.1.1
-
-```text
-MIT License
-
-Copyright (c) 2021 Joshua Holmer
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
 ```
 
 <a id="text-05f344491a7d"></a>
@@ -1896,7 +1840,7 @@ THE SOFTWARE.
 <a id="text-14435fbcd271"></a>
 ### Text 14435fbcd271
 
-Used by: bitflags 1.3.2, bitflags 2.13.2, getopts 0.2.24, log 0.4.35, num-bigint 0.4.8, num-complex 0.4.6, num-derive 0.4.2, num-integer 0.1.47, num-rational 0.4.2, num-traits 0.2.19, regex-automata 0.4.18, regex-syntax 0.8.12, xdg 3.0.0
+Used by: bitflags 1.3.2, bitflags 2.13.2, getopts 0.2.24, log 0.4.35, num-complex 0.4.6, num-integer 0.1.47, num-rational 0.4.2, num-traits 0.2.19, regex-automata 0.4.18, regex-syntax 0.8.12, xdg 3.0.0
 
 ```text
 Copyright (c) 2014 The Rust Project Developers
@@ -1972,43 +1916,6 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-```
-
-<a id="text-15422e729573"></a>
-### Text 15422e729573
-
-Used by: ravif 0.13.0
-
-```text
-BSD 3-Clause License
-
-Copyright (c) 2020, Kornel
-All rights reserved.
-
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are met:
-
-1. Redistributions of source code must retain the above copyright notice, this
-   list of conditions and the following disclaimer.
-
-2. Redistributions in binary form must reproduce the above copyright notice,
-   this list of conditions and the following disclaimer in the documentation
-   and/or other materials provided with the distribution.
-
-3. Neither the name of the copyright holder nor the names of its
-   contributors may be used to endorse or promote products derived from
-   this software without specific prior written permission.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
-AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
-IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
-FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
-OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
 <a id="text-154c1af2b38e"></a>
@@ -2425,35 +2332,6 @@ freely, subject to the following restrictions:
    misrepresented as being the original software.
 
 3. This notice may not be removed or altered from any source distribution.
-```
-
-<a id="text-1adaa62299b4"></a>
-### Text 1adaa62299b4
-
-Used by: av-scenechange 0.14.1
-
-```text
-MIT License
-
-Copyright (c) 2019 Multimedia and Rust
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
 ```
 
 <a id="text-1b66e3be6894"></a>
@@ -4300,7 +4178,7 @@ limitations under the License.
 <a id="text-283ea6cc2997"></a>
 ### Text 283ea6cc2997
 
-Used by: approx 0.5.1, as-raw-xcb-connection 1.0.1, atomic_refcell 0.1.14, codepage 0.1.3, codespan-reporting 0.12.0, encoding_rs 0.8.44, imgref 1.12.2, kurbo 0.10.4, kurbo 0.11.3, lzma-rust2 0.15.8, lzma-rust2 0.16.5, multiversion_no_op 1.0.0, self_cell 1.3.0, sevenz-rust2 0.19.4, static_assertions 1.1.0, sys-locale 0.3.2, tinyvec 1.12.0, tridi-step 3.2.0, unicode-linebreak 0.1.5, utf16_iter 1.1.0, utf8_iter 1.0.4, utf_types 1.0.0, write16 1.0.0, x11rb 0.13.2, x11rb-protocol 0.13.2, zeroize 1.9.2, zeroize_derive 1.5.0, zune-core 0.5.3, zune-jpeg 0.5.15
+Used by: approx 0.5.1, as-raw-xcb-connection 1.0.1, atomic_refcell 0.1.14, codepage 0.1.3, codespan-reporting 0.12.0, encoding_rs 0.8.44, kurbo 0.10.4, kurbo 0.11.3, lzma-rust2 0.15.8, lzma-rust2 0.16.5, multiversion_no_op 1.0.0, self_cell 1.3.0, sevenz-rust2 0.19.4, static_assertions 1.1.0, sys-locale 0.3.2, tinyvec 1.12.0, tridi-step 3.2.0, unicode-linebreak 0.1.5, utf16_iter 1.1.0, utf8_iter 1.0.4, utf_types 1.0.0, write16 1.0.0, x11rb 0.13.2, x11rb-protocol 0.13.2, zeroize 1.9.2, zeroize_derive 1.5.0, zune-core 0.5.3, zune-jpeg 0.5.15
 
 ```text
 Apache License
@@ -5257,7 +5135,7 @@ THE SOFTWARE.
 <a id="text-30fefc3a7d6a"></a>
 ### Text 30fefc3a7d6a
 
-Used by: adler2 2.0.1, allocator-api2 0.2.22, anyhow 1.0.104, async-recursion 1.1.1, async-trait 0.1.92, auto_enums 0.8.10, basic-toml 0.1.10, cryoglyph 0.1.0, derive_utils 0.16.0, displaydoc 0.2.7, drm 0.11.1, drm-ffi 0.7.1, drm-sys 0.6.1, endi 1.1.1, enumn 0.1.14, event-listener 5.4.2, event-listener-strategy 0.5.4, fast-float2 0.2.4, fastrand 2.5.0, find-crate 0.6.3, futures-lite 2.6.1, glam 0.25.0, glow 0.16.0, gstreamer 0.23.7, gstreamer-app 0.23.5, gstreamer-app-sys 0.23.5, gstreamer-base 0.23.6, gstreamer-base-sys 0.23.6, gstreamer-sys 0.23.6, gstreamer-video 0.23.6, gstreamer-video-sys 0.23.6, hex_color 3.0.0, itoa 1.0.18, jxl-bitstream 1.1.0, jxl-coding 1.0.1, jxl-color 0.11.0, jxl-frame 0.13.3, jxl-grid 0.6.2, jxl-image 0.13.0, jxl-jbr 0.2.1, jxl-modular 0.11.3, jxl-oxide 0.12.6, jxl-oxide-common 1.0.0, jxl-render 0.12.4, jxl-threadpool 1.0.0, jxl-vardct 0.11.1, khronos-egl 6.0.0, lazy_static 1.5.1, linux-raw-sys 0.12.1, linux-raw-sys 0.4.15, linux-raw-sys 0.6.5, once_cell 1.21.4, option-operations 0.5.0, ordered-stream 0.2.0, parking 2.2.1, paste 1.0.15, pastey 0.1.1, pin-project-lite 0.2.17, polling 3.11.0, proc-macro-crate 3.5.0, proc-macro2 1.0.107, quote 1.0.47, rustc-hash 1.1.0, rustc-hash 2.1.3, rustix 0.38.44, rustix 1.1.6, rustversion 1.0.23, serde 1.0.229, serde_core 1.0.229, serde_derive 1.0.229, serde_json 1.0.157, serde_repr 0.1.21, smol_str 0.3.6, syn 2.0.119, syn 3.0.3, thiserror 1.0.69, thiserror 2.0.20, thiserror-impl 1.0.69, thiserror-impl 2.0.20, typed-path 0.13.0, typeid 1.0.3, unic-langid 0.9.6, unic-langid-impl 0.9.6, unicode-ident 1.0.24, x11-dl 2.21.0, zmij 1.0.23, zvariant_utils 4.0.0
+Used by: adler2 2.0.1, allocator-api2 0.2.22, async-recursion 1.1.1, async-trait 0.1.92, auto_enums 0.8.10, basic-toml 0.1.10, cryoglyph 0.1.0, derive_utils 0.16.0, displaydoc 0.2.7, drm 0.11.1, drm-ffi 0.7.1, drm-sys 0.6.1, endi 1.1.1, enumn 0.1.14, event-listener 5.4.2, event-listener-strategy 0.5.4, fast-float2 0.2.4, fastrand 2.5.0, find-crate 0.6.3, futures-lite 2.6.1, glam 0.25.0, glow 0.16.0, gstreamer 0.23.7, gstreamer-app 0.23.5, gstreamer-app-sys 0.23.5, gstreamer-base 0.23.6, gstreamer-base-sys 0.23.6, gstreamer-sys 0.23.6, gstreamer-video 0.23.6, gstreamer-video-sys 0.23.6, hex_color 3.0.0, itoa 1.0.18, jxl-bitstream 1.1.0, jxl-coding 1.0.1, jxl-color 0.11.0, jxl-frame 0.13.3, jxl-grid 0.6.2, jxl-image 0.13.0, jxl-jbr 0.2.1, jxl-modular 0.11.3, jxl-oxide 0.12.6, jxl-oxide-common 1.0.0, jxl-render 0.12.4, jxl-threadpool 1.0.0, jxl-vardct 0.11.1, khronos-egl 6.0.0, lazy_static 1.5.1, linux-raw-sys 0.12.1, linux-raw-sys 0.4.15, linux-raw-sys 0.6.5, once_cell 1.21.4, option-operations 0.5.0, ordered-stream 0.2.0, parking 2.2.1, paste 1.0.15, pin-project-lite 0.2.17, polling 3.11.0, proc-macro-crate 3.5.0, proc-macro2 1.0.107, quote 1.0.47, rustc-hash 1.1.0, rustc-hash 2.1.3, rustix 0.38.44, rustix 1.1.6, rustversion 1.0.23, serde 1.0.229, serde_core 1.0.229, serde_derive 1.0.229, serde_json 1.0.157, serde_repr 0.1.21, smol_str 0.3.6, syn 2.0.119, syn 3.0.3, thiserror 1.0.69, thiserror 2.0.20, thiserror-impl 1.0.69, thiserror-impl 2.0.20, typed-path 0.13.0, typeid 1.0.3, unic-langid 0.9.6, unic-langid-impl 0.9.6, unicode-ident 1.0.24, x11-dl 2.21.0, zmij 1.0.23, zvariant_utils 4.0.0
 
 ```text
 Permission is hereby granted, free of charge, to any
@@ -6346,39 +6224,6 @@ Public License instead of this License.  But first, please read
 <https://www.gnu.org/licenses/why-not-lgpl.html>.
 ```
 
-<a id="text-39cf2da102e4"></a>
-### Text 39cf2da102e4
-
-Used by: bitstream-io 4.10.0
-
-```text
-Copyright (c) 2017 Brian Langenberger
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-```
-
 <a id="text-3a036676ec8c"></a>
 ### Text 3a036676ec8c
 
@@ -6950,43 +6795,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-<a id="text-42926e590380"></a>
-### Text 42926e590380
-
-Used by: as-slice 0.2.1
-
-```text
-Copyright (c) 2018 Jorge Aparicio
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-```
-
 <a id="text-42d8a095dbff"></a>
 ### Text 42d8a095dbff
 
-Used by: new_debug_unreachable 1.0.6, ordered-float 5.5.1
+Used by: ordered-float 5.5.1
 
 ```text
 Copyright (c) 2015 Jonathan Reem
@@ -8972,39 +8784,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-<a id="text-615e13b59408"></a>
-### Text 615e13b59408
-
-Used by: v_frame 0.3.9
-
-```text
-BSD 2-Clause License
-
-Copyright (c) 2017-2022, the rav1e contributors
-All rights reserved.
-
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are met:
-
-- Redistributions of source code must retain the above copyright notice, this
-  list of conditions and the following disclaimer.
-
-- Redistributions in binary form must reproduce the above copyright notice,
-  this list of conditions and the following disclaimer in the documentation
-  and/or other materials provided with the distribution.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
-AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
-IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
-FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
-OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-```
-
 <a id="text-627eff66d6c4"></a>
 ### Text 627eff66d6c4
 
@@ -10080,7 +9859,7 @@ DEALINGS IN THE SOFTWARE.
 <a id="text-6d489af62926"></a>
 ### Text 6d489af62926
 
-Used by: almost 0.2.0, constant_time_eq 0.6.2, imgref 1.12.2
+Used by: almost 0.2.0, constant_time_eq 0.6.2
 
 ```text
 Creative Commons Legal Code
@@ -10209,7 +9988,7 @@ express Statement of Purpose.
 <a id="text-6dc0e068dcf3"></a>
 ### Text 6dc0e068dcf3
 
-Used by: bit_field 0.10.3, clipboard_wayland 0.2.2, crc32fast 1.5.6, ctor 0.10.1, dpi 0.1.2, hex 0.4.3, no_std_io2 0.9.4, quick-error 2.0.1, toml_datetime 1.1.1+spec-1.1.0, toml_edit 0.25.13+spec-1.1.0, toml_parser 1.1.3+spec-1.1.0, winit 0.31.0-beta.2, winit-common 0.31.0-beta.2, winit-core 0.31.0-beta.2, winit-wayland 0.31.0-beta.2, winit-x11 0.31.0-beta.2
+Used by: bit_field 0.10.3, clipboard_wayland 0.2.2, crc32fast 1.5.6, ctor 0.10.1, dpi 0.1.2, hex 0.4.3, quick-error 2.0.1, toml_datetime 1.1.1+spec-1.1.0, toml_edit 0.25.13+spec-1.1.0, toml_parser 1.1.3+spec-1.1.0, winit 0.31.0-beta.2, winit-common 0.31.0-beta.2, winit-core 0.31.0-beta.2, winit-wayland 0.31.0-beta.2, winit-x11 0.31.0-beta.2
 
 ```text
 Apache License
@@ -10413,36 +10192,6 @@ Apache License
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
    See the License for the specific language governing permissions and
    limitations under the License.
-```
-
-<a id="text-6e2d308b0350"></a>
-### Text 6e2d308b0350
-
-Used by: y4m 0.8.0
-
-```text
-The MIT License (MIT)
-
-Copyright (c) 2015-2019 PistonDevelopers
-Copyright (c) 2019 image-rs contributors
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
 ```
 
 <a id="text-6e9587a31f8b"></a>
@@ -13112,7 +12861,7 @@ DEALINGS IN THE SOFTWARE.
 <a id="text-85ad950cce87"></a>
 ### Text 85ad950cce87
 
-Used by: allocator-api2 0.2.22, anyhow 1.0.104, async-trait 0.1.92, basic-toml 0.1.10, constant_time_eq 0.6.2, enumn 0.1.14, itoa 1.0.18, jxl-bitstream 1.1.0, jxl-coding 1.0.1, jxl-color 0.11.0, jxl-frame 0.13.3, jxl-grid 0.6.2, jxl-image 0.13.0, jxl-jbr 0.2.1, jxl-modular 0.11.3, jxl-oxide 0.12.6, jxl-oxide-common 1.0.0, jxl-render 0.12.4, jxl-threadpool 1.0.0, jxl-vardct 0.11.1, libc 0.2.191, litrs 1.0.0, paste 1.0.15, pastey 0.1.1, proc-macro2 1.0.107, proc-macro2-diagnostics 0.10.1, quote 1.0.47, rustc-hash 2.1.3, rustversion 1.0.23, ryu 1.0.23, serde 1.0.229, serde_core 1.0.229, serde_derive 1.0.229, serde_json 1.0.157, serde_repr 0.1.21, syn 2.0.119, syn 3.0.3, thiserror 1.0.69, thiserror 2.0.20, thiserror-impl 1.0.69, thiserror-impl 2.0.20, typed-path 0.13.0, typeid 1.0.3, unicode-ident 1.0.24
+Used by: allocator-api2 0.2.22, async-trait 0.1.92, basic-toml 0.1.10, constant_time_eq 0.6.2, enumn 0.1.14, itoa 1.0.18, jxl-bitstream 1.1.0, jxl-coding 1.0.1, jxl-color 0.11.0, jxl-frame 0.13.3, jxl-grid 0.6.2, jxl-image 0.13.0, jxl-jbr 0.2.1, jxl-modular 0.11.3, jxl-oxide 0.12.6, jxl-oxide-common 1.0.0, jxl-render 0.12.4, jxl-threadpool 1.0.0, jxl-vardct 0.11.1, libc 0.2.191, litrs 1.0.0, paste 1.0.15, proc-macro2 1.0.107, proc-macro2-diagnostics 0.10.1, quote 1.0.47, rustc-hash 2.1.3, rustversion 1.0.23, ryu 1.0.23, serde 1.0.229, serde_core 1.0.229, serde_derive 1.0.229, serde_json 1.0.157, serde_repr 0.1.21, syn 2.0.119, syn 3.0.3, thiserror 1.0.69, thiserror 2.0.20, thiserror-impl 1.0.69, thiserror-impl 2.0.20, typed-path 0.13.0, typeid 1.0.3, unicode-ident 1.0.24
 
 ```text
 Apache License
@@ -13399,66 +13148,6 @@ Used by: tiff 0.11.3
 MIT License
 
 Copyright (c) 2018 PistonDevelopers
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
-
-<a id="text-8adee6e9dc6d"></a>
-### Text 8adee6e9dc6d
-
-Used by: aligned 0.4.3
-
-```text
-Copyright (c) 2017 Jorge Aparicio
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-```
-
-<a id="text-8b36c5b71ae0"></a>
-### Text 8b36c5b71ae0
-
-Used by: no_std_io2 0.9.4
-
-```text
-Copyright (c) 2020-2021  Brendan Molloy <brendan@bbqsrc.net>
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -14742,7 +14431,7 @@ DEALINGS IN THE SOFTWARE.
 <a id="text-954f335b8baf"></a>
 ### Text 954f335b8baf
 
-Used by: ahash 0.8.12, aligned 0.4.3, arc-swap 1.9.2, arrayvec 0.7.8, as-slice 0.2.1, async-recursion 1.1.1, base64 0.22.1, base64 0.23.1, bitflags 1.3.2, bitflags 2.13.2, bitstream-io 4.10.0, bstr 1.13.1, btoi 0.5.0, bumpalo 3.20.3, by_address 1.2.1, bzip2 0.6.1, cfg-if 1.0.4, core_detect 1.0.0, crossbeam-deque 0.8.7, crossbeam-epoch 0.9.20, crossbeam-utils 0.8.22, cryoglyph 0.1.0, data-url 0.3.2, displaydoc 0.2.7, either 1.17.0, equivalent 1.0.2, errno 0.3.14, euclid 0.22.14, event-listener 5.4.2, event-listener-strategy 0.5.4, fastrand 2.5.0, filetime 0.2.30, flate2 1.1.11, fnv 1.0.7, form_urlencoded 1.2.2, four-cc 0.4.0, futures-lite 2.6.1, gethostname 1.1.0, getopts 0.2.24, gif 0.13.3, gif 0.14.2, glow 0.16.0, gltf 1.4.1, gltf-derive 1.4.1, gltf-json 1.4.1, gstreamer 0.23.7, gstreamer-app 0.23.5, gstreamer-base 0.23.6, gstreamer-video 0.23.6, hashbrown 0.15.5, hashbrown 0.16.1, hashbrown 0.17.1, heck 0.4.1, heck 0.5.0, hex_color 3.0.0, idna 1.1.0, idna_adapter 1.2.2, indexmap 2.14.0, itertools 0.14.0, keyboard-types 0.8.3, khronos-egl 6.0.0, lazy_static 1.5.1, linux-raw-sys 0.12.1, linux-raw-sys 0.4.15, linux-raw-sys 0.6.5, lock_api 0.4.14, log 0.4.35, mime 0.3.17, num-bigint 0.4.8, num-complex 0.4.6, num-derive 0.4.2, num-integer 0.1.47, num-rational 0.4.2, num-traits 0.2.19, once_cell 1.21.4, option-operations 0.5.0, ordered-stream 0.2.0, palette 0.7.7, palette_derive 0.7.7, palette_math 0.7.7, parking 2.2.1, parking_lot 0.12.5, parking_lot_core 0.9.12, percent-encoding 2.3.2, png 0.17.16, png 0.18.1, polling 3.11.0, rayon 1.12.0, rayon-core 1.13.0, regex-automata 0.4.18, regex-syntax 0.8.12, renderdoc-sys 1.1.0, ron 0.12.2, roxmltree 0.20.0, roxmltree 0.21.2, rustc-hash 1.1.0, rustix 0.38.44, rustix 1.1.6, scoped-tls 1.0.1, scopeguard 1.2.0, signal-hook-registry 1.4.8, simplecss 0.2.2, smallvec 1.15.2, smol_str 0.3.6, socket2 0.6.5, stable_deref_trait 1.2.1, svgtypes 0.15.3, swash 0.2.10, tar 0.4.46, tempfile 3.27.0, toml 0.5.11, ttf-parser 0.25.1, two-face 0.4.5, unic-langid 0.9.6, unic-langid-impl 0.9.6, unicase 2.9.0, unicode-bidi 0.3.18, unicode-bidi-mirroring 0.4.0, unicode-ccc 0.4.0, unicode-properties 0.1.4, unicode-segmentation 1.13.3, unicode-vo 0.1.0, unicode-width 0.2.2, url 2.5.8, utf16string 0.2.0, uuid 1.24.1, weezl 0.1.12, xdg 3.0.0, yaml-rust 0.4.5, yazi 0.2.1, zeno 0.3.3
+Used by: ahash 0.8.12, arc-swap 1.9.2, arrayvec 0.7.8, async-recursion 1.1.1, base64 0.22.1, base64 0.23.1, bitflags 1.3.2, bitflags 2.13.2, bstr 1.13.1, btoi 0.5.0, bumpalo 3.20.3, by_address 1.2.1, bzip2 0.6.1, cfg-if 1.0.4, core_detect 1.0.0, crossbeam-deque 0.8.7, crossbeam-epoch 0.9.20, crossbeam-utils 0.8.22, cryoglyph 0.1.0, data-url 0.3.2, displaydoc 0.2.7, either 1.17.0, equivalent 1.0.2, errno 0.3.14, euclid 0.22.14, event-listener 5.4.2, event-listener-strategy 0.5.4, fastrand 2.5.0, filetime 0.2.30, flate2 1.1.11, fnv 1.0.7, form_urlencoded 1.2.2, four-cc 0.4.0, futures-lite 2.6.1, gethostname 1.1.0, getopts 0.2.24, gif 0.13.3, gif 0.14.2, glow 0.16.0, gltf 1.4.1, gltf-derive 1.4.1, gltf-json 1.4.1, gstreamer 0.23.7, gstreamer-app 0.23.5, gstreamer-base 0.23.6, gstreamer-video 0.23.6, hashbrown 0.15.5, hashbrown 0.16.1, hashbrown 0.17.1, heck 0.4.1, heck 0.5.0, hex_color 3.0.0, idna 1.1.0, idna_adapter 1.2.2, indexmap 2.14.0, itertools 0.14.0, keyboard-types 0.8.3, khronos-egl 6.0.0, lazy_static 1.5.1, linux-raw-sys 0.12.1, linux-raw-sys 0.4.15, linux-raw-sys 0.6.5, lock_api 0.4.14, log 0.4.35, mime 0.3.17, num-complex 0.4.6, num-integer 0.1.47, num-rational 0.4.2, num-traits 0.2.19, once_cell 1.21.4, option-operations 0.5.0, ordered-stream 0.2.0, palette 0.7.7, palette_derive 0.7.7, palette_math 0.7.7, parking 2.2.1, parking_lot 0.12.5, parking_lot_core 0.9.12, percent-encoding 2.3.2, png 0.17.16, png 0.18.1, polling 3.11.0, rayon 1.12.0, rayon-core 1.13.0, regex-automata 0.4.18, regex-syntax 0.8.12, renderdoc-sys 1.1.0, ron 0.12.2, roxmltree 0.20.0, roxmltree 0.21.2, rustc-hash 1.1.0, rustix 0.38.44, rustix 1.1.6, scoped-tls 1.0.1, scopeguard 1.2.0, signal-hook-registry 1.4.8, simplecss 0.2.2, smallvec 1.15.2, smol_str 0.3.6, socket2 0.6.5, stable_deref_trait 1.2.1, svgtypes 0.15.3, swash 0.2.10, tar 0.4.46, tempfile 3.27.0, toml 0.5.11, ttf-parser 0.25.1, two-face 0.4.5, unic-langid 0.9.6, unic-langid-impl 0.9.6, unicase 2.9.0, unicode-bidi 0.3.18, unicode-bidi-mirroring 0.4.0, unicode-ccc 0.4.0, unicode-properties 0.1.4, unicode-segmentation 1.13.3, unicode-vo 0.1.0, unicode-width 0.2.2, url 2.5.8, utf16string 0.2.0, uuid 1.24.1, weezl 0.1.12, xdg 3.0.0, yaml-rust 0.4.5, yazi 0.2.1, zeno 0.3.3
 
 ```text
 Apache License
@@ -15726,43 +15415,6 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
-```
-
-<a id="text-a0d6ea9932a4"></a>
-### Text a0d6ea9932a4
-
-Used by: avif-serialize 0.8.9
-
-```text
-BSD 3-Clause License
-
-Copyright (c) 2020, Cloudflare, Inc.
-All rights reserved.
-
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are met:
-
-1. Redistributions of source code must retain the above copyright notice, this
-   list of conditions and the following disclaimer.
-
-2. Redistributions in binary form must reproduce the above copyright notice,
-   this list of conditions and the following disclaimer in the documentation
-   and/or other materials provided with the distribution.
-
-3. Neither the name of the copyright holder nor the names of its
-   contributors may be used to endorse or promote products derived from
-   this software without specific prior written permission.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
-AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
-IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
-FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
-OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
 <a id="text-a0e7d0739e03"></a>
@@ -18652,39 +18304,6 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ```
 
-<a id="text-c0333bf27066"></a>
-### Text c0333bf27066
-
-Used by: rav1e 0.8.1
-
-```text
-BSD 2-Clause License
-
-Copyright (c) 2017-2023, the rav1e contributors
-All rights reserved.
-
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are met:
-
-* Redistributions of source code must retain the above copyright notice, this
-  list of conditions and the following disclaimer.
-
-* Redistributions in binary form must reproduce the above copyright notice,
-  this list of conditions and the following disclaimer in the documentation
-  and/or other materials provided with the distribution.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
-AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
-IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
-FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
-OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-```
-
 <a id="text-c0867657d24d"></a>
 ### Text c0867657d24d
 
@@ -19292,35 +18911,6 @@ option. All files in the project carrying such notice may not be
 copied, modified, or distributed except according to those terms.
 ```
 
-<a id="text-c458d35c33fe"></a>
-### Text c458d35c33fe
-
-Used by: noop_proc_macro 0.3.0
-
-```text
-MIT License
-
-Copyright (c) 2019 Luca Barbato
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
-
 <a id="text-c48b7333c00b"></a>
 ### Text c48b7333c00b
 
@@ -19381,39 +18971,6 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-```
-
-<a id="text-c65bfe3f2047"></a>
-### Text c65bfe3f2047
-
-Used by: av1-grain 0.2.5
-
-```text
-BSD 2-Clause License
-
-Copyright (c) 2022-2022, the rav1e contributors
-All rights reserved.
-
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are met:
-
-- Redistributions of source code must retain the above copyright notice, this
-  list of conditions and the following disclaimer.
-
-- Redistributions in binary form must reproduce the above copyright notice,
-  this list of conditions and the following disclaimer in the documentation
-  and/or other materials provided with the distribution.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
-AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
-IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
-FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
-OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
 <a id="text-c6f57306e031"></a>
@@ -20535,35 +20092,6 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
-```
-
-<a id="text-d35b20f68e40"></a>
-### Text d35b20f68e40
-
-Used by: arg_enum_proc_macro 0.3.4
-
-```text
-MIT License
-
-Copyright (c) 2018 Luca Barbato
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
 ```
 
 <a id="text-d501c719f881"></a>
@@ -22107,49 +21635,6 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ```
 
-<a id="text-e8b343631bd8"></a>
-### Text e8b343631bd8
-
-Used by: loop9 0.1.5
-
-```text
-© Kornel Lesiński
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the “Software”), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-```
-
-<a id="text-e9f8a16f9ed6"></a>
-### Text e9f8a16f9ed6
-
-Used by: nom 8.0.0
-
-```text
-Copyright (c) 2014-2019 Geoffroy Couprie
-
-Permission is hereby granted, free of charge, to any person obtaining
-a copy of this software and associated documentation files (the
-"Software"), to deal in the Software without restriction, including
-without limitation the rights to use, copy, modify, merge, publish,
-distribute, sublicense, and/or sell copies of the Software, and to
-permit persons to whom the Software is furnished to do so, subject to
-the following conditions:
-
-The above copyright notice and this permission notice shall be
-included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
-EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
-NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
-LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
-WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-```
-
 <a id="text-ea753cf1e3ec"></a>
 ### Text ea753cf1e3ec
 
@@ -22378,7 +21863,7 @@ DEALINGS IN THE SOFTWARE.
 <a id="text-f3d5a6ab65e6"></a>
 ### Text f3d5a6ab65e6
 
-Used by: aligned-vec 0.6.4, reborrow 0.5.5
+Used by: reborrow 0.5.5
 
 ```text
 MIT License
@@ -23098,35 +22583,6 @@ distributed under the License is distributed on an "AS IS" BASIS,
 WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
-```
-
-<a id="text-fcda9ee8d6c9"></a>
-### Text fcda9ee8d6c9
-
-Used by: equator 0.4.2, equator-macro 0.4.2
-
-```text
-MIT License
-
-Copyright (c) 2023 sarah
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
 ```
 
 <a id="text-fdd1c2117bcf"></a>
