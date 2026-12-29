@@ -243,6 +243,34 @@ impl SctkEventLoop {
                                     *e = FrameStatus::Ready;
                                 }
                             }
+                            crate::platform_specific::Action::FrameSkipped(
+                                id,
+                            ) => {
+                                // The frame callback asked for with the redraw
+                                // only takes effect with a commit, which a
+                                // present would have made.
+                                for s in state
+                                    .layer_surfaces
+                                    .iter()
+                                    .map(|s| s.surface.wl_surface())
+                                    .chain(
+                                        state
+                                            .popmgr
+                                            .popups()
+                                            .map(|s| s.popup.wl_surface()),
+                                    )
+                                    .chain(
+                                        state.lock_surfaces.iter().map(|s| {
+                                            s.session_lock_surface.wl_surface()
+                                        }),
+                                    )
+                                    .filter(|s| {
+                                        s.id().as_ptr() as usize == id.into_raw()
+                                    })
+                                {
+                                    s.commit();
+                                }
+                            }
                             crate::platform_specific::Action::Dropped(id) => {
                                 _ = state.destroyed.remove(&id.inner());
                             }
