@@ -28,7 +28,8 @@ Architecture: amd64 arm64
 Depends: ${misc:Depends}, ${shlibs:Depends}, libheif1 (>= 1.17),
  gstreamer1.0-plugins-base, gstreamer1.0-plugins-good,
  libwayland-client0, libxkbcommon0, libxkbcommon-x11-0
-Suggests: libreoffice-writer, libreoffice-impress
+Recommends: ghostscript, libgxps-utils, bubblewrap
+Suggests: libreoffice-writer, libreoffice-impress, texlive-binaries
 Conflicts: cosmic-previewer
 Replaces: cosmic-previewer
 Description: Quick file previewer for the COSMIC(TM) desktop
@@ -38,7 +39,9 @@ Description: Quick file previewer for the COSMIC(TM) desktop
  and text files.
  .
  Spreadsheets show as tables. With LibreOffice installed, word-processor
- documents and presentations show as their real pages.
+ documents and presentations show as their real pages. PostScript, EPS and
+ XPS files show as pages with ghostscript and libgxps-utils, DVI files with
+ texlive-binaries.
  .
  Also installs a freedesktop thumbnailer so file managers show thumbnails of
  3D models, G-code, WOFF2 fonts, HEIC, AVIF, JPEG XL and camera RAW images,

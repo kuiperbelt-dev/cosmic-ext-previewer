@@ -1,5 +1,6 @@
 pub mod anim;
 pub mod archive;
+pub mod convert;
 pub mod font;
 pub mod gcode;
 pub mod highlight;
@@ -12,6 +13,7 @@ pub mod markdown;
 pub mod media;
 pub mod mesh;
 pub mod office;
+pub mod pages;
 #[cfg(feature = "pdf")]
 pub mod pdf;
 pub mod raw;

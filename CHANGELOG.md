@@ -1,5 +1,10 @@
 # Previewer changelog
 
+## 0.3.0 (not released yet)
+
+- PostScript, EPS, XPS and DVI files open as pages, with zoom, fit and thumbnails.
+- A PostScript file is a program, so it is converted where it can't reach your other files or the network.
+
 ## 0.2.7 (2026-12-27)
 
 - Messages in plain words.

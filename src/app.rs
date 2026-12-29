@@ -18,6 +18,8 @@ use crate::viewers::{
     anim, archive, font, gcode, image, info, jxl, load, markdown, mesh, office, raw, svg, table,
     text, text_view,
 };
+#[cfg(feature = "pdf")]
+use crate::viewers::{convert, pages};
 use crate::window_fit::{self, Chrome, ContentSize};
 use crate::zoom_view;
 use cosmic::app::{ApplicationExt, Task};
@@ -344,6 +346,14 @@ pub enum Message {
     ),
     /// Show this sheet of the open spreadsheet.
     OfficeSheet(usize),
+    /// A converter made a PDF of a PostScript, XPS or DVI file: the PDF and
+    /// its first page.
+    #[cfg(feature = "pdf")]
+    Converted(
+        PathBuf,
+        load::CancelToken,
+        Result<(PathBuf, u32, u32, u32, Vec<u8>), String>,
+    ),
     /// Frame/position refresh while a media viewer is open.
     #[cfg(feature = "media")]
     MediaTick,
@@ -457,6 +467,15 @@ pub enum ActiveViewer {
     },
     #[cfg(feature = "pdf")]
     PdfLoading(PathBuf, load::LoadGuard),
+    /// A converter at work on a file; the guard names this load, and the
+    /// converter dies when this state is replaced or dropped.
+    #[cfg(feature = "pdf")]
+    Converting(
+        PathBuf,
+        load::LoadGuard,
+        convert::KillOnDrop,
+        pages::Converter,
+    ),
     #[cfg(feature = "media")]
     Media(Box<media::Player>),
     Info(info::InfoData),
@@ -680,7 +699,7 @@ fn content_size(active: &ActiveViewer) -> Option<(ContentSize, Chrome, bool)> {
             (ContentSize::Card, header, true)
         }
         #[cfg(feature = "pdf")]
-        ActiveViewer::PdfLoading(..) => (
+        ActiveViewer::PdfLoading(..) | ActiveViewer::Converting(..) => (
             ContentSize::Page {
                 aspect: window_fit::LETTER_ASPECT,
             },
@@ -830,6 +849,9 @@ fn build_registry() -> Registry {
     // sniffs archives.
     viewers.register(Box::new(office::OfficeViewer));
     viewers.register(Box::new(gcode::GcodeViewer));
+    // Ahead of the picture viewer: an EPS file's type says it is a picture.
+    #[cfg(feature = "pdf")]
+    viewers.register(Box::new(pages::PagesViewer));
     #[cfg(feature = "media")]
     viewers.register(Box::new(media::MediaViewer));
     #[cfg(feature = "pdf")]
@@ -915,6 +937,19 @@ fn choose(path: &Path, registry: &Registry) -> ActiveViewer {
         },
         #[cfg(feature = "pdf")]
         Some("pdf") => ActiveViewer::PdfLoading(path.to_path_buf(), Default::default()),
+        #[cfg(feature = "pdf")]
+        Some("pages") => match pages::Kind::of(mime.essence_str(), path) {
+            Some(kind) => match pages::Converter::detect(kind) {
+                Ok(converter) => ActiveViewer::Converting(
+                    path.to_path_buf(),
+                    Default::default(),
+                    Default::default(),
+                    converter,
+                ),
+                Err(note) => ActiveViewer::Info(card(path, note)),
+            },
+            None => ActiveViewer::Info(info::load(path)),
+        },
         #[cfg(feature = "media")]
         Some("media") => match media::Player::open(path) {
             Ok(mut player) => {
@@ -985,7 +1020,7 @@ fn release_viewer(active: &mut ActiveViewer) {
 
 /// Ends the process once a killed document conversion has cleaned up.
 fn end_process() -> ! {
-    crate::viewers::office::convert::wait_idle(std::time::Duration::from_secs(1));
+    crate::viewers::convert::wait_idle(std::time::Duration::from_secs(1));
     std::process::exit(0)
 }
 
@@ -1076,7 +1111,7 @@ fn awaits(
         | ActiveViewer::MeshLoading(p, g)
         | ActiveViewer::ArchiveLoading(p, g) => (p, g),
         #[cfg(feature = "pdf")]
-        ActiveViewer::PdfLoading(p, g) => (p, g),
+        ActiveViewer::PdfLoading(p, g) | ActiveViewer::Converting(p, g, ..) => (p, g),
         _ => return false,
     };
     current == Some(path) && loading == path && guard.issued(load)
@@ -1145,6 +1180,31 @@ fn pdf_parse_async(path: PathBuf, load: load::CancelToken) -> Task<Message> {
         });
         Message::PdfParsed(path, load, parsed)
     })
+}
+
+/// Converts a file and renders the first page of what came out.
+#[cfg(feature = "pdf")]
+fn convert_async(
+    path: PathBuf,
+    load: load::CancelToken,
+    killer: convert::Killer,
+    converter: pages::Converter,
+) -> Task<Message> {
+    off_thread(move || {
+        let result = no_panic(|| {
+            let pdf = converter.convert(&path, &load, &killer)?;
+            first_page(pdf)
+        });
+        Message::Converted(path, load, result)
+    })
+}
+
+/// A converted PDF with its page count and first page.
+#[cfg(feature = "pdf")]
+fn first_page(pdf: PathBuf) -> Result<(PathBuf, u32, u32, u32, Vec<u8>), String> {
+    let pages = pdf::page_count(&pdf)?;
+    let (w, h, rgba) = pdf::render_page(&pdf, 0, 1.0)?;
+    Ok((pdf, pages, w, h, rgba))
 }
 
 /// Scrolls a page shown fit to width back to its top.
@@ -1247,12 +1307,7 @@ fn office_tasks(state: &office::State) -> Task<Message> {
     if let Some(converter) = state.converter.clone() {
         let killer = state.killer.0.clone();
         let convert = off_thread(move || {
-            let result = no_panic(|| {
-                let pdf = converter.convert(&path, &token, &killer)?;
-                let pages = pdf::page_count(&pdf)?;
-                let (w, h, rgba) = pdf::render_page(&pdf, 0, 1.0)?;
-                Ok((pdf, pages, w, h, rgba))
-            });
+            let result = no_panic(|| first_page(converter.convert(&path, &token, &killer)?));
             Message::OfficeConverted(path, token, result)
         });
         return Task::batch([read, convert]);
@@ -2039,7 +2094,9 @@ impl App {
                 loaded,
             ),
             #[cfg(feature = "pdf")]
-            ActiveViewer::PdfLoading(..) => self.view_image_loading(),
+            ActiveViewer::PdfLoading(..) | ActiveViewer::Converting(..) => {
+                self.view_image_loading()
+            }
             #[cfg(feature = "media")]
             ActiveViewer::Media(player) => self.view_media(player),
             ActiveViewer::Info(data) => self.view_info(data),
@@ -2776,6 +2833,17 @@ impl App {
                     return Task::none();
                 }
                 self.active = pdf_viewer(path, result);
+                Task::none()
+            }
+            #[cfg(feature = "pdf")]
+            Message::Converted(path, load, result) => {
+                if !awaits(&self.active, self.path.as_deref(), &path, &load) {
+                    return Task::none();
+                }
+                self.active = match result {
+                    Ok((pdf, pages, w, h, rgba)) => pdf_viewer(pdf, Ok((pages, w, h, rgba))),
+                    Err(reason) => ActiveViewer::Info(info::load_failed(&path, reason)),
+                };
                 Task::none()
             }
             #[cfg(feature = "pdf")]
@@ -3565,6 +3633,13 @@ impl App {
             ActiveViewer::ArchiveLoading(p, guard) => list_archive_async(p.clone(), guard.token()),
             #[cfg(feature = "pdf")]
             ActiveViewer::PdfLoading(p, guard) => pdf_parse_async(p.clone(), guard.token()),
+            #[cfg(feature = "pdf")]
+            ActiveViewer::Converting(p, guard, killer, converter) => convert_async(
+                p.clone(),
+                guard.token(),
+                killer.0.clone(),
+                converter.clone(),
+            ),
             ActiveViewer::Office(state) => office_tasks(state),
             _ => return Task::none(),
         };

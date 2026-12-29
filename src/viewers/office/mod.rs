@@ -13,6 +13,7 @@ pub mod thumb;
 pub mod view;
 
 use crate::registry::{Rank, Viewer};
+use crate::viewers::convert::KillOnDrop;
 use crate::viewers::load::{CancelToken, LoadGuard};
 use mime::Mime;
 use package::{Budget, Package};
@@ -29,7 +30,11 @@ pub const SANDBOX_NOTE: &str = "This version of Previewer can’t show the whole
 
 /// The note for a document shown without LibreOffice.
 pub fn missing_libreoffice_note(in_flatpak: bool) -> &'static str {
-    if in_flatpak { SANDBOX_NOTE } else { INSTALL_NOTE }
+    if in_flatpak {
+        SANDBOX_NOTE
+    } else {
+        INSTALL_NOTE
+    }
 }
 
 /// Whether this process runs inside a Flatpak sandbox.
@@ -79,9 +84,7 @@ impl Kind {
             "application/vnd.oasis.opendocument.spreadsheet" => {
                 Kind::Spreadsheet(sheet::Format::Ods)
             }
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document" => {
-                Kind::Docx
-            }
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document" => Kind::Docx,
             "application/msword" => Kind::Doc,
             "application/vnd.oasis.opendocument.text" => Kind::Odt,
             "application/rtf" | "text/rtf" => Kind::Rtf,
@@ -201,7 +204,7 @@ pub struct State {
     /// Cancels both background jobs when the view goes away.
     pub guard: LoadGuard,
     /// Kills a running LibreOffice when the view goes away.
-    pub killer: convert::KillOnDrop,
+    pub killer: KillOnDrop,
     /// The page's width over height, once the file has been read for it
     /// (see [`page`]).
     pub page: Option<f32>,
@@ -223,7 +226,7 @@ impl State {
             },
             converter,
             guard: LoadGuard::default(),
-            killer: convert::KillOnDrop::default(),
+            killer: KillOnDrop::default(),
             page: (!kind.declares_page()).then(|| page::assumed(kind)),
         }
     }

@@ -1,39 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! Faithful previews through LibreOffice, when it is installed: the file is
-//! converted to PDF by a headless LibreOffice with its own profile, in its
-//! own process group, killed as a group on cancel or timeout. Results are
-//! cached by path, modification time and size.
+//! converted to PDF by a headless LibreOffice with its own profile, with the
+//! cache, limits and process group of [`crate::viewers::convert`].
 
+use crate::viewers::convert::{self, Killer, TIME_LIMIT, stop_reason};
 use crate::viewers::load::CancelToken;
 use std::ffi::OsString;
 use std::fs::{self, File};
 use std::os::unix::ffi::OsStrExt;
-use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant, SystemTime};
+use std::process::Command;
+use std::time::{Duration, Instant};
 
 /// Names the LibreOffice launcher to use, overriding the `PATH` search; an
 /// empty value means LibreOffice is not installed. Meant for tests.
 pub const SOFFICE_ENV: &str = "COSMIC_EXT_PREVIEWER_SOFFICE";
-/// Longest a conversion may run.
-pub const TIME_LIMIT: Duration = Duration::from_secs(30);
-/// Converted PDFs kept in the cache, in bytes; the oldest go first.
-pub const CACHE_CAP_BYTES: u64 = 256 << 20;
-/// Largest PDF a conversion may produce.
-const MAX_PDF_BYTES: u64 = 200 << 20;
 /// LibreOffice profiles kept, one per conversion running at once.
 const PROFILE_SLOTS: usize = 4;
 /// Exit status LibreOffice uses to ask its launcher for a restart, which it
 /// does once after creating a fresh profile.
 const RESTART_STATUS: i32 = 81;
-/// Unfinished work directories older than this belong to a crashed run.
-const STALE_WORK: Duration = Duration::from_secs(600);
-const POLL: Duration = Duration::from_millis(20);
-
 /// Profile settings written before a profile's first use: no macros, no
 /// active content, no link updates or untrusted remote links on load.
 const PROFILE_SETTINGS: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -54,16 +41,7 @@ pub fn find_soffice() -> Option<PathBuf> {
         let p = PathBuf::from(v);
         return (!p.as_os_str().is_empty() && p.is_file()).then_some(p);
     }
-    let path = std::env::var_os("PATH")?;
-    for name in ["soffice", "libreoffice"] {
-        for dir in std::env::split_paths(&path) {
-            let candidate = dir.join(name);
-            if candidate.is_file() {
-                return Some(candidate);
-            }
-        }
-    }
-    None
+    convert::find_on_path(&["soffice", "libreoffice"])
 }
 
 /// The program to run for `soffice`: the `soffice.bin` beside the launcher
@@ -80,113 +58,6 @@ fn worker_for(soffice: &Path) -> PathBuf {
 /// `~/.cache/cosmic-ext-previewer/office` (or under `$XDG_CACHE_HOME`).
 pub fn default_cache_dir() -> Option<PathBuf> {
     Some(crate::cache_dir()?.join("office"))
-}
-
-/// Kills a running conversion's process group from any thread. The view
-/// that started a conversion holds a [`KillOnDrop`], so dropping the view
-/// (navigation, closing the window) kills LibreOffice at once instead of at
-/// the converting thread's next poll.
-#[derive(Clone, Debug, Default)]
-pub struct Killer(Arc<Mutex<KillState>>);
-
-#[derive(Debug, Default)]
-struct KillState {
-    pgid: Option<i32>,
-    killed: bool,
-}
-
-fn kill_group(pgid: i32) {
-    if pgid > 1 {
-        // SAFETY: kill(2) with a negative pid signals the process group the
-        // conversion created for itself and nothing else.
-        unsafe {
-            libc::kill(-pgid, libc::SIGKILL);
-        }
-    }
-}
-
-impl Killer {
-    pub fn kill(&self) {
-        let mut state = self.0.lock().unwrap_or_else(|e| e.into_inner());
-        state.killed = true;
-        if let Some(pgid) = state.pgid.take() {
-            kill_group(pgid);
-        }
-    }
-
-    /// Records the running group; false when the kill already came.
-    fn register(&self, pgid: i32) -> bool {
-        let mut state = self.0.lock().unwrap_or_else(|e| e.into_inner());
-        if state.killed {
-            return false;
-        }
-        state.pgid = Some(pgid);
-        true
-    }
-
-    fn clear(&self) {
-        self.0.lock().unwrap_or_else(|e| e.into_inner()).pgid = None;
-    }
-
-    fn killed(&self) -> bool {
-        self.0.lock().unwrap_or_else(|e| e.into_inner()).killed
-    }
-
-    /// The process group of the LibreOffice running now, if any.
-    pub fn running_group(&self) -> Option<i32> {
-        self.0.lock().unwrap_or_else(|e| e.into_inner()).pgid
-    }
-}
-
-#[derive(Debug, Default)]
-pub struct KillOnDrop(pub Killer);
-
-impl Drop for KillOnDrop {
-    fn drop(&mut self) {
-        self.0.kill();
-    }
-}
-
-/// Conversions between claiming a profile and having cleaned up after themselves.
-static RUNNING: AtomicUsize = AtomicUsize::new(0);
-
-struct Running;
-
-impl Running {
-    fn start() -> Self {
-        RUNNING.fetch_add(1, Ordering::SeqCst);
-        Self
-    }
-}
-
-impl Drop for Running {
-    fn drop(&mut self) {
-        RUNNING.fetch_sub(1, Ordering::SeqCst);
-    }
-}
-
-/// Waits until no conversion is running, for `limit` at most. Called after
-/// the conversions were killed and before the process ends, so a profile
-/// LibreOffice was killed in the middle of writing is deleted.
-pub fn wait_idle(limit: Duration) {
-    let start = Instant::now();
-    while RUNNING.load(Ordering::SeqCst) > 0 && start.elapsed() < limit {
-        std::thread::sleep(Duration::from_millis(5));
-    }
-}
-
-/// FNV-1a 64 of the parts, for cache file names.
-fn fnv(parts: &[&[u8]]) -> u64 {
-    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    for part in parts {
-        for &b in *part {
-            hash ^= u64::from(b);
-            hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-        }
-        hash ^= 0xff;
-        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-    }
-    hash
 }
 
 /// `path` as a `file://` URL, every byte outside the unreserved set escaped.
@@ -227,19 +98,7 @@ impl Converter {
 
     /// Where the PDF for `path` as it is now lives in the cache.
     pub fn cached_pdf(&self, path: &Path) -> Result<PathBuf, String> {
-        let canonical = fs::canonicalize(path).map_err(|e| e.to_string())?;
-        let meta = fs::metadata(&canonical).map_err(|e| e.to_string())?;
-        let mtime = meta
-            .modified()
-            .ok()
-            .and_then(|t| t.duration_since(SystemTime::UNIX_EPOCH).ok())
-            .map_or(0, |d| d.as_nanos());
-        let key = fnv(&[
-            canonical.as_os_str().as_bytes(),
-            &mtime.to_le_bytes(),
-            &meta.len().to_le_bytes(),
-        ]);
-        Ok(self.cache.join(format!("{key:016x}.pdf")))
+        convert::cached_pdf(&self.cache, path)
     }
 
     /// The PDF of `path`, from the cache or a fresh conversion. Gives up
@@ -251,43 +110,16 @@ impl Converter {
         cancel: &CancelToken,
         killer: &Killer,
     ) -> Result<PathBuf, String> {
-        let deadline = Instant::now() + self.limit;
-        let out = self.cached_pdf(path)?;
-        if out.is_file() {
-            if let Ok(f) = File::options().append(true).open(&out) {
-                let _ = f.set_modified(SystemTime::now());
+        convert::converted(&self.cache, path, self.limit, |work, deadline| {
+            let slot = self.claim_profile(cancel, killer, deadline)?;
+            let result = self.run(path, &slot, work, cancel, killer, deadline);
+            if result.is_err() && (cancel.is_canceled() || killer.killed()) {
+                // A profile LibreOffice was killed in the middle of writing is
+                // not trusted again.
+                let _ = fs::remove_dir_all(&slot.dir);
             }
-            return Ok(out);
-        }
-        fs::create_dir_all(&self.cache).map_err(|e| e.to_string())?;
-        let _running = Running::start();
-        let slot = self.claim_profile(cancel, killer, deadline)?;
-        let work = self.cache.join(format!(
-            "work-{}-{}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(SystemTime::UNIX_EPOCH)
-                .map_or(0, |d| d.as_nanos())
-        ));
-        fs::create_dir_all(&work).map_err(|e| e.to_string())?;
-        let result = self.run(path, &slot, &work, cancel, killer, deadline);
-        let result = result.and_then(|()| {
-            let pdf = produced_pdf(&work).ok_or("it produced no PDF")?;
-            let len = fs::metadata(&pdf).map_err(|e| e.to_string())?.len();
-            if len > MAX_PDF_BYTES {
-                return Err("the converted document is too large".to_string());
-            }
-            fs::rename(&pdf, &out).map_err(|e| e.to_string())?;
-            Ok(out)
-        });
-        let _ = fs::remove_dir_all(&work);
-        if result.is_err() && (cancel.is_canceled() || killer.killed()) {
-            // A profile LibreOffice was killed in the middle of writing is
-            // not trusted again.
-            let _ = fs::remove_dir_all(&slot.dir);
-        }
-        evict(&self.cache, CACHE_CAP_BYTES);
-        result
+            result
+        })
     }
 
     fn claim_profile(
@@ -358,60 +190,13 @@ impl Converter {
                 .arg(work)
                 .arg(path)
                 .env_remove("DISPLAY")
-                .env_remove("WAYLAND_DISPLAY")
-                .stdin(Stdio::null())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .process_group(0);
-            let parent = std::process::id() as libc::pid_t;
-            // SAFETY: only async-signal-safe calls between fork and exec.
-            unsafe {
-                cmd.pre_exec(move || {
-                    libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL);
-                    if libc::getppid() != parent {
-                        libc::_exit(1);
-                    }
-                    Ok(())
-                });
-            }
-            let mut child = cmd
-                .spawn()
-                .map_err(|e| format!("cannot start LibreOffice: {e}"))?;
-            let pgid = child.id() as i32;
-            if !killer.register(pgid) {
-                kill_group(pgid);
-            }
-            let status = loop {
-                if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
-                    break status;
-                }
-                if let Err(reason) = stop_reason(cancel, killer, deadline) {
-                    kill_group(pgid);
-                    let _ = child.wait();
-                    killer.clear();
-                    return Err(reason);
-                }
-                std::thread::sleep(POLL);
-            };
-            // Anything it left running in its group goes with it.
-            kill_group(pgid);
-            killer.clear();
-            stop_reason(cancel, killer, deadline)?;
+                .env_remove("WAYLAND_DISPLAY");
+            let status = convert::run(cmd, cancel, killer, deadline)?;
             if status.code() != Some(RESTART_STATUS) {
                 return Ok(());
             }
         }
         Err("it kept asking to restart".to_string())
-    }
-}
-
-fn stop_reason(cancel: &CancelToken, killer: &Killer, deadline: Instant) -> Result<(), String> {
-    if cancel.is_canceled() || killer.killed() {
-        Err("canceled".to_string())
-    } else if Instant::now() >= deadline {
-        Err(format!("it took longer than {} s", TIME_LIMIT.as_secs()))
-    } else {
-        Ok(())
     }
 }
 
@@ -426,52 +211,14 @@ fn seed_profile(dir: &Path) -> Result<(), String> {
     fs::write(settings, PROFILE_SETTINGS).map_err(|e| e.to_string())
 }
 
-fn produced_pdf(work: &Path) -> Option<PathBuf> {
-    fs::read_dir(work)
-        .ok()?
-        .flatten()
-        .map(|e| e.path())
-        .find(|p| p.extension().is_some_and(|e| e == "pdf") && p.is_file())
-}
-
-/// Deletes the oldest cached PDFs until the rest fit in `cap` bytes, and
-/// work directories a crashed run left behind.
-pub fn evict(cache: &Path, cap: u64) {
-    let Ok(entries) = fs::read_dir(cache) else {
-        return;
-    };
-    let now = SystemTime::now();
-    let mut pdfs = Vec::new();
-    for entry in entries.flatten() {
-        let path = entry.path();
-        let Ok(meta) = entry.metadata() else { continue };
-        let mtime = meta.modified().unwrap_or(SystemTime::UNIX_EPOCH);
-        let name = entry.file_name();
-        if name.as_bytes().starts_with(b"work-") && meta.is_dir() {
-            if now.duration_since(mtime).unwrap_or_default() > STALE_WORK {
-                let _ = fs::remove_dir_all(&path);
-            }
-        } else if path.extension().is_some_and(|e| e == "pdf") && meta.is_file() {
-            pdfs.push((mtime, meta.len(), path));
-        }
-    }
-    let mut total: u64 = pdfs.iter().map(|(_, len, _)| len).sum();
-    pdfs.sort();
-    for (_, len, path) in pdfs {
-        if total <= cap {
-            break;
-        }
-        if fs::remove_file(&path).is_ok() {
-            total -= len;
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::viewers::convert::{KillOnDrop, evict};
     use crate::viewers::office::package::testing::write;
     use std::os::unix::fs::PermissionsExt;
+    use std::os::unix::process::CommandExt;
+    use std::time::SystemTime;
 
     /// Processes whose group is `pgid`, or whose command line names `marker`.
     fn survivors(pgid: i32, marker: &str) -> Vec<String> {
@@ -487,10 +234,12 @@ mod tests {
             let zombie = fields.first() == Some(&"Z");
             let pgrp = fields.get(2).and_then(|f| f.parse::<i32>().ok());
             let cmdline = fs::read(entry.path().join("cmdline")).unwrap_or_default();
-            let named = !marker.is_empty()
-                && String::from_utf8_lossy(&cmdline).contains(marker);
+            let named = !marker.is_empty() && String::from_utf8_lossy(&cmdline).contains(marker);
             if !zombie && (pgrp == Some(pgid) || named) {
-                out.push(format!("{pid}: {}", String::from_utf8_lossy(&cmdline).replace('\0', " ")));
+                out.push(format!(
+                    "{pid}: {}",
+                    String::from_utf8_lossy(&cmdline).replace('\0', " ")
+                ));
             }
         }
         out
@@ -504,7 +253,10 @@ mod tests {
             if left.is_empty() {
                 return;
             }
-            assert!(start.elapsed() < Duration::from_secs(2), "still running: {left:?}");
+            assert!(
+                start.elapsed() < Duration::from_secs(2),
+                "still running: {left:?}"
+            );
             std::thread::sleep(Duration::from_millis(20));
         }
     }
@@ -541,7 +293,11 @@ mod tests {
     #[test]
     fn a_conversion_is_cached_by_path_time_and_size() {
         let tools = tempfile::tempdir().unwrap();
-        let c = converter(tools.path(), fake_soffice(tools.path(), WRITES_PDF), TIME_LIMIT);
+        let c = converter(
+            tools.path(),
+            fake_soffice(tools.path(), WRITES_PDF),
+            TIME_LIMIT,
+        );
         let (_d, doc) = write("a.docx", b"first");
         let none = CancelToken::default();
         let pdf = c.convert(&doc, &none, &Killer::default()).unwrap();
@@ -564,9 +320,15 @@ mod tests {
     #[test]
     fn no_output_is_an_error() {
         let tools = tempfile::tempdir().unwrap();
-        let c = converter(tools.path(), fake_soffice(tools.path(), "exit 0"), TIME_LIMIT);
+        let c = converter(
+            tools.path(),
+            fake_soffice(tools.path(), "exit 0"),
+            TIME_LIMIT,
+        );
         let (_d, doc) = write("a.rtf", b"x");
-        let err = c.convert(&doc, &CancelToken::default(), &Killer::default()).unwrap_err();
+        let err = c
+            .convert(&doc, &CancelToken::default(), &Killer::default())
+            .unwrap_err();
         assert_eq!(err, "it produced no PDF");
     }
 
@@ -576,7 +338,11 @@ mod tests {
         c: Converter,
         cancel: CancelToken,
         killer: Killer,
-    ) -> (std::thread::JoinHandle<Result<PathBuf, String>>, i32, tempfile::TempDir) {
+    ) -> (
+        std::thread::JoinHandle<Result<PathBuf, String>>,
+        i32,
+        tempfile::TempDir,
+    ) {
         let (d, doc) = write("slow.docx", b"x");
         let k = killer.clone();
         let job = std::thread::spawn(move || c.convert(&doc, &cancel, &k));
@@ -590,7 +356,11 @@ mod tests {
         };
         // Wait for the launcher to start its own child.
         while survivors(pgid, "").len() < 2 {
-            assert!(start.elapsed() < Duration::from_secs(5), "{:?}", survivors(pgid, ""));
+            assert!(
+                start.elapsed() < Duration::from_secs(5),
+                "{:?}",
+                survivors(pgid, "")
+            );
             std::thread::sleep(Duration::from_millis(5));
         }
         (job, pgid, d)
@@ -613,7 +383,10 @@ mod tests {
         // The drop alone must end it: nothing here waits out the sleeps.
         let start = Instant::now();
         while child.try_wait().unwrap().is_none() {
-            assert!(start.elapsed() < Duration::from_secs(2), "the group outlived the view");
+            assert!(
+                start.elapsed() < Duration::from_secs(2),
+                "the group outlived the view"
+            );
             std::thread::sleep(Duration::from_millis(10));
         }
         assert_all_gone(pgid, "");
@@ -622,7 +395,11 @@ mod tests {
     #[test]
     fn a_conversion_past_the_limit_is_killed() {
         let tools = tempfile::tempdir().unwrap();
-        let c = converter(tools.path(), fake_soffice(tools.path(), HANGS), Duration::from_secs(2));
+        let c = converter(
+            tools.path(),
+            fake_soffice(tools.path(), HANGS),
+            Duration::from_secs(2),
+        );
         let (job, pgid, _d) = start_hanging(c, CancelToken::default(), Killer::default());
         let err = job.join().unwrap().unwrap_err();
         assert!(err.contains("longer than"), "{err}");

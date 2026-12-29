@@ -100,7 +100,10 @@ fn failure_line(reason: &str) -> &'static str {
         crate::viewers::office::INSTALL_NOTE,
         crate::viewers::office::SANDBOX_NOTE,
         NOT_CONVERTED,
-    ] {
+    ]
+    .into_iter()
+    .chain(crate::viewers::pages::NOTES)
+    {
         if reason == note {
             return note;
         }
