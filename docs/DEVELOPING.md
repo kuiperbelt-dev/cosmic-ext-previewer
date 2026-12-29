@@ -92,7 +92,8 @@ Word-processor documents and presentations (`.docx`, `.doc`, `.odt`, `.rtf`, `.p
 installed"). The previewer runs the `soffice.bin` beside the launcher directly,
 headless, in its own process group, with a profile of its own under
 `~/.cache/cosmic-ext-previewer/office/profiles/` (macros, active content and link updates
-off). The process group is killed when the view goes away (another file, the window
+off). A LibreOffice under `/usr` runs in the add-ons' bubblewrap box, with the profile slot and
+the person's fonts bound in. The process group is killed when the view goes away (another file, the window
 closed) or after 30 s; the child also dies with the previewer. The PDF it writes is
 cached in `~/.cache/cosmic-ext-previewer/office/`, keyed by path, modification time and
 size, and the oldest are evicted past 256 MiB. The built-in preview shows while

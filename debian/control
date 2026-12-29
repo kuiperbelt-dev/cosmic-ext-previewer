@@ -30,7 +30,7 @@ Depends: ${misc:Depends}, ${shlibs:Depends}, libheif1 (>= 1.17),
  libwayland-client0, libxkbcommon0, libxkbcommon-x11-0
 Recommends: bubblewrap
 Suggests: cosmic-ext-previewer-postscript, cosmic-ext-previewer-xps,
- cosmic-ext-previewer-dvi, libreoffice-writer, libreoffice-impress
+ cosmic-ext-previewer-dvi, cosmic-ext-previewer-office
 Conflicts: cosmic-previewer
 Replaces: cosmic-previewer
 Description: Quick file previewer for the COSMIC(TM) desktop
@@ -70,3 +70,12 @@ Depends: ${misc:Depends}, cosmic-ext-previewer (>= ${source:Version}),
 Description: DVI add-on for Previewer
  Lets the COSMIC(TM) file previewer cosmic-ext-previewer show DVI files
  as pages, and gives them thumbnails.
+
+Package: cosmic-ext-previewer-office
+Architecture: all
+Depends: ${misc:Depends}, cosmic-ext-previewer (>= ${source:Version}),
+ libreoffice-writer, libreoffice-impress, bubblewrap
+Description: office documents add-on for Previewer
+ Brings LibreOffice, with which the COSMIC(TM) file previewer
+ cosmic-ext-previewer shows word-processor documents and presentations as
+ their real pages.

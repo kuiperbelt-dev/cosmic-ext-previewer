@@ -17,6 +17,7 @@
 use super::format::{Format, Output};
 use crate::viewers::convert::{self, Killer};
 use crate::viewers::load::CancelToken;
+use std::ffi::OsString;
 use std::fs;
 use std::os::unix::fs::DirBuilderExt;
 use std::os::unix::process::CommandExt;
@@ -29,18 +30,20 @@ use std::time::Duration;
 /// Address space one program may take.
 const MEMORY_LIMIT: u64 = 2 << 30;
 /// The work folder and the file as the sandbox sees them.
-const BOXED_WORK: &str = "/tmp/work";
-const BOXED_IN: &str = "/tmp/in";
+pub(crate) const BOXED_WORK: &str = "/tmp/work";
+pub(crate) const BOXED_IN: &str = "/tmp/in";
 /// System folders a converter needs beside `/usr`: fonts and its settings.
 const SYSTEM_FOLDERS: &[&str] = &[
     "/etc/alternatives",
     "/etc/fonts",
     "/etc/ghostscript",
+    "/etc/libreoffice",
     "/etc/papersize",
     "/etc/paperspecs",
     "/etc/texmf",
     "/var/cache/fontconfig",
     "/var/lib/ghostscript",
+    "/var/lib/libreoffice",
     "/var/lib/texmf",
 ];
 /// The format files whose command may run without the box, compared word
@@ -59,10 +62,17 @@ fn safe_without_box(format: &Format) -> bool {
         .any(|text| Format::parse(text, false).is_ok_and(|own| own.exec == format.exec))
 }
 
-/// `argv` in bubblewrap: it sees the system's programs and fonts, `input`
+/// `argv` in bubblewrap, with `more` added to its arguments: it sees the system's programs and fonts, `input`
 /// as [`BOXED_IN`]`/name` and the work folder as [`BOXED_WORK`], and nothing
 /// else but its own program, when that lies outside the system's folders.
-fn sandboxed(bwrap: &Path, input: &Path, name: &str, work: &Path, argv: &[String]) -> Command {
+pub(crate) fn sandboxed(
+    bwrap: &Path,
+    input: &Path,
+    name: &str,
+    work: &Path,
+    more: &[OsString],
+    argv: &[String],
+) -> Command {
     let mut cmd = Command::new(bwrap);
     cmd.args([
         "--unshare-all",
@@ -93,7 +103,9 @@ fn sandboxed(bwrap: &Path, input: &Path, name: &str, work: &Path, argv: &[String
         .arg(input)
         .arg(Path::new(BOXED_IN).join(name));
     cmd.arg("--bind").arg(work).arg(BOXED_WORK);
-    cmd.args(["--chdir", BOXED_WORK, "--"]).args(argv);
+    cmd.args(more)
+        .args(["--chdir", BOXED_WORK, "--"])
+        .args(argv);
     environment(&mut cmd, Path::new(BOXED_WORK));
     cmd
 }
@@ -136,13 +148,14 @@ fn limit(cmd: &mut Command, time: Duration) {
 
 /// bubblewrap, when it is installed and may make its sandbox here (some
 /// systems and every Flatpak forbid it).
-fn bubblewrap() -> Option<PathBuf> {
+pub(crate) fn bubblewrap() -> Option<PathBuf> {
     static FOUND: OnceLock<Option<PathBuf>> = OnceLock::new();
     FOUND
         .get_or_init(|| {
             let bwrap = convert::find_on_path(&["bwrap"])?;
             let (null, tmp) = (Path::new("/dev/null"), std::env::temp_dir());
-            let mut probe = sandboxed(&bwrap, null, "probe", &tmp, &["/usr/bin/true".to_string()]);
+            let argv = ["/usr/bin/true".to_string()];
+            let mut probe = sandboxed(&bwrap, null, "probe", &tmp, &[], &argv);
             let works = probe
                 .stdout(Stdio::null())
                 .stderr(Stdio::null())
@@ -232,7 +245,7 @@ impl Converter {
                             &format!("{BOXED_IN}/{name}"),
                             &format!("{BOXED_WORK}/{out}"),
                         );
-                        run(sandboxed(bwrap, &input, &name, work, &argv))
+                        run(sandboxed(bwrap, &input, &name, work, &[], &argv))
                     }
                     None => {
                         let private = Private::new()?;

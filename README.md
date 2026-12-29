@@ -55,6 +55,8 @@ PostScript and EPS, XPS and DVI files need an add-on, so that Previewer does not
 sudo apt install cosmic-ext-previewer-postscript cosmic-ext-previewer-xps cosmic-ext-previewer-dvi
 ```
 
+`cosmic-ext-previewer-office` brings LibreOffice, for Word and PowerPoint files that look the way they print.
+
 [Write one of your own](docs/ADDONS.md) for another kind of file.
 
 ## First steps

@@ -242,7 +242,7 @@ In a PDF or a converted document, `,` and `.` turn the page, + and - zoom, and F
 
 ![A spreadsheet with a tab for each sheet](images/spreadsheet.png)
 
-**LibreOffice** is needed to show word-processor files and presentations as they print. Previewer runs it in the background with macros off, for at most 30 seconds, and keeps the result so the same file opens faster next time. Without LibreOffice you get:
+**LibreOffice** is needed to show word-processor files and presentations as they print. Previewer runs it in the background with macros off, in the same box as add-ons where that works, for at most 30 seconds, and keeps the result so the same file opens faster next time. Without LibreOffice you get:
 
 - `.docx`: the text, with headings, lists and tables.
 - `.pptx`: the picture stored in the file, or the text of each slide.
@@ -260,6 +260,7 @@ Some kinds are shown by add-on packages, so that Previewer itself does not bring
 | `cosmic-ext-previewer-postscript` | PostScript and EPS | Ghostscript |
 | `cosmic-ext-previewer-xps` | XPS | `libgxps-utils` |
 | `cosmic-ext-previewer-dvi` | DVI | `texlive-binaries` |
+| `cosmic-ext-previewer-office` | Word-processor files and presentations as they print | LibreOffice |
 
 An add-on's program runs for at most 30 seconds in a `bubblewrap` box: it sees no network and none of your files but the one you open. Anyone can [write an add-on](ADDONS.md) for another kind of file.
 
@@ -395,7 +396,7 @@ The [preview key for other desktops](#a-preview-key-on-other-desktops) works wit
 
 **"File not found".** The path does not exist, or the Flatpak cannot see it.
 
-**"Install LibreOffice for a full preview".** Install `libreoffice-writer` and `libreoffice-impress`.
+**"Install LibreOffice for a full preview".** Install `cosmic-ext-previewer-office`, or `libreoffice-writer` and `libreoffice-impress`.
 
 **"Install cosmic-ext-previewer-postscript to preview PostScript files"** (or `-xps` for XPS, `-dvi` for DVI). Install the add-on it names.
 

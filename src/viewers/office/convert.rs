@@ -2,8 +2,12 @@
 
 //! Faithful previews through LibreOffice, when it is installed: the file is
 //! converted to PDF by a headless LibreOffice with its own profile, with the
-//! cache, limits and process group of [`crate::viewers::convert`].
+//! cache, limits and process group of [`crate::viewers::convert`]. The
+//! system's LibreOffice runs in the box add-ons run in
+//! ([`crate::viewers::addon::run`]) where that works; one installed outside
+//! `/usr` runs as it is.
 
+use crate::viewers::addon::run::{BOXED_IN, BOXED_WORK, bubblewrap, sandboxed};
 use crate::viewers::convert::{self, Killer, TIME_LIMIT, stop_reason};
 use crate::viewers::load::CancelToken;
 use std::ffi::OsString;
@@ -42,6 +46,25 @@ pub fn find_soffice() -> Option<PathBuf> {
         return (!p.as_os_str().is_empty() && p.is_file()).then_some(p);
     }
     convert::find_on_path(&["soffice", "libreoffice"])
+}
+
+/// Where the profile is inside the box.
+const BOXED_PROFILE: &str = "/tmp/profile";
+
+/// The person's own fonts, which their documents may be written in.
+fn own_fonts() -> Vec<OsString> {
+    let Some(home) = std::env::var_os("HOME").map(PathBuf::from) else {
+        return Vec::new();
+    };
+    [".local/share/fonts", ".fonts", ".config/fontconfig"]
+        .iter()
+        .flat_map(|dir| {
+            let from = home.join(dir).into_os_string();
+            // The box's home is its work folder.
+            let to = Path::new(BOXED_WORK).join(dir).into_os_string();
+            ["--ro-bind-try".into(), from, to]
+        })
+        .collect()
 }
 
 /// The program to run for `soffice`: the `soffice.bin` beside the launcher
@@ -178,12 +201,21 @@ impl Converter {
         deadline: Instant,
     ) -> Result<(), String> {
         let worker = worker_for(&self.soffice);
+        let bwrap = worker.starts_with("/usr").then(bubblewrap).flatten();
+        let input = fs::canonicalize(path).map_err(|e| e.to_string())?;
+        // LibreOffice goes by the ending; the file's own name stays out.
+        let name = match path.extension().and_then(|e| e.to_str()) {
+            Some(ext) => format!("document.{ext}"),
+            None => "document".to_string(),
+        };
         for _ in 0..3 {
-            let mut profile_arg = OsString::from("-env:UserInstallation=");
-            profile_arg.push(file_url(&slot.dir));
-            let mut cmd = Command::new(&worker);
-            cmd.arg(profile_arg)
-                .args([
+            let profile = match bwrap {
+                Some(_) => Path::new(BOXED_PROFILE),
+                None => &slot.dir,
+            };
+            let mut args = vec![format!("-env:UserInstallation={}", file_url(profile))];
+            args.extend(
+                [
                     "--headless",
                     "--invisible",
                     "--norestore",
@@ -193,11 +225,29 @@ impl Converter {
                     "--convert-to",
                     "pdf",
                     "--outdir",
-                ])
-                .arg(work)
-                .arg(path)
-                .env_remove("DISPLAY")
-                .env_remove("WAYLAND_DISPLAY");
+                ]
+                .map(String::from),
+            );
+            let cmd = match &bwrap {
+                Some(bwrap) => {
+                    let mut argv = vec![worker.to_string_lossy().into_owned()];
+                    argv.extend(args);
+                    argv.extend([BOXED_WORK.to_string(), format!("{BOXED_IN}/{name}")]);
+                    let mut more = own_fonts();
+                    more.extend(["--bind".into(), slot.dir.clone().into_os_string()]);
+                    more.push(BOXED_PROFILE.into());
+                    sandboxed(bwrap, &input, &name, work, &more, &argv)
+                }
+                None => {
+                    let mut cmd = Command::new(&worker);
+                    cmd.args(args)
+                        .arg(work)
+                        .arg(path)
+                        .env_remove("DISPLAY")
+                        .env_remove("WAYLAND_DISPLAY");
+                    cmd
+                }
+            };
             let status = convert::run(cmd, cancel, killer, deadline)?;
             if status.code() != Some(RESTART_STATUS) {
                 return Ok(());
