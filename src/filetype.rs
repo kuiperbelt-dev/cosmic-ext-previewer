@@ -1,11 +1,14 @@
 //! What kind of file a path is, for choosing its viewer.
 
+use crate::viewers::pages;
 use mime::Mime;
 use std::io::Read;
 use std::path::Path;
 
 /// Bytes read from the start of a file whose name does not settle its type.
 const SNIFF_BYTES: usize = 8192;
+const POSTSCRIPT: &str = "application/postscript";
+const DVI: &str = "application/x-dvi";
 
 /// The file's MIME type. The extension decides, except when it is missing or
 /// unknown, or names two different formats (`.ts`): then the first bytes do,
@@ -40,10 +43,19 @@ pub fn identify(path: &Path) -> (Mime, bool) {
     (mime, false)
 }
 
-/// What a picture or a PDF under another kind's ending really is.
+/// What a picture, PDF, PostScript or DVI file under another kind's ending,
+/// or none, really is.
 fn misnamed(head: &[u8], guess: &Mime) -> Option<Mime> {
     if guess.type_() == mime::IMAGE {
         return None;
+    }
+    // `%!PS-AdobeFont` starts a Type 1 font, which is no document.
+    if head.starts_with(b"%!PS") && !head.starts_with(b"%!PS-AdobeFont") {
+        return (guess.essence_str() != POSTSCRIPT)
+            .then(|| POSTSCRIPT.parse().expect("valid MIME type"));
+    }
+    if head.starts_with(pages::DVI_MAGIC) {
+        return (guess.essence_str() != DVI).then(|| DVI.parse().expect("valid MIME type"));
     }
     if head.starts_with(b"%PDF-") {
         // Illustrator's files are PDFs by another name, shown as such.

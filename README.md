@@ -8,7 +8,7 @@ See what's in a photo, PDF, 3D model or office document without opening every si
 
 ![Six preview windows: a 3D model, a song with its cover, Markdown, a Word document, Python source and a spreadsheet](docs/images/viewers.png)
 
-It opens images (camera RAW and HEIC too), PDF, Word, Excel and PowerPoint files, video, music, fonts, source code, Markdown and archives. If you have a 3D printer, it also shows STL, 3MF, STEP, glTF, OBJ, PLY and G-code. The `.deb` gives your file manager thumbnails for many of these.
+It opens images (camera RAW and HEIC too), PDF, PostScript, EPS, XPS, DVI, Word, Excel and PowerPoint files, video, music, fonts, source code, Markdown and archives. If you have a 3D printer, it also shows STL, 3MF, STEP, glTF, OBJ, PLY and G-code. The `.deb` gives your file manager thumbnails for many of these.
 
 ## Install
 
@@ -77,7 +77,7 @@ Previewer doesn't collect anything and makes no network connections. Links and w
 
 | Where | What |
 |---|---|
-| `~/.cache/cosmic-ext-previewer/` | Converted office documents (up to 256 MB) and the PDF library |
+| `~/.cache/cosmic-ext-previewer/` | Converted documents (up to 256 MB of office files and as much of PostScript, XPS and DVI) and the PDF library |
 | `~/.cache/thumbnails/` | Thumbnails, written by your file manager |
 
 There's no settings file. The Alt+Space shortcut is in COSMIC's own shortcut settings.
