@@ -5,8 +5,10 @@ use crate::actions::App;
 use crate::app::Message;
 use crate::quick_switch::Switch;
 use crate::shortcuts::{self, Action};
+use crate::window_fit::measure;
 use cosmic::Element;
 use cosmic::iced::Length;
+use cosmic::iced::widget::scrollable::{Direction, Scrollbar};
 use cosmic::iced::widget::text::Wrapping;
 use cosmic::widget::{self, about::About, settings};
 use cosmic_ext_parts::feedback::feedback_link;
@@ -63,8 +65,15 @@ pub struct FileMenu<'a> {
 
 /// A menu entry; without a message it is gray.
 fn item(label: String, key: Option<Action>, message: Option<Message>) -> Element<'static, Message> {
+    let spacing = cosmic::theme::spacing();
+    // A row is at least as high as the desktop's buttons.
+    let around = spacing
+        .space_l
+        .saturating_sub(measure::BODY_LINE_HEIGHT as u16)
+        .div_ceil(2)
+        .max(spacing.space_xxs);
     let mut entry = widget::row::with_capacity(2)
-        .spacing(cosmic::theme::spacing().space_xs)
+        .spacing(spacing.space_xs)
         .push(widget::text::body(label).width(Length::Fill));
     if let Some(keys) = key.map(shortcuts::keys_of) {
         entry = entry.push(widget::text::body(keys));
@@ -72,7 +81,7 @@ fn item(label: String, key: Option<Action>, message: Option<Message>) -> Element
     widget::button::custom(entry)
         .class(cosmic::theme::Button::MenuItem)
         .width(Length::Fill)
-        .padding([8, 16])
+        .padding([around, spacing.space_s])
         .on_press_maybe(message)
         .into()
 }
@@ -113,10 +122,18 @@ fn file_items(file: FileMenu<'_>) -> Vec<Element<'static, Message>> {
 }
 
 fn menu_box(items: Vec<Element<'static, Message>>) -> Element<'static, Message> {
+    let spacing = cosmic::theme::spacing();
     let menu = widget::column::with_children(items)
-        .padding([8, 0])
-        .spacing(4)
+        .padding([spacing.space_xxs, 0])
+        .spacing(spacing.space_xxxs)
         .width(Length::Fixed(MENU_WIDTH));
+    // In a window shorter than the menu, the entries scroll.
+    // The bar is thin enough for an entry's padding, so it covers no key names.
+    let menu = widget::scrollable(menu)
+        .direction(Direction::Vertical(
+            Scrollbar::new().width(4).scroller_width(4),
+        ))
+        .width(Length::Shrink);
     let menu = widget::container(menu).class(cosmic::theme::Container::Dropdown);
     // A press nothing in the menu takes would count as one outside it and
     // close it. A switch takes only the release.
@@ -137,6 +154,8 @@ pub fn menu_button(
     file: FileMenu<'_>,
 ) -> Element<'static, Message> {
     let button = widget::button::icon(widget::icon::from_name("view-more-symbolic"))
+        // The header is 32 high inside at every density: more padding cuts the icon.
+        .padding(cosmic::theme::spacing().space_xxs.min(8))
         .on_press(Message::ToggleMenu);
     let popover = widget::popover(button);
     if !open {

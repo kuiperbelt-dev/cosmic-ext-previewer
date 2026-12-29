@@ -161,6 +161,8 @@
           <li>Installing Previewer brings much less with it</li>
           <li>You can add kinds of file of your own with a small format file and a program</li>
           <li>Add-ons get your file and nothing else: no network and none of your other files</li>
+          <li>Buttons and spacing follow the density set in COSMIC</li>
+          <li>In a very short window the menu scrolls, and buttons stay in view</li>
         </ul>
       </description>
     </release>

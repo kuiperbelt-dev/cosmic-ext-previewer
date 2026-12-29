@@ -8,8 +8,6 @@ use cosmic::iced::mouse::ScrollDelta;
 use cosmic::iced::{Alignment, Length};
 use cosmic::{Element, widget};
 
-/// The bar's height, which the page above it does not have.
-pub const HEIGHT: f32 = 40.0;
 /// A touchpad's scroll that turns one page, in logical units.
 const PIXELS_A_PAGE: f32 = 100.0;
 
@@ -21,6 +19,16 @@ const ICON: u16 = 16;
 /// that the button is under `TARGET`, as Compact density's would be.
 fn padding(desktop: u16) -> u16 {
     desktop.max((TARGET - ICON) / 2)
+}
+
+/// How high and wide a button in the bar is.
+pub fn button_size() -> u16 {
+    ICON + 2 * padding(cosmic::theme::spacing().space_xxs)
+}
+
+/// The bar's height, which the page above it does not have.
+pub fn height() -> f32 {
+    f32::from(button_size() + cosmic::theme::spacing().space_xxs)
 }
 
 /// A button in the bar under a document or a video. `None` grays it.
@@ -84,6 +92,6 @@ pub fn view(page: u32, pages: u32) -> Element<'static, Message> {
         .align_y(Alignment::Center);
     widget::container(row)
         .center_x(Length::Fill)
-        .center_y(Length::Fixed(HEIGHT))
+        .center_y(Length::Fixed(height()))
         .into()
 }

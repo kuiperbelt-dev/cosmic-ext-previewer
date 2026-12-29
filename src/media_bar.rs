@@ -3,7 +3,7 @@
 //! The bar under a video or a sound: play, the position and mute.
 
 use crate::app::Message;
-use crate::page_bar::{HEIGHT, button};
+use crate::page_bar::{button, button_size, height};
 use crate::viewers::media::{self, PlayState};
 use cosmic::iced::{Alignment, Length};
 use cosmic::{Element, widget};
@@ -42,7 +42,7 @@ pub fn view(player: &media::Player, muted: bool) -> Element<'static, Message> {
     let slider = widget::slider(0.0..=length, position, Message::MediaSeekTo)
         .step(0.1)
         // The bar takes a press as far around its line as a button does.
-        .height(32)
+        .height(button_size())
         .width(Length::Fill);
     let row = widget::row::with_capacity(4)
         .push(play)
@@ -56,6 +56,6 @@ pub fn view(player: &media::Player, muted: bool) -> Element<'static, Message> {
         .align_y(Alignment::Center);
     widget::container(row)
         .padding([0, spacing.space_xs])
-        .center_y(Length::Fixed(HEIGHT))
+        .center_y(Length::Fixed(height()))
         .into()
 }
