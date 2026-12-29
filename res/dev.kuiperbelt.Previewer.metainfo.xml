@@ -6,7 +6,7 @@
   <project_license>GPL-3.0-only</project_license>
 
   <name>Previewer</name>
-  <summary>Quick file previews for the COSMIC™ desktop</summary>
+  <summary>Preview photos, PDFs, 3D models and documents instantly</summary>
 
   <developer id="io.github.prestonbrown">
     <name>Preston Brown</name>
