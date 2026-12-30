@@ -77,6 +77,7 @@ Fonts built into the program: Open Sans and Noto Sans Mono (license texts under 
 | cosmic-client-toolkit | 0.2.0 | MIT | - |
 | cosmic-config | 1.0.0 | see license text | [4b89d4518bd1](#text-4b89d4518bd1) |
 | cosmic-config-derive | 1.0.0 | see license text | [4b89d4518bd1](#text-4b89d4518bd1) |
+| cosmic-ext-log | 0.1.0 | MIT | [3743f7a4ab51](#text-3743f7a4ab51) |
 | cosmic-ext-new-id | 0.1.0 | GPL-3.0-or-later | [3743f7a4ab51](#text-3743f7a4ab51) |
 | cosmic-ext-parts | 0.1.0 | GPL-3.0-or-later | [3743f7a4ab51](#text-3743f7a4ab51) |
 | cosmic-freedesktop-icons | 0.4.0 | MIT | [c712d144d41e](#text-c712d144d41e) |
@@ -5545,7 +5546,7 @@ SOFTWARE.
 <a id="text-3743f7a4ab51"></a>
 ### Text 3743f7a4ab51
 
-Used by: cosmic-ext-new-id 0.1.0, cosmic-ext-parts 0.1.0
+Used by: cosmic-ext-log 0.1.0, cosmic-ext-new-id 0.1.0, cosmic-ext-parts 0.1.0
 
 ```text
 GNU GENERAL PUBLIC LICENSE
