@@ -4,13 +4,16 @@
 
 - Buttons and spacing follow the density set in COSMIC.
 - In a very short window the menu scrolls, and the buttons of the start window and of a file's details stay in view.
-- The floating preview on COSMIC no longer freezes after the mouse has moved over it: page arrows, keys and buttons show what they do.
 - PostScript, EPS, XPS and DVI files open as pages, with zoom, fit and thumbnails, through add-on packages: `cosmic-ext-previewer-postscript`, `-xps` and `-dvi`. The card of such a file says which one to install.
 - Installing Previewer brings much less with it.
 - You can add kinds of file of your own with a small format file and a program.
 - Add-ons get your file and nothing else: no network and none of your other files. LibreOffice is now kept away from them the same way.
 - Photos taken with the camera turned are shown upright.
 - Problems are written to the system log.
+
+## 0.2.8 (2026-12-29)
+
+- The floating preview on COSMIC no longer freezes after the mouse has moved over it: page arrows, keys and buttons show what they do.
 
 ## 0.2.7 (2026-12-27)
 
