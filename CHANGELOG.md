@@ -1,6 +1,6 @@
 # Previewer changelog
 
-## 0.3.0 (not released yet)
+## 0.3.0 (2026-12-30)
 
 - Buttons and spacing follow the density set in COSMIC.
 - In a very short window the menu scrolls, and the buttons of the start window and of a file's details stay in view.
