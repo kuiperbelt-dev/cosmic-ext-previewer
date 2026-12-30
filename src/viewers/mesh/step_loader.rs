@@ -146,9 +146,9 @@ fn load_step(
     }
     let note = cut.map(|why| {
         let total = listed.max(completed);
-        say!(
-            "[{}] cosmic-ext-previewer: STEP: {completed} of {total} solids complete ({why})",
-            jiff::Zoned::now().strftime("%H:%M:%S%.3f")
+        cosmic_ext_log::debug!(
+            "step-incomplete",
+            "STEP: {completed} of {total} solids complete ({why})"
         );
         if why.ends_with("limit") {
             "Only part of the model is shown: it is very detailed".to_string()

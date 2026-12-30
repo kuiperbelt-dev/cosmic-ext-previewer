@@ -9,6 +9,7 @@
 - Installing Previewer brings much less with it.
 - You can add kinds of file of your own with a small format file and a program.
 - Add-ons get your file and nothing else: no network and none of your other files. LibreOffice is now kept away from them the same way.
+- Problems are written to the system log.
 
 ## 0.2.7 (2026-12-27)
 

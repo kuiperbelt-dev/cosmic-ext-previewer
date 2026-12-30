@@ -230,8 +230,11 @@ pub fn subscription() -> cosmic::iced::Subscription<crate::app::Message> {
                         let _ = output.send(Message::Close).await;
                         None
                     }
-                    Err(e) => {
-                        say!("cosmic-ext-previewer: quick preview toggle: {e}");
+                    Err(_) => {
+                        cosmic_ext_log::warning!(
+                            "toggle-unavailable",
+                            "Pressing the preview key again will not close the preview"
+                        );
                         None
                     }
                 };

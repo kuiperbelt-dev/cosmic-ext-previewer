@@ -93,6 +93,7 @@ impl Service {
         // bus and the private Xvfb display.
         let child = Command::new(env!("CARGO_BIN_EXE_cosmic-ext-previewer"))
             .arg("--dbus-service")
+            .env("KUIPERBELT_LOG", "stderr")
             .env("DISPLAY", display)
             .env("DBUS_SESSION_BUS_ADDRESS", &bus.address)
             .env_remove("WAYLAND_SOCKET")

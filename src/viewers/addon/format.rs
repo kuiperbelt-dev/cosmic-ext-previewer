@@ -273,7 +273,7 @@ pub fn load(dirs: &[PathBuf], own_first: bool) -> Vec<Format> {
                     seen.insert(name);
                     formats.push(format);
                 }
-                Err(reason) => log_broken(&file, &reason),
+                Err(_) => log_broken(&file),
             }
         }
     }
@@ -289,15 +289,11 @@ fn read(file: &Path, own: bool) -> Result<Format, String> {
     Format::parse(&text, own)
 }
 
-fn log_broken(file: &Path, reason: &str) {
+fn log_broken(file: &Path) {
     static LOGGED: Mutex<BTreeSet<PathBuf>> = Mutex::new(BTreeSet::new());
     let mut logged = LOGGED.lock().unwrap_or_else(|e| e.into_inner());
     if logged.insert(file.to_path_buf()) {
-        say!(
-            "cosmic-ext-previewer: {} format file {} skipped: {reason}",
-            jiff::Zoned::now().strftime("%Y-%m-%d %H:%M:%S%.3f"),
-            file.display()
-        );
+        cosmic_ext_log::warning!("format-skipped", "A format file of an add-on was skipped");
     }
 }
 

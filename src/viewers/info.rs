@@ -233,9 +233,9 @@ pub fn load(path: &Path) -> InfoData {
 }
 
 /// Info card for a file whose viewer failed. The card says what is wrong in
-/// a line; `reason` goes to the log.
+/// a line.
 pub fn load_failed(path: &Path, reason: String) -> InfoData {
-    log_failure(path, &reason);
+    log_failure();
     let data = gather(path);
     InfoData {
         problem: data.problem.or(Some(failure_line(&reason))),
@@ -243,12 +243,8 @@ pub fn load_failed(path: &Path, reason: String) -> InfoData {
     }
 }
 
-pub fn log_failure(path: &Path, reason: &str) {
-    say!(
-        "cosmic-ext-previewer: {} {}: {reason}",
-        jiff::Zoned::now().strftime("%Y-%m-%d %H:%M:%S%.3f"),
-        path.display()
-    );
+pub fn log_failure() {
+    cosmic_ext_log::warning!("preview-failed", "A file could not be previewed");
 }
 
 #[cfg(test)]

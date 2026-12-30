@@ -27,8 +27,8 @@ pub fn choose_file() -> Task<Message> {
         match picked {
             Ok(response) => Message::OpenPaths(response.url().to_file_path().into_iter().collect()),
             Err(file_chooser::Error::Cancelled) => Message::None,
-            Err(e) => {
-                say!("{}: cannot choose a file: {e}", crate::BIN_NAME);
+            Err(_) => {
+                cosmic_ext_log::error!("file-chooser-failed", "The file chooser did not open");
                 Message::None
             }
         }

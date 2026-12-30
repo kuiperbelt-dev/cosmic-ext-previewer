@@ -34,6 +34,7 @@
 # else is a real contract failure (nonzero exit).
 
 set -euo pipefail
+export KUIPERBELT_LOG=stderr
 
 BUS_NAME=dev.kuiperbelt.Previewer
 INTERFACE=dev.kuiperbelt.Previewer1

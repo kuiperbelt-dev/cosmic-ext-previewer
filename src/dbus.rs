@@ -262,11 +262,8 @@ async fn connect(tx: mpsc::Sender<Message>) -> zbus::Result<SignalEmitter<'stati
     // the one that gets it goes on to take both.
     conn.request_name(BUS_NAME).await?;
     // A service of an earlier release may still hold the old name.
-    if let Err(e) = conn.request_name(OLD_BUS_NAME).await {
-        say!(
-            "{} cosmic-ext-previewer: not answering under the old name: {e}",
-            jiff::Zoned::now().strftime("%H:%M:%S%.3f")
-        );
+    if conn.request_name(OLD_BUS_NAME).await.is_err() {
+        cosmic_ext_log::warning!("old-name-taken", "Not answering under the old service name");
     }
     // OBJECT_PATH is &'static str, so the emitter borrows nothing.
     SignalEmitter::new(&conn, OBJECT_PATH)
@@ -292,8 +289,11 @@ pub fn subscription() -> cosmic::iced::Subscription<Message> {
                             }
                         }
                     }
-                    Err(e) => {
-                        say!("cosmic-ext-previewer: dbus service failed to start: {e}");
+                    Err(_) => {
+                        cosmic_ext_log::error!(
+                            "service-failed",
+                            "The preview service could not start"
+                        );
                         std::process::exit(1);
                     }
                 }

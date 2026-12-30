@@ -1004,9 +1004,12 @@ fn copyable(active: &ActiveViewer) -> Option<Copyable<'_>> {
 /// Has what was copied stay on the clipboard after the preview closes.
 fn keep_copied(mime: &str, bytes: Vec<u8>) {
     if crate::wayland_session()
-        && let Err(e) = crate::quick_preview::wayland::spawn_holder(&[(mime.to_string(), bytes)])
+        && let Err(_) = crate::quick_preview::wayland::spawn_holder(&[(mime.to_string(), bytes)])
     {
-        say!("{}: cannot keep the clipboard: {e}", crate::BIN_NAME);
+        cosmic_ext_log::warning!(
+            "clipboard-holder-failed",
+            "What was copied does not stay on the clipboard after the preview closes"
+        );
     }
 }
 
@@ -2336,7 +2339,7 @@ impl App {
             }
             Message::Opened(true) => Task::none(),
             Message::Opened(false) => {
-                say!("{}: could not start the app", crate::BIN_NAME);
+                cosmic_ext_log::error!("open-failed", "The app could not be started");
                 Task::none()
             }
             Message::ShowInFiles => {
@@ -2390,7 +2393,7 @@ impl App {
                 })
                 .await;
                 if !matches!(opened, Ok(Ok(status)) if status.success()) {
-                    say!("{}: could not open the link", crate::BIN_NAME);
+                    cosmic_ext_log::error!("link-failed", "The link could not be opened");
                 }
                 Message::None
             }),
@@ -3112,10 +3115,8 @@ impl App {
                     self.drawer = None;
                     self.lay_out();
                 }
-                if let Cmd::ShowFile { parent_handle, .. } = &cmd {
-                    // parent_handle is reserved for window parenting (v1:
-                    // informational only).
-                    say!("cosmic-ext-previewer: ShowFile parent={parent_handle}");
+                if let Cmd::ShowFile { .. } = &cmd {
+                    cosmic_ext_log::debug!("show-file", "ShowFile received");
                 }
                 let stepped = match dbus::step(&mut self.dbus_session, cmd) {
                     Out::OpenOrReplace(uri) => self.dbus_open(&uri),
@@ -3694,7 +3695,10 @@ impl App {
     /// run the normal open flow.
     fn dbus_open(&mut self, uri: &str) -> Task<Message> {
         let Some(path) = dbus::uri_to_path(uri) else {
-            say!("cosmic-ext-previewer: ignoring non-file uri {uri:?}");
+            cosmic_ext_log::warning!(
+                "open-refused",
+                "A request to preview something that is not a file was ignored"
+            );
             return Task::none();
         };
         // Headless-safe: window creation failures surface as events, not
