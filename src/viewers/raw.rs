@@ -529,7 +529,7 @@ pub fn load(path: &Path) -> Result<DynamicImage, String> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
 
     /// A JPEG `w`x`h`: left half red, right half blue.
@@ -549,7 +549,7 @@ mod tests {
     }
 
     /// `jpeg` with an Exif APP1 segment carrying `orientation`.
-    fn jpeg_with_orientation(w: u32, h: u32, orientation: u16) -> Vec<u8> {
+    pub fn jpeg_with_orientation(w: u32, h: u32, orientation: u16) -> Vec<u8> {
         let mut tiff = b"II*\0\x08\0\0\0\x01\0".to_vec();
         tiff.extend_from_slice(&0x0112u16.to_le_bytes());
         tiff.extend_from_slice(&3u16.to_le_bytes());
