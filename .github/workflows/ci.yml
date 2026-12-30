@@ -31,7 +31,10 @@ jobs:
             libfontconfig-dev libgstreamer-plugins-base1.0-dev libgstreamer1.0-dev \
             libheif-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev \
             gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
-            dbus xvfb xdotool imagemagick x11-utils
+            dbus xvfb xdotool imagemagick x11-utils \
+            bubblewrap ghostscript
+          # The tests run converters in bubblewrap, which Ubuntu lets only listed programs use.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 
       - uses: dtolnay/rust-toolchain@stable
         with:
