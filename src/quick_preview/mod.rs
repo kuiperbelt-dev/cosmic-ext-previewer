@@ -148,8 +148,11 @@ fn run_with<D: Desktop>(
     }
     let mut desktop = match connect() {
         Ok(d) => d,
-        Err(e) => {
-            say!("cosmic-ext-previewer: {e}");
+        Err(_) => {
+            cosmic_ext_log::error!(
+                "desktop-unreachable",
+                "The selected file cannot be previewed: the desktop cannot be reached"
+            );
             if shown.is_some() {
                 close();
             }
@@ -158,7 +161,7 @@ fn run_with<D: Desktop>(
     };
     let Some(shown) = shown else {
         let paths = pick_files(&mut desktop);
-        trace(&format!("preview {paths:?}"));
+        trace(&format!("preview {} file(s)", paths.len()));
         return paths;
     };
     if desktop.focused_app_id().as_deref() == Some(crate::APP_ID) {
@@ -175,7 +178,7 @@ fn run_with<D: Desktop>(
     if same {
         return Vec::new();
     }
-    trace(&format!("preview {paths:?} instead"));
+    trace(&format!("preview {} other file(s)", paths.len()));
     paths
 }
 

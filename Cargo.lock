@@ -1246,6 +1246,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "cosmic-ext-log"
+version = "0.1.0"
+
+[[package]]
 name = "cosmic-ext-new-id"
 version = "0.1.0"
 
@@ -1265,6 +1269,7 @@ dependencies = [
  "base64 0.22.1",
  "bzip2",
  "calamine",
+ "cosmic-ext-log",
  "cosmic-ext-new-id",
  "cosmic-ext-parts",
  "cosmic-protocols",

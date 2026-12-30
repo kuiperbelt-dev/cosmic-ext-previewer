@@ -190,10 +190,10 @@ pub fn cache_dir() -> Option<std::path::PathBuf> {
 
 /// Gives the user's "Open with" defaults the new ID. `config` is `~/.config`.
 fn take_over_default_app(config: &std::path::Path) {
-    if let Err(e) = cosmic_ext_new_id::rename_default_app(config, OLD_APP_ID, APP_ID) {
-        say!(
-            "{} cosmic-ext-previewer: the default app choice was not taken over: {e}",
-            jiff::Zoned::now().strftime("%H:%M:%S%.3f")
+    if cosmic_ext_new_id::rename_default_app(config, OLD_APP_ID, APP_ID).is_err() {
+        cosmic_ext_log::warning!(
+            "default-app-not-carried",
+            "The default app of the earlier version was not taken over"
         );
     }
 }
@@ -206,7 +206,14 @@ fn main_window_transparent() -> bool {
 }
 
 pub fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let args = match parse_args(std::env::args()) {
+    let args = parse_args(std::env::args());
+    match args {
+        Ok(Args::Start | Args::Standalone(_) | Args::Service) => {
+            cosmic_ext_log::start(BIN_NAME, env!("CARGO_PKG_VERSION"));
+        }
+        _ => cosmic_ext_log::start_quietly(BIN_NAME, env!("CARGO_PKG_VERSION")),
+    }
+    let args = match args {
         Ok(a) => a,
         Err(e) => {
             say!("cosmic-ext-previewer: {e}");
@@ -230,8 +237,11 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
         Args::RemoveShortcut => std::process::exit(edit_shortcut(None)),
         Args::HoldClipboard => match quick_preview::hold_clipboard() {
             Ok(()) => std::process::exit(0),
-            Err(e) => {
-                say!("cosmic-ext-previewer: {e}");
+            Err(_) => {
+                cosmic_ext_log::error!(
+                    "clipboard-holder-failed",
+                    "What was copied could not be kept on the clipboard"
+                );
                 std::process::exit(1);
             }
         },

@@ -77,17 +77,17 @@ impl Switch {
         let read = match std::fs::read_to_string(&self.setup.custom) {
             Ok(text) => shortcut::installed_key(Some(&text)),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-            Err(e) => {
+            Err(_) => {
                 self.key = None;
-                self.problem = Some(unreadable(&e));
+                self.problem = Some(unreadable());
                 return;
             }
         };
         match read {
             Ok(key) => self.key = key,
-            Err(e) => {
+            Err(_) => {
                 self.key = None;
-                self.problem = Some(unreadable(&e));
+                self.problem = Some(unreadable());
             }
         }
     }
@@ -125,15 +125,11 @@ impl Switch {
     }
 }
 
-fn log(raw: &str) {
-    say!(
-        "[{}] cosmic-ext-previewer: {raw}",
-        jiff::Zoned::now().strftime("%H:%M:%S%.3f")
+fn unreadable() -> Problem {
+    cosmic_ext_log::warning!(
+        "shortcuts-unreadable",
+        "COSMIC's shortcuts could not be read"
     );
-}
-
-fn unreadable(raw: &dyn std::fmt::Display) -> Problem {
-    log(&format!("cannot read the custom shortcuts: {raw}"));
     Problem::Failed(
         "COSMIC’s shortcuts can’t be read. Set the key in COSMIC Settings, under Keyboard.".into(),
     )
@@ -141,7 +137,7 @@ fn unreadable(raw: &dyn std::fmt::Display) -> Problem {
 
 /// `raw` is the system's text, which names a full disk or a refused write.
 fn unchanged(raw: &str) -> Problem {
-    log(&format!("the preview key was not changed: {raw}"));
+    cosmic_ext_log::error!("shortcut-change-failed", "The preview key was not changed");
     let why = if raw.contains("No space left") {
         "The disk is full. "
     } else if raw.contains("Permission denied") {
@@ -166,7 +162,7 @@ fn problem(error: shortcut::Failure) -> Problem {
             by: holder(&action),
             others: suggestions,
         },
-        shortcut::Failure::Refused(e @ ShortcutError::Parse(_)) => unreadable(&e),
+        shortcut::Failure::Refused(ShortcutError::Parse(_)) => unreadable(),
         other => unchanged(&other.to_string()),
     }
 }

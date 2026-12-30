@@ -80,14 +80,16 @@ pub fn view<'a, M: 'a>(
     scroll_id: cosmic::iced::widget::Id,
 ) -> cosmic::Element<'a, M> {
     use cosmic::iced::Length;
-    use cosmic::iced::alignment::Horizontal;
     use cosmic::iced::advanced::text::{Ellipsize, EllipsizeHeightLimit, Wrapping};
+    use cosmic::iced::alignment::Horizontal;
     use cosmic::widget;
     let spacing = cosmic::theme::spacing();
     let mut list = widget::column::with_capacity(l.entries.len() + 4).spacing(spacing.space_xxxs);
     list = list.push(widget::text::heading(summary(l)));
     if let Some(why) = &l.partial {
-        list = list.push(widget::text(format!("Only part of the list is shown: {why}.")));
+        list = list.push(widget::text(format!(
+            "Only part of the list is shown: {why}."
+        )));
     }
     list = list.push(widget::divider::horizontal::light());
     for e in &l.entries {
@@ -334,8 +336,8 @@ fn list_tar<R: Read>(reader: R) -> Result<Listing, String> {
                 listing.partial = Some("the file is very large".into());
                 break;
             }
-            Err(e) if listing.total > 0 => {
-                say!("[{}] cosmic-ext-previewer: archive ends early: {e}", jiff::Zoned::now().strftime("%H:%M:%S%.3f"));
+            Err(_) if listing.total > 0 => {
+                cosmic_ext_log::debug!("archive-damaged", "An archive ends early");
                 listing.partial = Some("the file is damaged".into());
                 break;
             }

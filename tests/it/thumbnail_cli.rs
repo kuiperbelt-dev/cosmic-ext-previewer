@@ -46,6 +46,7 @@ fn write_stl(path: &Path, n: u32) {
 
 fn thumbnail_cmd(input: &Path, output: &Path, size: u32) -> Command {
     let mut cmd = Command::new(BIN);
+    cmd.env("KUIPERBELT_LOG", "stderr");
     cmd.arg("--thumbnail")
         .arg(input)
         .arg(output)
@@ -289,6 +290,7 @@ fn the_exec_line_runs_as_a_file_manager_expands_it() {
     let mut parts = exec.split_whitespace();
     assert_eq!(parts.next(), Some(keyfile_field("TryExec")));
     let mut cmd = Command::new(BIN);
+    cmd.env("KUIPERBELT_LOG", "stderr");
     for arg in parts {
         match arg {
             "%i" | "%u" => cmd.arg(&stl),

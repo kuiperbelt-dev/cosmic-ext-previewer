@@ -256,7 +256,7 @@ impl State {
 
     /// Takes a failed conversion's reason.
     pub fn conversion_failed(&mut self, reason: String) {
-        crate::viewers::info::log_failure(&self.path, &reason);
+        crate::viewers::info::log_failure();
         self.conversion = Conversion::Failed(reason);
     }
 

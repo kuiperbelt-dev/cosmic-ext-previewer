@@ -392,6 +392,8 @@ The [preview key for other desktops](#a-preview-key-on-other-desktops) works wit
 
 ## Troubleshooting
 
+Problems are written to the system log: `journalctl -t cosmic-ext-previewer`.
+
 **A window shows only name, type, size and path.** Previewer has no viewer for that type. A line at the top says what is wrong, when something is.
 
 **"File not found".** The path does not exist, or the Flatpak cannot see it.

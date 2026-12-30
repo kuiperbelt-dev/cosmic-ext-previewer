@@ -444,8 +444,8 @@ pub fn run(input: &str, output: &Path, size: u32) -> i32 {
     let path = input_path(input);
     match thumbnail(&path, output, size, time_limit(&path)) {
         Ok(()) => 0,
-        Err(e) => {
-            say!("cosmic-ext-previewer: thumbnail of {}: {e}", path.display());
+        Err(_) => {
+            cosmic_ext_log::debug!("thumbnail-failed", "No thumbnail for a file");
             1
         }
     }

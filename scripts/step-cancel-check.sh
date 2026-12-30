@@ -6,6 +6,7 @@
 # --features step-occt (COSMIC_EXT_PREVIEWER_BIN) and BIG_STEP=<slow file>.
 # Prints the child/helper counts at each stage; helpers must read 0 after.
 set -uo pipefail
+export KUIPERBELT_LOG=stderr
 if [[ ${NAV_INNER:-} != 1 ]]; then exec dbus-run-session --config-file="$(cd "$(dirname "$0")/.." && pwd)/tests/bus.conf" -- env NAV_INNER=1 "$0" "$@"; fi
 BIN=${COSMIC_EXT_PREVIEWER_BIN:-$(cd "$(dirname "$0")/.." && pwd)/target/release/cosmic-ext-previewer}
 BIG=${BIG_STEP:?set BIG_STEP to a STEP file that takes several seconds to load}

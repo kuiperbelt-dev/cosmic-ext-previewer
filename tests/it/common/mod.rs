@@ -159,6 +159,7 @@ impl Gui {
         ));
         let app = Command::new(env!("CARGO_BIN_EXE_cosmic-ext-previewer"))
             .arg(file)
+            .env("KUIPERBELT_LOG", "stderr")
             // The program writes to the user's settings.
             .env("XDG_CONFIG_HOME", env!("CARGO_TARGET_TMPDIR"))
             .env("DISPLAY", &xvfb.display)

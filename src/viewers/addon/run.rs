@@ -165,10 +165,7 @@ pub(crate) fn bubblewrap() -> Option<PathBuf> {
                 .status()
                 .is_ok_and(|s| s.success());
             if !works {
-                say!(
-                    "cosmic-ext-previewer: {} bubblewrap does not work here",
-                    jiff::Zoned::now().strftime("%Y-%m-%d %H:%M:%S%.3f")
-                );
+                cosmic_ext_log::warning!("sandbox-unavailable", "Bubblewrap does not work here");
             }
             works.then_some(bwrap)
         })

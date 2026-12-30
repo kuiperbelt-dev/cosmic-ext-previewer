@@ -9,6 +9,7 @@
 # usage: screenshot-preview.sh <file> <out.png> [settle-seconds]
 
 set -euo pipefail
+export KUIPERBELT_LOG=stderr
 
 if [[ $# -lt 2 ]]; then
   echo "usage: $0 <file> <out.png> [settle-seconds]" >&2
