@@ -1,6 +1,6 @@
 # Previewer changelog
 
-## 0.2.8 (not released yet)
+## 0.2.8 (2026-12-29)
 
 - The floating preview on COSMIC no longer freezes after the mouse has moved over it: page arrows, keys and buttons show what they do.
 

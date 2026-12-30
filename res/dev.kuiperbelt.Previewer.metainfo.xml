@@ -154,6 +154,13 @@
   </provides>
 
   <releases>
+    <release version="0.2.8" date="2026-12-29">
+      <description>
+        <ul>
+          <li>The floating preview on COSMIC no longer freezes after the mouse has moved over it: page arrows, keys and buttons show what they do</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2.7" date="2026-12-27">
       <description>
         <ul>
