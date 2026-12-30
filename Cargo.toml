@@ -25,6 +25,10 @@ cosmic-ext-parts = { path = "vendor/cosmic-ext-parts" }
 cosmic-ext-new-id = { path = "vendor/cosmic-ext-parts/new-id" }
 cosmic-ext-log = { path = "vendor/cosmic-ext-parts/log" }
 # Every format but the AVIF encoder, which is never used and is large.
+# The words of the window, from the Fluent files under i18n/.
+i18n-embed = { version = "0.16", features = ["fluent-system", "desktop-requester"] }
+i18n-embed-fl = "0.10"
+rust-embed = "8"
 image = { version = "0.25", default-features = false, features = ["rayon", "bmp", "dds", "exr", "ff", "gif", "hdr", "ico", "jpeg", "png", "pnm", "qoi", "tga", "tiff", "webp"] }
 mime_guess = "2"
 mime = "0.3"

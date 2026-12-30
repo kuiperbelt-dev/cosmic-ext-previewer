@@ -7,6 +7,7 @@
 use super::loader::{Loaded, MeshLoader};
 use super::parse::{MAX_FILE_BYTES, MAX_TRIANGLES, Mesh};
 use super::polygon;
+use crate::fl;
 use crate::viewers::load::CancelToken;
 use std::path::Path;
 
@@ -127,7 +128,7 @@ pub fn parse(data: &[u8], limits: &Limits, cancel: &CancelToken) -> Result<Loade
     if tris.is_empty() {
         return Err("no faces in this OBJ".to_string());
     }
-    let note = partial.then(|| "Only part of the model is shown: it is very detailed".to_string());
+    let note = partial.then(|| fl!("model-cut-detail"));
     Ok(Loaded {
         mesh: Mesh { tris },
         note,

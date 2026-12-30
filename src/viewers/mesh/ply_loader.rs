@@ -9,8 +9,16 @@
 use super::loader::{Loaded, MeshLoader};
 use super::parse::{MAX_FILE_BYTES, MAX_TRIANGLES, Mesh};
 use super::polygon;
+use crate::fl;
 use crate::viewers::load::CancelToken;
 use std::path::Path;
+
+/// Why only part of a model was read.
+#[derive(Clone, Copy)]
+enum Cut {
+    EndsEarly,
+    Detailed,
+}
 
 /// Vertices accepted; a file declaring more is refused.
 const MAX_VERTICES: usize = 8_000_000;
@@ -354,7 +362,7 @@ pub fn parse(data: &[u8], limits: &Limits, cancel: &CancelToken) -> Result<Loade
     };
     let mut verts: Vec<[f32; 3]> = Vec::new();
     let mut tris: Vec<[[f32; 3]; 3]> = Vec::new();
-    let mut partial = None::<&str>;
+    let mut partial = None::<Cut>;
     for el in &header.elements {
         let result = match el.name.as_str() {
             "vertex" => {
@@ -406,19 +414,22 @@ pub fn parse(data: &[u8], limits: &Limits, cancel: &CancelToken) -> Result<Loade
             Ok(()) => {}
             Err(Stop::Canceled) => return Err("canceled".to_string()),
             Err(Stop::Short) => {
-                partial = Some("the file ends early");
+                partial = Some(Cut::EndsEarly);
                 break;
             }
         }
         if tris.len() >= limits.max_tris {
-            partial = Some("it is very detailed");
+            partial = Some(Cut::Detailed);
             break;
         }
     }
     if tris.is_empty() {
         return Err("no faces in this PLY".to_string());
     }
-    let note = partial.map(|why| format!("Only part of the model is shown: {why}"));
+    let note = partial.map(|cut| match cut {
+        Cut::EndsEarly => fl!("model-cut-early-end"),
+        Cut::Detailed => fl!("model-cut-detail"),
+    });
     Ok(Loaded {
         mesh: Mesh { tris },
         note,

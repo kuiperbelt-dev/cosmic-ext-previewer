@@ -200,7 +200,7 @@ pub fn render(path: &Path, size: u32, cancel: &CancelToken) -> Result<Thumb, Str
         Some(addon::Claim::Convert(converter)) => {
             return render_addon(path, &converter, size, cancel);
         }
-        Some(addon::Claim::Blocked { note, .. }) => return Err(note.to_string()),
+        Some(addon::Claim::Blocked { note, .. }) => return Err(note.line()),
         None => {}
     }
     match kind_for_file(path) {

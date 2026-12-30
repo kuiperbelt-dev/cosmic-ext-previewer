@@ -16,6 +16,7 @@
 //!
 //! Binary G-code (Prusa's `.bgcode`) keeps them in thumbnail blocks.
 
+use crate::fl;
 use crate::registry::{Rank, Viewer};
 use crate::viewers::image::Dimensions;
 use crate::viewers::load::CancelToken;
@@ -55,7 +56,12 @@ const BGCODE_MAX_BLOCKS: usize = 64;
 const BGCODE_MAX_BLOCK_BYTES: u64 = 8 << 20;
 
 const EXTENSIONS: &[&str] = &["gcode", "gco", "bgcode"];
-pub const MIMES: &[&str] = &["text/x.gcode", "text/x-gcode", "application/x-gcode", "application/x-bgcode"];
+pub const MIMES: &[&str] = &[
+    "text/x.gcode",
+    "text/x-gcode",
+    "application/x-gcode",
+    "application/x-bgcode",
+];
 
 pub fn is_gcode_path(path: &Path) -> bool {
     path.extension()
@@ -97,7 +103,10 @@ impl Info {
 
     /// The summary shown under the picture; empty when nothing was found.
     pub fn line(&self) -> String {
-        let layers = self.layer_height.as_ref().map(|l| format!("{l} layers"));
+        let layers = self
+            .layer_height
+            .as_ref()
+            .map(|l| fl!("gcode-layers", height = l.as_str()));
         [&self.slicer, &self.time, &self.filament, &layers]
             .into_iter()
             .flatten()
@@ -127,21 +136,20 @@ struct Facts {
 impl Facts {
     fn into_info(self) -> Info {
         let grams = self.grams_total.or(self.grams);
-        let filament = match (grams, self.millimetres) {
+        let meters = self.millimetres.map(|mm| number(mm / 1000.0));
+        let filament = match (grams.map(number), meters) {
+            (Some(g), Some(m)) => Some(fl!("gcode-grams-meters", grams = g, meters = m)),
+            (Some(g), None) => Some(fl!("gcode-grams", grams = g)),
+            (None, Some(m)) => Some(fl!("gcode-meters", meters = m)),
             (None, None) => None,
-            (g, mm) => Some(
-                [g.map(|g| format!("{} g", number(g))), mm.map(|mm| format!("{} m", number(mm / 1000.0)))]
-                    .into_iter()
-                    .flatten()
-                    .collect::<Vec<_>>()
-                    .join(", "),
-            ),
         };
         Info {
             slicer: self.slicer,
             time: self.time,
             filament,
-            layer_height: self.layer_height.map(|l| format!("{l} mm")),
+            layer_height: self
+                .layer_height
+                .map(|l| fl!("gcode-millimeters", value = l)),
         }
     }
 
@@ -221,7 +229,11 @@ fn clean(s: &str, max: usize) -> Option<String> {
 /// The sum of a comma-separated list of numbers; `None` if any is not one.
 fn sum(s: &str) -> Option<f64> {
     s.split(',').try_fold(0.0, |acc, n| {
-        n.trim().parse::<f64>().ok().filter(|v| v.is_finite()).map(|v| acc + v)
+        n.trim()
+            .parse::<f64>()
+            .ok()
+            .filter(|v| v.is_finite())
+            .map(|v| acc + v)
     })
 }
 
@@ -234,9 +246,9 @@ fn number(v: f64) -> String {
 fn duration(secs: u64) -> String {
     let (h, m, s) = (secs / 3600, secs % 3600 / 60, secs % 60);
     match (h, m) {
-        (0, 0) => format!("{s}s"),
-        (0, _) => format!("{m}m {s}s"),
-        _ => format!("{h}h {m}m"),
+        (0, 0) => fl!("duration-seconds", seconds = s),
+        (0, _) => fl!("duration-minutes", minutes = m, seconds = s),
+        _ => fl!("duration-hours", hours = h, minutes = m),
     }
 }
 
@@ -267,7 +279,12 @@ fn is_picture_end(text: &str, tag: &str) -> bool {
 
 /// Everything the comments in `data` say: picture blocks into `candidates`,
 /// facts into `facts`.
-fn read_comments(data: &[u8], candidates: &mut Vec<Candidate>, facts: &mut Facts, cancel: &CancelToken) {
+fn read_comments(
+    data: &[u8],
+    candidates: &mut Vec<Candidate>,
+    facts: &mut Facts,
+    cancel: &CancelToken,
+) {
     let mut open: Option<(String, Candidate, bool)> = None;
     for (n, line) in data.split(|&b| b == b'\n').enumerate() {
         if n.is_multiple_of(CANCEL_STRIDE) && cancel.is_canceled() {
@@ -289,7 +306,8 @@ fn read_comments(data: &[u8], candidates: &mut Vec<Candidate>, facts: &mut Facts
                 *overflow = true;
                 cand.base64 = Vec::new();
             } else if !*overflow {
-                cand.base64.extend(body.iter().filter(|b| !b.is_ascii_whitespace()));
+                cand.base64
+                    .extend(body.iter().filter(|b| !b.is_ascii_whitespace()));
             }
             continue;
         }
@@ -298,8 +316,14 @@ fn read_comments(data: &[u8], candidates: &mut Vec<Candidate>, facts: &mut Facts
         };
         let text = String::from_utf8_lossy(&body[..body.len().min(LINE_LOOKAT)]);
         if let Some((tag, w, h)) = picture_begin(text.trim_start()) {
-            if candidates.len() < MAX_CANDIDATES && (1..=MAX_SIDE).contains(&w) && (1..=MAX_SIDE).contains(&h) {
-                let cand = Candidate { area: u64::from(w) * u64::from(h), base64: Vec::new() };
+            if candidates.len() < MAX_CANDIDATES
+                && (1..=MAX_SIDE).contains(&w)
+                && (1..=MAX_SIDE).contains(&h)
+            {
+                let cand = Candidate {
+                    area: u64::from(w) * u64::from(h),
+                    base64: Vec::new(),
+                };
                 open = Some((tag, cand, false));
             }
             continue;
@@ -344,7 +368,10 @@ pub fn scan_text(head: &[u8], tail: &[u8], cancel: &CancelToken) -> Scan {
     let mut facts = Facts::default();
     read_comments(head, &mut candidates, &mut facts, cancel);
     read_comments(tail, &mut candidates, &mut facts, cancel);
-    Scan { picture: best_picture(candidates, cancel), info: facts.into_info() }
+    Scan {
+        picture: best_picture(candidates, cancel),
+        info: facts.into_info(),
+    }
 }
 
 fn read_range(file: &mut std::fs::File, from: u64, len: u64) -> std::io::Result<Vec<u8>> {
@@ -365,7 +392,9 @@ pub fn scan_file(path: &Path, cancel: &CancelToken) -> Result<Scan, String> {
     let tail_from = len.saturating_sub(TAIL_BYTES).max(head.len() as u64);
     let mut tail = read_range(&mut file, tail_from, len - tail_from).map_err(|e| e.to_string())?;
     // A tail that starts mid-line would parse half a value.
-    if tail_from > 0 && let Some(nl) = tail.iter().position(|&b| b == b'\n') {
+    if tail_from > 0
+        && let Some(nl) = tail.iter().position(|&b| b == b'\n')
+    {
         tail.drain(..=nl);
     } else if tail_from > 0 {
         tail.clear();
@@ -398,7 +427,8 @@ fn scan_bgcode(file: &mut std::fs::File, len: u64, cancel: &CancelToken) -> Scan
             if h.len() < 8 {
                 return None;
             }
-            let (kind, compression, raw_len) = (u16_at(&h, 0), u16_at(&h, 2), u64::from(u32_at(&h, 4)));
+            let (kind, compression, raw_len) =
+                (u16_at(&h, 0), u16_at(&h, 2), u64::from(u32_at(&h, 4)));
             let (header_len, stored) = if compression == 0 {
                 (8, raw_len)
             } else {
@@ -453,8 +483,13 @@ fn scan_bgcode(file: &mut std::fs::File, len: u64, cancel: &CancelToken) -> Scan
         None
     })();
     raw_pictures.sort_by_key(|(area, _)| std::cmp::Reverse(*area));
-    let picture = raw_pictures.iter().find_map(|(_, bytes)| decode_picture(bytes));
-    Scan { picture, info: facts.into_info() }
+    let picture = raw_pictures
+        .iter()
+        .find_map(|(_, bytes)| decode_picture(bytes));
+    Scan {
+        picture,
+        info: facts.into_info(),
+    }
 }
 
 /// A G-code file shown with its picture.
@@ -476,7 +511,10 @@ pub fn load(path: &Path) -> Result<Loaded, String> {
     if let Some(img) = scan.picture {
         return Ok(Loaded::Picture(State {
             handle: crate::viewers::image::to_handle(&img),
-            dims: Dimensions { width: img.width(), height: img.height() },
+            dims: Dimensions {
+                width: img.width(),
+                height: img.height(),
+            },
             info: scan.info.line(),
         }));
     }

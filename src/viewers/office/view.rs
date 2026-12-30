@@ -7,6 +7,7 @@
 use super::document::{Block, Document};
 use super::sheet;
 use super::{Shown, State};
+use crate::fl;
 use crate::viewers::table;
 use cosmic::iced::Length;
 use cosmic::iced::widget::scrollable::{Direction, Scrollbar};
@@ -35,7 +36,7 @@ fn sheets_view<'a, M: Clone + 'static>(
             widget::row::with_capacity(book.sheets.len() + 1).spacing(spacing.space_xxxs);
         for (i, s) in book.sheets.iter().enumerate() {
             let label = if s.name.is_empty() {
-                format!("Sheet {}", i + 1)
+                fl!("sheet-number", number = (i + 1))
             } else {
                 s.name.clone()
             };
@@ -47,9 +48,9 @@ fn sheets_view<'a, M: Clone + 'static>(
             tabs = tabs.push(button.on_press(on_sheet(i)));
         }
         if book.more_sheets > 0 {
-            tabs = tabs.push(widget::text::caption(format!(
-                "+{} more sheets",
-                book.more_sheets
+            tabs = tabs.push(widget::text::caption(fl!(
+                "more-sheets",
+                count = book.more_sheets
             )));
         }
         column = column.push(
@@ -59,13 +60,13 @@ fn sheets_view<'a, M: Clone + 'static>(
         );
     }
     let Some(sheet) = book.sheets.get(current) else {
-        return widget::container(widget::text("no sheets in this file"))
+        return widget::container(widget::text(fl!("no-sheets")))
             .center(Length::Fill)
             .into();
     };
     if sheet.rows.is_empty() {
-        column = column
-            .push(widget::container(widget::text("this sheet is empty")).center(Length::Fill));
+        column =
+            column.push(widget::container(widget::text(fl!("empty-sheet"))).center(Length::Fill));
         return column.into();
     }
     let options = table::Options {
@@ -103,7 +104,7 @@ fn document_view<'a, M: 'a>(doc: &Document) -> Element<'a, M> {
         column = column.push(item);
     }
     if doc.truncated {
-        column = column.push(widget::text::caption("…the rest is not shown"));
+        column = column.push(widget::text::caption(fl!("rest-not-shown")));
     }
     widget::scrollable(
         widget::container(column)
@@ -137,13 +138,13 @@ pub fn view<'a, M: Clone + 'static>(
     let spacing = cosmic::theme::spacing();
     let body: Element<'a, M> = match &state.shown {
         Shown::Loading if state.conversion == super::Conversion::Running => {
-            return centered("Converting…".to_string());
+            return centered(fl!("converting"));
         }
         Shown::Loading => {
             let spinner = widget::indeterminate_circular().size(48.0);
             return widget::container(spinner).center(Length::Fill).into();
         }
-        Shown::Failed(_) => return centered("Converting…".to_string()),
+        Shown::Failed(_) => return centered(fl!("converting")),
         Shown::Sheets { book, current } => sheets_view(book, *current, &on_sheet),
         Shown::Document(doc) => document_view(doc),
         Shown::Picture(handle) => widget::container(

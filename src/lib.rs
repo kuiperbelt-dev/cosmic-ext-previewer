@@ -2,6 +2,7 @@
 
 #[macro_use]
 mod say;
+mod fl;
 
 /// The app ID (also the D-Bus name prefix). A macro so `concat!` can build
 /// other names from it; use [`APP_ID`] everywhere else.

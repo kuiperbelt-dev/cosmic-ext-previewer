@@ -4,6 +4,7 @@
 //! the wheel.
 
 use crate::app::Message;
+use crate::fl;
 use cosmic::iced::mouse::ScrollDelta;
 use cosmic::iced::{Alignment, Length};
 use cosmic::{Element, widget};
@@ -34,7 +35,7 @@ pub fn height() -> f32 {
 /// A button in the bar under a document or a video. `None` grays it.
 pub fn button(
     icon: &'static str,
-    tip: &'static str,
+    tip: String,
     press: Option<Message>,
 ) -> Element<'static, Message> {
     let spacing = cosmic::theme::spacing();
@@ -79,13 +80,17 @@ pub fn view(page: u32, pages: u32) -> Element<'static, Message> {
     let row = widget::row::with_capacity(3)
         .push(button(
             "go-previous-symbolic",
-            "Previous page (Page Up)",
+            fl!("page-previous"),
             turn(-1, page > 0),
         ))
-        .push(widget::text::body(format!("Page {} of {pages}", page + 1)))
+        .push(widget::text::body(fl!(
+            "page-of",
+            page = (page + 1),
+            pages = pages
+        )))
         .push(button(
             "go-next-symbolic",
-            "Next page (Page Down)",
+            fl!("page-next"),
             turn(1, page + 1 < pages),
         ))
         .spacing(spacing.space_s)

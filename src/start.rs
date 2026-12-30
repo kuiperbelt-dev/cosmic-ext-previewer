@@ -4,6 +4,7 @@
 //! with the header bar's menu.
 
 use crate::app::Message;
+use crate::fl;
 use crate::quick_switch::{Problem, Switch};
 use cosmic::app::Task;
 use cosmic::iced::alignment::Horizontal;
@@ -21,7 +22,7 @@ pub fn choose_file() -> Task<Message> {
     cosmic::task::future(async {
         use cosmic::dialog::file_chooser;
         let picked = file_chooser::open::Dialog::new()
-            .title("Open a file")
+            .title(fl!("choose-file-title"))
             .open_file()
             .await;
         match picked {
@@ -45,39 +46,35 @@ fn dropped_paths(data: &[u8]) -> Vec<PathBuf> {
 
 /// What the page says and offers.
 struct Words {
-    title: &'static str,
+    title: String,
     line: Option<String>,
     buttons: Vec<(String, Message)>,
 }
 
 /// `switch`: `None` where there is no quick preview, else its key, if on.
 fn words(switch: Option<Option<&str>>) -> Words {
-    let open = ("Open a file…".to_owned(), Message::OpenDialog);
-    let title = "Preview files from COSMIC Files";
+    let open = (fl!("open-a-file"), Message::OpenDialog);
+    let title = fl!("start-title");
     match switch {
         None => Words {
-            title: "No file open",
-            line: Some("Drop a file here".to_owned()),
+            title: fl!("start-empty"),
+            line: Some(fl!("start-drop")),
             buttons: vec![open],
         },
         Some(None) => Words {
             title,
-            line: Some(
-                "Select a file there and press Alt+Space for a quick look. \
-                 Press it again and the preview is gone."
-                    .to_owned(),
-            ),
+            line: Some(fl!("start-how", key = "Alt+Space")),
             buttons: vec![
-                ("Turn on Alt+Space".to_owned(), Message::QuickSwitch(true)),
+                (
+                    fl!("turn-on-key", key = "Alt+Space"),
+                    Message::QuickSwitch(true),
+                ),
                 open,
             ],
         },
         Some(Some(key)) => Words {
             title,
-            line: Some(format!(
-                "Select a file there and press {key} for a quick look. \
-                 Press it again and the preview is gone."
-            )),
+            line: Some(fl!("start-how", key = key)),
             buttons: vec![open],
         },
     }
@@ -142,13 +139,13 @@ pub fn menu_switch(switch: &Switch) -> Element<'static, Message> {
     let spacing = cosmic::theme::spacing();
     let key = switch.key.as_deref().unwrap_or("Alt+Space");
     let row = widget::row::with_capacity(2)
-        .push(widget::text::body(format!("{key} in Files")).width(Length::Fill))
+        .push(widget::text::body(fl!("key-in-files", key = key)).width(Length::Fill))
         .push(widget::toggler(switch.key.is_some()).on_toggle(Message::QuickSwitch))
         .align_y(Alignment::Center)
         .spacing(spacing.space_xs);
     let mut column = widget::column::with_capacity(3)
         .push(row)
-        .push(widget::text::caption("Previews the file selected there"))
+        .push(widget::text::caption(fl!("switch-caption")))
         .spacing(spacing.space_xxs);
     if let Some(problem) = &switch.problem {
         column = column.push(problem_view(problem));
@@ -163,13 +160,17 @@ fn problem_view(problem: &Problem) -> Element<'static, Message> {
     let mut column = widget::column::with_capacity(3).spacing(spacing.space_xxs);
     match problem {
         Problem::Taken { key, by, others } => {
-            column = column.push(widget::text::body(format!("{key} is used by {by}")));
+            column = column.push(widget::text::body(fl!(
+                "key-used-by",
+                key = key.as_str(),
+                by = by.as_str()
+            )));
             if others.is_empty() {
-                column = column.push(widget::text::body("Change it in COSMIC Settings."));
+                column = column.push(widget::text::body(fl!("change-in-settings")));
             }
             for other in others {
                 column = column.push(
-                    widget::button::standard(format!("Use {other}"))
+                    widget::button::standard(fl!("use-key", key = other.as_str()))
                         .on_press(Message::QuickKey(other.clone())),
                 );
             }

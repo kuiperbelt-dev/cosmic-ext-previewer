@@ -8,10 +8,10 @@
 //! Custom shortcuts). Every entry is carried over as its raw RON text, so
 //! actions from a newer COSMIC than this code knows survive an edit.
 
+use crate::fl;
 use std::path::{Path, PathBuf};
 
 pub const SHORTCUTS_ID: &str = "com.system76.CosmicSettings.Shortcuts";
-pub const DESCRIPTION: &str = "Preview the file selected in Files";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Edit {
@@ -200,7 +200,7 @@ impl Binding {
             "(modifiers: [{}], key: {}, description: Some({}))",
             mods.join(", "),
             ron_string(&self.key),
-            ron_string(DESCRIPTION)
+            ron_string(&fl!("shortcut-description"))
         )
     }
 }

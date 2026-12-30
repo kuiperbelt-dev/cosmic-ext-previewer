@@ -1,6 +1,7 @@
 use super::highlight::{self, Highlighted};
 use super::markdown;
 use super::text_view::LineColors;
+use crate::fl;
 use crate::registry::{Rank, Viewer};
 use cosmic::iced::widget::text_editor;
 use mime::Mime;
@@ -87,7 +88,7 @@ impl State {
         if is_markdown {
             state.markdown = markdown::parse(&state.content);
             if state.markdown.is_none() {
-                state.note = Some("Too complex to format, shown as plain text".into());
+                state.note = Some(fl!("too-complex"));
             }
         }
         state

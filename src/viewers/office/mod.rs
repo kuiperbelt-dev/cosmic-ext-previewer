@@ -12,8 +12,10 @@ pub mod sheet;
 pub mod thumb;
 pub mod view;
 
+use crate::fl;
 use crate::registry::{Rank, Viewer};
 use crate::viewers::convert::KillOnDrop;
+use crate::viewers::info::Problem;
 use crate::viewers::load::{CancelToken, LoadGuard};
 use mime::Mime;
 use package::{Budget, Package};
@@ -22,18 +24,18 @@ use std::time::Duration;
 
 /// Longest the built-in readers spend on one file.
 pub const READ_LIMIT: Duration = Duration::from_secs(10);
-/// Shown with a built-in preview of a document LibreOffice would lay out.
-pub const INSTALL_NOTE: &str = "Install LibreOffice for a full preview";
-/// The same note inside the Flatpak sandbox, where a LibreOffice installed
-/// on the system cannot be run.
-pub const SANDBOX_NOTE: &str = "This version of Previewer can’t show the whole document";
+/// A viewer's failure reason where LibreOffice is not installed.
+pub const NEEDS_LIBREOFFICE: &str = "LibreOffice is needed for this file";
+/// The same inside the Flatpak sandbox, where a LibreOffice installed on the
+/// system cannot be run.
+pub const SANDBOXED: &str = "LibreOffice cannot run in this sandbox";
 
 /// The note for a document shown without LibreOffice.
-pub fn missing_libreoffice_note(in_flatpak: bool) -> &'static str {
+pub fn missing_libreoffice_note(in_flatpak: bool) -> Problem {
     if in_flatpak {
-        SANDBOX_NOTE
+        Problem::NotWholeDocument
     } else {
-        INSTALL_NOTE
+        Problem::InstallLibreOffice
     }
 }
 
@@ -242,9 +244,14 @@ impl State {
             Ok(Preview::Sheets(book)) => Shown::Sheets { book, current: 0 },
             Ok(Preview::Document(doc)) => Shown::Document(doc),
             Ok(Preview::Picture(img)) => Shown::Picture(crate::viewers::image::to_handle(&img)),
-            Ok(Preview::Nothing) => {
-                Shown::Failed(missing_libreoffice_note(in_flatpak()).to_string())
-            }
+            Ok(Preview::Nothing) => Shown::Failed(
+                if in_flatpak() {
+                    SANDBOXED
+                } else {
+                    NEEDS_LIBREOFFICE
+                }
+                .to_string(),
+            ),
             Err(reason) => Shown::Failed(reason),
         };
     }
@@ -276,10 +283,10 @@ impl State {
     /// The line shown above a built-in preview, if any.
     pub fn note(&self) -> Option<String> {
         match &self.conversion {
-            Conversion::Running => Some("Converting with LibreOffice…".to_string()),
-            Conversion::Failed(_) => Some(crate::viewers::info::NOT_CONVERTED.to_string()),
+            Conversion::Running => Some(fl!("converting-libreoffice")),
+            Conversion::Failed(_) => Some(Problem::NotConverted.line()),
             Conversion::Off if self.kind.wants_conversion() => {
-                Some(missing_libreoffice_note(in_flatpak()).to_string())
+                Some(missing_libreoffice_note(in_flatpak()).line())
             }
             Conversion::Off => None,
         }

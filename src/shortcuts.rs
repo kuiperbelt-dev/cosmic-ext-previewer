@@ -2,6 +2,7 @@
 //! the Keyboard shortcuts drawer is listed from.
 
 #[cfg(feature = "media")]
+use crate::fl;
 use crate::viewers::media::SEEK_STEP_SECS;
 use cosmic::iced::keyboard::key::{Code, Named, Physical};
 use cosmic::iced::keyboard::{Key, Modifiers};
@@ -41,9 +42,9 @@ pub enum Action {
 }
 
 struct Binding {
-    group: &'static str,
+    group: Section,
     /// Bindings sharing a label are listed as one row.
-    label: &'static str,
+    label: Does,
     ctrl: bool,
     named: Option<Named>,
     /// Characters that trigger it; the first is the one listed.
@@ -54,7 +55,7 @@ struct Binding {
     action: Action,
 }
 
-const fn named(group: &'static str, label: &'static str, key: Named, action: Action) -> Binding {
+const fn named(group: Section, label: Does, key: Named, action: Action) -> Binding {
     Binding {
         group,
         label,
@@ -67,8 +68,8 @@ const fn named(group: &'static str, label: &'static str, key: Named, action: Act
 }
 
 const fn typed(
-    group: &'static str,
-    label: &'static str,
+    group: Section,
+    label: Does,
     chars: &'static [&'static str],
     action: Action,
 ) -> Binding {
@@ -84,8 +85,8 @@ const fn typed(
 }
 
 const fn with_ctrl(
-    group: &'static str,
-    label: &'static str,
+    group: Section,
+    label: Does,
     chars: &'static [&'static str],
     codes: &'static [Code],
     action: Action,
@@ -101,114 +102,189 @@ const fn with_ctrl(
     }
 }
 
-const WINDOW: &str = "Window";
-const FOLDER: &str = "Folder";
-const VIEW: &str = "View";
-#[cfg(feature = "media")]
-const MEDIA: &str = "Audio and video";
+/// A listed group of keys.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Section {
+    Window,
+    Folder,
+    View,
+    #[cfg(feature = "media")]
+    Media,
+}
 
-const RESIZE: &str = "Make the window bigger or smaller";
-const ZOOM: &str = "Zoom in or out";
-const PAGE_KEYS: &str = "PDF page, or five files back or ahead";
-const PAGES: &str = "Previous or next page, slide or sheet";
+impl Section {
+    fn title(self) -> String {
+        match self {
+            Self::Window => fl!("group-window"),
+            Self::Folder => fl!("group-folder"),
+            Self::View => fl!("group-view"),
+            #[cfg(feature = "media")]
+            Self::Media => fl!("group-media"),
+        }
+    }
+}
+
+/// What a key does, as the list names it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Does {
+    Close,
+    Resize,
+    OwnSize,
+    FullScreen,
+    Open,
+    Copy,
+    SelectAll,
+    Shortcuts,
+    Files,
+    PageOrFiles,
+    Zoom,
+    Fit,
+    ResetView,
+    Wireframe,
+    Markdown,
+    Pages,
+    #[cfg(feature = "media")]
+    Play,
+    #[cfg(feature = "media")]
+    Seek,
+}
+
+impl Does {
+    fn words(self) -> String {
+        match self {
+            Self::Close => fl!("does-close"),
+            Self::Resize => fl!("does-resize"),
+            Self::OwnSize => fl!("does-own-size"),
+            Self::FullScreen => fl!("does-full-screen"),
+            Self::Open => fl!("does-open"),
+            Self::Copy => fl!("does-copy"),
+            Self::SelectAll => fl!("does-select-all"),
+            Self::Shortcuts => fl!("keyboard-shortcuts"),
+            Self::Files => fl!("does-files"),
+            Self::PageOrFiles => fl!("does-page-or-files"),
+            Self::Zoom => fl!("does-zoom"),
+            Self::Fit => fl!("does-fit"),
+            Self::ResetView => fl!("does-reset-view"),
+            Self::Wireframe => fl!("does-wireframe"),
+            Self::Markdown => fl!("does-markdown"),
+            Self::Pages => fl!("does-pages"),
+            #[cfg(feature = "media")]
+            Self::Play => fl!("does-play"),
+            #[cfg(feature = "media")]
+            Self::Seek => fl!("does-seek"),
+        }
+    }
+}
 
 const BINDINGS: &[Binding] = &[
     // Space arrives as `Key::Unidentified` in this iced fork, so the physical
     // key counts as well as the character.
     Binding {
         codes: &[Code::Space],
-        ..typed(WINDOW, "Close", &[" "], Action::Close)
+        ..typed(Section::Window, Does::Close, &[" "], Action::Close)
     },
-    named(WINDOW, "Close", Named::Escape, Action::Escape),
+    named(Section::Window, Does::Close, Named::Escape, Action::Escape),
     with_ctrl(
-        WINDOW,
-        RESIZE,
+        Section::Window,
+        Does::Resize,
         &["=", "+"],
         &[Code::Equal, Code::NumpadAdd],
         Action::Size(SizeKey::Grow),
     ),
     with_ctrl(
-        WINDOW,
-        RESIZE,
+        Section::Window,
+        Does::Resize,
         &["-"],
         &[Code::Minus, Code::NumpadSubtract],
         Action::Size(SizeKey::Shrink),
     ),
     with_ctrl(
-        WINDOW,
-        "Back to the file's own size",
+        Section::Window,
+        Does::OwnSize,
         &["0"],
         &[Code::Digit0, Code::Numpad0],
         Action::Size(SizeKey::Reset),
     ),
-    named(WINDOW, "Fill the screen", Named::F11, Action::FullScreen),
-    with_ctrl(WINDOW, "Open a file", &["o"], &[Code::KeyO], Action::Open),
-    with_ctrl(WINDOW, "Copy", &["c"], &[Code::KeyC], Action::Copy),
+    named(
+        Section::Window,
+        Does::FullScreen,
+        Named::F11,
+        Action::FullScreen,
+    ),
     with_ctrl(
-        WINDOW,
-        "Select all text",
+        Section::Window,
+        Does::Open,
+        &["o"],
+        &[Code::KeyO],
+        Action::Open,
+    ),
+    with_ctrl(
+        Section::Window,
+        Does::Copy,
+        &["c"],
+        &[Code::KeyC],
+        Action::Copy,
+    ),
+    with_ctrl(
+        Section::Window,
+        Does::SelectAll,
         &["a"],
         &[Code::KeyA],
         Action::SelectAll,
     ),
     with_ctrl(
-        WINDOW,
-        "Keyboard shortcuts",
+        Section::Window,
+        Does::Shortcuts,
         &["?", "/"],
         &[Code::Slash],
         Action::Shortcuts,
     ),
     named(
-        FOLDER,
-        "Previous or next file",
+        Section::Folder,
+        Does::Files,
         Named::ArrowUp,
         Action::Navigate(-1),
     ),
     named(
-        FOLDER,
-        "Previous or next file",
+        Section::Folder,
+        Does::Files,
         Named::ArrowDown,
         Action::Navigate(1),
     ),
-    named(FOLDER, PAGE_KEYS, Named::PageUp, Action::Page(-1)),
-    named(FOLDER, PAGE_KEYS, Named::PageDown, Action::Page(1)),
+    named(
+        Section::Folder,
+        Does::PageOrFiles,
+        Named::PageUp,
+        Action::Page(-1),
+    ),
+    named(
+        Section::Folder,
+        Does::PageOrFiles,
+        Named::PageDown,
+        Action::Page(1),
+    ),
     // `=` zooms in too, since `+` needs Shift.
-    typed(VIEW, ZOOM, &["+", "="], Action::Viewer('+')),
-    typed(VIEW, ZOOM, &["-"], Action::Viewer('-')),
-    typed(
-        VIEW,
-        "Fit to window, or page to width",
-        &["f"],
-        Action::Viewer('f'),
-    ),
-    typed(VIEW, "Reset the view", &["r"], Action::Viewer('r')),
-    typed(
-        VIEW,
-        "Model: wireframe on or off",
-        &["w"],
-        Action::Viewer('w'),
-    ),
-    typed(
-        VIEW,
-        "Markdown: formatted or plain text",
-        &["m"],
-        Action::Viewer('m'),
-    ),
-    typed(VIEW, PAGES, &[","], Action::Viewer(',')),
-    typed(VIEW, PAGES, &["."], Action::Viewer('.')),
+    typed(Section::View, Does::Zoom, &["+", "="], Action::Viewer('+')),
+    typed(Section::View, Does::Zoom, &["-"], Action::Viewer('-')),
+    typed(Section::View, Does::Fit, &["f"], Action::Viewer('f')),
+    typed(Section::View, Does::ResetView, &["r"], Action::Viewer('r')),
+    typed(Section::View, Does::Wireframe, &["w"], Action::Viewer('w')),
+    typed(Section::View, Does::Markdown, &["m"], Action::Viewer('m')),
+    typed(Section::View, Does::Pages, &[","], Action::Viewer(',')),
+    typed(Section::View, Does::Pages, &["."], Action::Viewer('.')),
     #[cfg(feature = "media")]
-    typed(MEDIA, "Play or pause", &["p"], Action::MediaToggle),
+    typed(Section::Media, Does::Play, &["p"], Action::MediaToggle),
     #[cfg(feature = "media")]
     named(
-        MEDIA,
-        "Seek back or forward 5 s",
+        Section::Media,
+        Does::Seek,
         Named::ArrowLeft,
         Action::MediaSeek(-SEEK_STEP_SECS),
     ),
     #[cfg(feature = "media")]
     named(
-        MEDIA,
-        "Seek back or forward 5 s",
+        Section::Media,
+        Does::Seek,
         Named::ArrowRight,
         Action::MediaSeek(SEEK_STEP_SECS),
     ),
@@ -244,31 +320,27 @@ pub fn lookup(key: Key<&str>, physical: Physical, modifiers: Modifiers) -> Optio
 
 fn key_name(b: &Binding) -> String {
     let name = match b.named {
-        Some(Named::Escape) => "Esc",
-        Some(Named::F11) => "F11",
-        Some(Named::ArrowUp) => "↑",
-        Some(Named::ArrowDown) => "↓",
-        Some(Named::ArrowLeft) => "←",
-        Some(Named::ArrowRight) => "→",
-        Some(Named::PageUp) => "Page Up",
-        Some(Named::PageDown) => "Page Down",
+        Some(Named::Escape) => fl!("key-escape"),
+        Some(Named::F11) => "F11".to_string(),
+        Some(Named::ArrowUp) => "↑".to_string(),
+        Some(Named::ArrowDown) => "↓".to_string(),
+        Some(Named::ArrowLeft) => "←".to_string(),
+        Some(Named::ArrowRight) => "→".to_string(),
+        Some(Named::PageUp) => fl!("key-page-up"),
+        Some(Named::PageDown) => fl!("key-page-down"),
         _ => match b.chars.first() {
-            Some(&" ") => "Space",
-            Some(&",") => "Comma",
-            Some(&".") => "Period",
+            Some(&" ") => fl!("key-space"),
+            Some(&",") => fl!("key-comma"),
+            Some(&".") => fl!("key-period"),
             // A letter reads as the key cap does.
-            Some(c) => return with_modifier(b.ctrl, &c.to_uppercase()),
-            None => "",
+            Some(c) => c.to_uppercase(),
+            None => String::new(),
         },
     };
-    with_modifier(b.ctrl, name)
-}
-
-fn with_modifier(ctrl: bool, name: &str) -> String {
-    if ctrl {
-        format!("Ctrl+{name}")
+    if b.ctrl {
+        fl!("key-with-ctrl", key = name)
     } else {
-        name.to_string()
+        name
     }
 }
 
@@ -282,17 +354,17 @@ pub fn keys_of(action: Action) -> String {
 }
 
 /// A listed group: its title and its rows of (what it does, keys).
-pub type Group = (&'static str, Vec<(&'static str, String)>);
+pub type Group = (String, Vec<(String, String)>);
 
 /// Every binding, grouped, in the table's order.
 pub fn groups() -> Vec<Group> {
-    let mut groups: Vec<Group> = Vec::new();
+    let mut groups: Vec<(Section, Vec<(Does, String)>)> = Vec::new();
     for b in BINDINGS {
-        if groups.last().is_none_or(|(title, _)| *title != b.group) {
+        if groups.last().is_none_or(|(section, _)| *section != b.group) {
             groups.push((b.group, Vec::new()));
         }
         let rows = &mut groups.last_mut().expect("just pushed").1;
-        match rows.iter_mut().find(|(label, _)| *label == b.label) {
+        match rows.iter_mut().find(|(does, _)| *does == b.label) {
             Some((_, keys)) => {
                 keys.push_str(", ");
                 keys.push_str(&key_name(b));
@@ -301,4 +373,10 @@ pub fn groups() -> Vec<Group> {
         }
     }
     groups
+        .into_iter()
+        .map(|(section, rows)| {
+            let rows = rows.into_iter().map(|(does, keys)| (does.words(), keys));
+            (section.title(), rows.collect())
+        })
+        .collect()
 }

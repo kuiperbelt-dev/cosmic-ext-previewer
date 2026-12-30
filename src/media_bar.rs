@@ -3,6 +3,7 @@
 //! The bar under a video or a sound: play, the position and mute.
 
 use crate::app::Message;
+use crate::fl;
 use crate::page_bar::{button, button_size, height};
 use crate::viewers::media::{self, PlayState};
 use cosmic::iced::{Alignment, Length};
@@ -13,26 +14,26 @@ pub fn view(player: &media::Player, muted: bool) -> Element<'static, Message> {
     let play = if player.state == PlayState::Playing {
         button(
             "media-playback-pause-symbolic",
-            "Pause (P)",
+            fl!("media-pause"),
             Some(Message::MediaToggle),
         )
     } else {
         button(
             "media-playback-start-symbolic",
-            "Play (P)",
+            fl!("media-play"),
             Some(Message::MediaToggle),
         )
     };
     let mute = if muted {
         button(
             "audio-volume-muted-symbolic",
-            "Unmute",
+            fl!("media-unmute"),
             Some(Message::MediaMute),
         )
     } else {
         button(
             "audio-volume-high-symbolic",
-            "Mute",
+            fl!("media-mute"),
             Some(Message::MediaMute),
         )
     };

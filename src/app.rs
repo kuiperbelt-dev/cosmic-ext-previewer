@@ -2,6 +2,7 @@ use crate::about::{self, Drawer};
 use crate::actions;
 use crate::dbus::{self, Cmd, Out};
 use crate::drag_tracker::DragTracker;
+use crate::fl;
 use crate::keys;
 use crate::overlay;
 #[cfg(feature = "pdf")]
@@ -579,8 +580,8 @@ fn pdf_viewer(path: PathBuf, result: Result<(u32, u32, u32, Vec<u8>), String>) -
         }
         Err(reason) => {
             let mut data = info::load_failed(&path, reason);
-            if data.problem == Some(info::PASSWORD) && pdf::password_for(&path).is_some() {
-                data.problem = Some(info::WRONG_PASSWORD);
+            if data.problem == Some(info::Problem::Password) && pdf::password_for(&path).is_some() {
+                data.problem = Some(info::Problem::WrongPassword);
             }
             ActiveViewer::Info(data)
         }
@@ -877,7 +878,7 @@ fn choose(path: &Path, registry: &Registry) -> ActiveViewer {
         && meta.is_file()
     {
         if meta.len() == 0 {
-            return ActiveViewer::Info(card(path, info::EMPTY));
+            return ActiveViewer::Info(card(path, info::Problem::Empty));
         }
         if let Err(e) = std::fs::File::open(path) {
             return ActiveViewer::Info(info::load_failed(path, e.to_string()));
@@ -1063,7 +1064,7 @@ fn backed(
 }
 
 /// The details card of `path`, saying `problem`.
-fn card(path: &Path, problem: &'static str) -> info::InfoData {
+fn card(path: &Path, problem: info::Problem) -> info::InfoData {
     info::InfoData {
         problem: Some(problem),
         ..info::gather(path)
@@ -1073,7 +1074,7 @@ fn card(path: &Path, problem: &'static str) -> info::InfoData {
 /// The card for a file that gave no text, with the reason.
 fn no_text(path: &Path, load: std::io::Result<text::TextLoad>) -> ActiveViewer {
     ActiveViewer::Info(match load {
-        Ok(text::TextLoad::TooLarge) => card(path, info::TOO_LARGE),
+        Ok(text::TextLoad::TooLarge) => card(path, info::Problem::TooLarge),
         Err(e) => info::load_failed(path, e.to_string()),
         _ => info::gather(path),
     })
@@ -1997,7 +1998,7 @@ impl Application for App {
     fn view(&self) -> Element<'_, Message> {
         let open = self.drawer.map(|page| {
             let body = about::page(page, &self.about);
-            let open = drawer::drawer(body, "Close", Message::ToggleDrawer(page));
+            let open = drawer::drawer(body, fl!("close"), Message::ToggleDrawer(page));
             match page.title() {
                 Some(title) => open.title(title),
                 None => open,
@@ -2176,7 +2177,7 @@ impl App {
         about::FileMenu {
             // Not asked of the disk, which may be slow to answer.
             there: self.path.is_some()
-                && !matches!(&self.active, ActiveViewer::Info(d) if d.problem == Some(info::NOT_FOUND)),
+                && !matches!(&self.active, ActiveViewer::Info(d) if d.problem == Some(info::Problem::NotFound)),
             apps,
             choosing: self.choosing_app,
             can_copy: copyable(&self.active).is_some(),
@@ -3754,9 +3755,9 @@ impl App {
             column = column.push(widget::text(note.clone()));
         }
         if state.truncated {
-            column = column.push(widget::text(format!(
-                "Showing the first {} KB",
-                text::MAX_READ_BYTES / 1000
+            column = column.push(widget::text(fl!(
+                "showing-first",
+                kilobytes = (text::MAX_READ_BYTES / 1000)
             )));
         }
         // Fill the window so the wheel works anywhere and the scrollbar
@@ -3905,7 +3906,7 @@ impl App {
         let spacing = cosmic::theme::spacing();
         let tags = &player.tags;
         let title = tags.title.clone().unwrap_or_else(|| {
-            file_name_or(self.path.as_deref().unwrap_or(Path::new("")), "Audio")
+            file_name_or(self.path.as_deref().unwrap_or(Path::new("")), &fl!("audio"))
         });
         let mut column = widget::column::with_capacity(4)
             .spacing(spacing.space_s)
@@ -4139,24 +4140,25 @@ impl App {
         }
         about = about.push(widget::text::title3(data.name.as_str()).align_x(Horizontal::Center));
         // A missing file has nothing more to say.
-        if data.problem != Some(info::NOT_FOUND) {
+        if data.problem != Some(info::Problem::NotFound) {
             about = about.push(line(data.summary()));
         }
         if let Some(problem) = data.problem {
-            about = about.push(line(problem.to_string()));
+            about = about.push(line(problem.line()));
         }
         let mut controls: Vec<Element<'a, Message>> = Vec::with_capacity(2);
         #[cfg(feature = "pdf")]
         if self.locked_pdf() {
-            let password = widget::secure_input("Password", self.password.as_str(), None, true)
-                .id(cosmic::widget::Id::new(PASSWORD_FIELD))
-                .on_input(Message::Password)
-                .on_submit(|_| Message::Unlock)
-                .width(Length::Fixed(280.0));
+            let password =
+                widget::secure_input(fl!("password"), self.password.as_str(), None, true)
+                    .id(cosmic::widget::Id::new(PASSWORD_FIELD))
+                    .on_input(Message::Password)
+                    .on_submit(|_| Message::Unlock)
+                    .width(Length::Fixed(280.0));
             controls.push(password.into());
         }
         if let Some(app) = self.file_menu().apps.first() {
-            let open = widget::button::standard(format!("Open in {}", app.name))
+            let open = widget::button::standard(fl!("open-in", app = app.name.as_str()))
                 .on_press(Message::OpenIn(0));
             controls.push(open.into());
         }
@@ -4183,7 +4185,7 @@ impl App {
     fn locked_pdf(&self) -> bool {
         matches!(&self.active, ActiveViewer::Info(data)
             if data.mime == "application/pdf"
-                && matches!(data.problem, Some(info::PASSWORD | info::WRONG_PASSWORD)))
+                && matches!(data.problem, Some(info::Problem::Password | info::Problem::WrongPassword)))
     }
 
     /// What a details card needs once it is on show: the apps that open the
@@ -4339,11 +4341,11 @@ mod tests {
         let state = awaiting_office(&mut active, Some(p), p, &fresh).expect("awaited");
         state.loaded(Err("bad zip".to_string()));
         settle_office(&mut active);
-        assert_eq!(card_line(&active), Some("File not found"));
+        assert_eq!(card_line(&active), Some(info::Problem::NotFound));
     }
 
     /// The line on the info card `active` shows; panics on any other view.
-    fn card_line(active: &ActiveViewer) -> Option<&str> {
+    fn card_line(active: &ActiveViewer) -> Option<info::Problem> {
         match active {
             ActiveViewer::Info(data) => data.problem,
             _ => panic!("expected the info card"),
@@ -4352,7 +4354,7 @@ mod tests {
 
     #[test]
     fn broken_images_and_pdfs_say_they_could_not_be_opened() {
-        let line = Some("This file could not be opened");
+        let line = Some(info::Problem::NotOpened);
         let dir = tempfile::tempdir().unwrap();
         let registry = build_registry();
         let png = dir.path().join("broken.png");

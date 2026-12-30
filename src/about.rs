@@ -3,6 +3,7 @@
 
 use crate::actions::App;
 use crate::app::Message;
+use crate::fl;
 use crate::quick_switch::Switch;
 use crate::shortcuts::{self, Action};
 use crate::window_fit::measure;
@@ -24,9 +25,9 @@ pub enum Drawer {
 }
 
 impl Drawer {
-    pub fn title(self) -> Option<&'static str> {
+    pub fn title(self) -> Option<String> {
         match self {
-            Self::Shortcuts => Some("Keyboard shortcuts"),
+            Self::Shortcuts => Some(fl!("keyboard-shortcuts")),
             // The page shows the app's name itself.
             Self::About => None,
         }
@@ -39,13 +40,13 @@ pub fn about() -> About {
         .icon(widget::icon::from_name(crate::APP_ID))
         .version(env!("CARGO_PKG_VERSION"))
         .author("Preston Brown")
-        .comments("Quick file previews for the COSMIC™ desktop")
+        .comments(fl!("about-comment"))
         .license("GPL-3.0-only")
         .license_url("https://spdx.org/licenses/GPL-3.0-only")
         .links([
-            ("Source code", REPOSITORY.to_owned()),
+            (fl!("source-code"), REPOSITORY.to_owned()),
             (
-                "Send feedback",
+                fl!("send-feedback"),
                 feedback_link("previewer", env!("CARGO_PKG_VERSION")),
             ),
         ])
@@ -98,23 +99,23 @@ fn file_items(file: FileMenu<'_>) -> Vec<Element<'static, Message>> {
     }
     let default = file.apps.first();
     let open = default.map_or_else(
-        || "Open in app".to_owned(),
-        |app| format!("Open in {}", app.name),
+        || fl!("menu-open-in-app"),
+        |app| fl!("open-in", app = app.name.as_str()),
     );
     vec![
         item(open, None, default.map(|_| Message::OpenIn(0))),
         item(
-            "Open with…".to_owned(),
+            fl!("menu-open-with"),
             None,
             default.map(|_| Message::ChooseApp),
         ),
         item(
-            "Show in Files".to_owned(),
+            fl!("menu-show-in-files"),
             None,
             file.there.then_some(Message::ShowInFiles),
         ),
         item(
-            "Copy".to_owned(),
+            fl!("menu-copy"),
             Some(Action::Copy),
             file.can_copy.then_some(Message::Copy),
         ),
@@ -166,7 +167,7 @@ pub fn menu_button(
         items.push(widget::divider::horizontal::light().into());
         if open_file {
             let key = Some(Action::Open);
-            items.push(item("Open…".to_owned(), key, Some(Message::OpenDialog)));
+            items.push(item(fl!("menu-open"), key, Some(Message::OpenDialog)));
         }
         if let Some(switch) = switch {
             items.push(crate::start::menu_switch(switch));
@@ -176,13 +177,13 @@ pub fn menu_button(
         }
         items.extend([
             item(
-                "Keyboard shortcuts…".to_owned(),
+                fl!("menu-shortcuts"),
                 Some(Action::Shortcuts),
                 Some(Message::ToggleDrawer(Drawer::Shortcuts)),
             ),
             widget::divider::horizontal::light().into(),
             item(
-                format!("About {NAME}…"),
+                fl!("menu-about", name = NAME),
                 None,
                 Some(Message::ToggleDrawer(Drawer::About)),
             ),

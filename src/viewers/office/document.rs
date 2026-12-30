@@ -4,6 +4,7 @@
 //! when LibreOffice is not there to lay the file out.
 
 use super::package::{Package, xml_options};
+use crate::fl;
 use roxmltree::Node;
 use std::collections::HashMap;
 
@@ -251,7 +252,10 @@ pub fn load_pptx(pkg: &mut Package) -> Result<Document, String> {
         let text = std::str::from_utf8(&bytes).map_err(|_| format!("{part} is not UTF-8"))?;
         let xml = roxmltree::Document::parse_with_options(text, xml_options())
             .map_err(|e| format!("bad XML in {part}: {e}"))?;
-        if !doc.push(Block::Heading(1, format!("Slide {}", i + 1)), &mut chars) {
+        if !doc.push(
+            Block::Heading(1, fl!("slide-number", number = (i + 1))),
+            &mut chars,
+        ) {
             break;
         }
         for shape in xml.descendants().filter(|n| n.has_tag_name((P, "sp"))) {

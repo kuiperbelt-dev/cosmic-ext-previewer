@@ -12,6 +12,7 @@ pub use format::Output;
 pub use run::Converter;
 
 use crate::registry::Registry;
+use crate::viewers::info::Problem;
 use format::Match;
 use mime::Mime;
 use std::io::Read;
@@ -21,41 +22,25 @@ use std::path::Path;
 struct Known {
     types: &'static [&'static str],
     extensions: &'static [&'static str],
-    note: &'static str,
+    note: Problem,
 }
-
-const INSTALL_POSTSCRIPT: &str =
-    "Install cosmic-ext-previewer-postscript to preview PostScript files";
-const INSTALL_XPS: &str = "Install cosmic-ext-previewer-xps to preview XPS files";
-const INSTALL_DVI: &str = "Install cosmic-ext-previewer-dvi to preview DVI files";
-const FLATPAK_NOTE: &str = "This version of Previewer can’t show this kind of file";
 
 const KNOWN: [Known; 3] = [
     Known {
         types: &["application/postscript", "image/x-eps"],
         extensions: &["ps", "eps"],
-        note: INSTALL_POSTSCRIPT,
+        note: Problem::InstallPostscript,
     },
     Known {
         types: &["application/vnd.ms-xpsdocument", "application/oxps"],
         extensions: &["xps", "oxps"],
-        note: INSTALL_XPS,
+        note: Problem::InstallXps,
     },
     Known {
         types: &["application/x-dvi"],
         extensions: &["dvi"],
-        note: INSTALL_DVI,
+        note: Problem::InstallDvi,
     },
-];
-
-/// Every line the card can show in place of an add-on's preview.
-pub const NOTES: [&str; 6] = [
-    INSTALL_POSTSCRIPT,
-    INSTALL_XPS,
-    INSTALL_DVI,
-    FLATPAK_NOTE,
-    run::NO_PROGRAM,
-    run::NEEDS_BOX,
 ];
 
 /// A file that is an add-on's to show.
@@ -63,7 +48,7 @@ pub enum Claim {
     Convert(Converter),
     /// Why it cannot be shown, and the add-on's name for the kind.
     Blocked {
-        note: &'static str,
+        note: Problem,
         kind: Option<String>,
     },
 }
@@ -114,7 +99,7 @@ pub fn claim(path: &Path, mime: &Mime, misnamed: bool, registry: &Registry) -> O
                 .find(|k| !taken && k.extensions.contains(&ext.as_str()))
         })?;
     let note = if crate::viewers::office::in_flatpak() {
-        FLATPAK_NOTE
+        Problem::NotThisVersion
     } else {
         known.note
     };

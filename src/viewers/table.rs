@@ -5,6 +5,7 @@
 //! delimited-text viewer (CSV, TSV and the semicolon/pipe variants) built on
 //! them. Spreadsheets render through the same widget.
 
+use crate::fl;
 use crate::registry::{Rank, Viewer};
 use mime::Mime;
 use std::path::Path;
@@ -177,19 +178,18 @@ pub fn numeric_columns(rows: &[Vec<String>], header: bool) -> Vec<bool> {
 /// The "…and N more" lines for rows and columns left out; `rows_exact` is
 /// false when counting stopped early, so the row count is a lower bound.
 pub fn overflow_notes(more_rows: u64, more_cols: u64, rows_exact: bool) -> Vec<String> {
-    let plural = |n: u64| if n == 1 { "" } else { "s" };
     let mut notes = Vec::new();
     match (more_rows, rows_exact) {
         (0, true) => {}
-        (0, false) => notes.push("…and more rows".to_string()),
-        (n, false) => notes.push(format!("…and {}+ more rows", group_digits(n))),
-        (n, true) => notes.push(format!("…and {} more row{}", group_digits(n), plural(n))),
+        (0, false) => notes.push(fl!("table-more-rows-uncounted")),
+        (n, false) => notes.push(fl!("table-more-rows-at-least", shown = group_digits(n))),
+        (n, true) => notes.push(fl!("table-more-rows", count = n, shown = group_digits(n))),
     }
     if more_cols > 0 {
-        notes.push(format!(
-            "…and {} more column{}",
-            group_digits(more_cols),
-            plural(more_cols)
+        notes.push(fl!(
+            "table-more-columns",
+            count = more_cols,
+            shown = group_digits(more_cols)
         ));
     }
     notes

@@ -16,6 +16,7 @@
 
 use super::format::{Format, Output};
 use crate::viewers::convert::{self, Killer};
+use crate::viewers::info::Problem;
 use crate::viewers::load::CancelToken;
 use std::ffi::OsString;
 use std::fs;
@@ -52,9 +53,6 @@ const SAFE_WITHOUT_BOX: [&str; 2] = [
     include_str!("../../../res/addons/postscript.format"),
     include_str!("../../../res/addons/eps.format"),
 ];
-
-pub const NO_PROGRAM: &str = "The program this add-on needs is not installed";
-pub const NEEDS_BOX: &str = "Add-ons need bubblewrap, which does not work here";
 
 fn safe_without_box(format: &Format) -> bool {
     SAFE_WITHOUT_BOX
@@ -183,22 +181,22 @@ pub struct Converter {
 
 impl Converter {
     /// Ready to run `format` on this system, or the line that says why not.
-    pub fn detect(format: Format) -> Result<Self, &'static str> {
+    pub fn detect(format: Format) -> Result<Self, Problem> {
         let name = &format.exec[0];
         let program = if name.contains('/') {
             Some(PathBuf::from(name)).filter(|p| p.is_absolute() && p.is_file())
         } else {
             convert::find_on_path(&[name])
         }
-        .ok_or(NO_PROGRAM)?;
+        .ok_or(Problem::NoProgram)?;
         let bwrap = bubblewrap();
         if bwrap.is_none() && !safe_without_box(&format) {
-            return Err(NEEDS_BOX);
+            return Err(Problem::NoSandbox);
         }
         Ok(Self {
             program,
             bwrap,
-            cache: crate::cache_dir().ok_or(NO_PROGRAM)?.join("addons"),
+            cache: crate::cache_dir().ok_or(Problem::NoProgram)?.join("addons"),
             limit: Duration::from_secs(format.seconds),
             format,
         })

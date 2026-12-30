@@ -1,3 +1,4 @@
+use crate::fl;
 use crate::registry::{Rank, Viewer};
 use mime::Mime;
 use std::path::Path;
@@ -25,7 +26,7 @@ pub struct InfoData {
     pub items: Option<usize>,
     pub modified: Option<String>,
     /// Why no richer preview exists, as the one line the card shows.
-    pub problem: Option<&'static str>,
+    pub problem: Option<Problem>,
     /// An add-on's own name for the kind.
     pub kind: Option<String>,
 }
@@ -34,22 +35,21 @@ impl InfoData {
     /// `Email message, 122 B`: what it is and how much.
     pub fn summary(&self) -> String {
         let kind = if self.folder {
-            "Folder".to_string()
+            fl!("kind-folder")
         } else if let Some(kind) = &self.kind {
             kind.clone()
         } else {
             describe(&self.mime, &crate::actions::data_dirs())
         };
         let amount = match self.items {
-            Some(1) => Some("1 item".to_string()),
-            Some(n) => Some(format!("{n} items")),
+            Some(n) => Some(fl!("item-count", count = n)),
             None => self.size.map(human_size),
         };
         [Some(kind), amount, self.modified.clone()]
             .into_iter()
             .flatten()
-            .collect::<Vec<_>>()
-            .join(", ")
+            .reduce(|first, second| fl!("details-join", first = first, second = second))
+            .unwrap_or_default()
     }
 
     /// The system's icon for it.
@@ -81,45 +81,81 @@ fn describe(mime: &str, dirs: &[std::path::PathBuf]) -> String {
                     .replace("&amp;", "&"),
             )
         })
-        .unwrap_or_else(|| "File".to_string())
+        .unwrap_or_else(|| fl!("kind-file"))
 }
 
-pub const NOT_FOUND: &str = "File not found";
-pub const NOT_OPENED: &str = "This file could not be opened";
-const NO_PERMISSION: &str = "No permission to open this file";
-pub const PASSWORD: &str = "This file needs a password";
-pub const TOO_LARGE: &str = "This file is too large to preview";
-pub const WRONG_PASSWORD: &str = "Wrong password";
-pub const EMPTY: &str = "This file is empty";
-const NOTHING_TO_SHOW: &str = "Nothing to show in this file";
-const NO_CODEC: &str = "This computer has no support for this kind of video or sound";
-const NO_PLAYBACK: &str = "Cannot play audio or video";
-const NO_PDF: &str = "Cannot open PDF files";
+/// Why no richer preview exists. The card says it in one line.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Problem {
+    NotFound,
+    NotOpened,
+    NoPermission,
+    Password,
+    WrongPassword,
+    TooLarge,
+    Empty,
+    NothingToShow,
+    NoCodec,
+    NoPlayback,
+    NoPdf,
+    NotConverted,
+    InstallLibreOffice,
+    NotWholeDocument,
+    InstallPostscript,
+    InstallXps,
+    InstallDvi,
+    NotThisVersion,
+    NoProgram,
+    NoSandbox,
+}
+
+impl Problem {
+    pub fn line(self) -> String {
+        match self {
+            Self::NotFound => fl!("problem-not-found"),
+            Self::NotOpened => fl!("problem-not-opened"),
+            Self::NoPermission => fl!("problem-no-permission"),
+            Self::Password => fl!("problem-password"),
+            Self::WrongPassword => fl!("problem-wrong-password"),
+            Self::TooLarge => fl!("problem-too-large"),
+            Self::Empty => fl!("problem-empty"),
+            Self::NothingToShow => fl!("problem-nothing"),
+            Self::NoCodec => fl!("problem-no-codec"),
+            Self::NoPlayback => fl!("problem-no-playback"),
+            Self::NoPdf => fl!("problem-no-pdf"),
+            Self::NotConverted => fl!("problem-not-converted"),
+            Self::InstallLibreOffice => fl!("problem-install-libreoffice"),
+            Self::NotWholeDocument => fl!("problem-not-whole"),
+            Self::InstallPostscript => fl!("problem-install-postscript"),
+            Self::InstallXps => fl!("problem-install-xps"),
+            Self::InstallDvi => fl!("problem-install-dvi"),
+            Self::NotThisVersion => fl!("problem-not-this-version"),
+            Self::NoProgram => fl!("problem-no-program"),
+            Self::NoSandbox => fl!("problem-no-sandbox"),
+        }
+    }
+}
+
+/// A viewer's failure reason for a LibreOffice conversion that did not work.
 pub const NOT_CONVERTED: &str = "LibreOffice could not convert this file";
 
 /// The card's line for a viewer's failure `reason`, which is a library's or
 /// this program's technical text. An unrecognized one does not say whose fault it is.
-fn failure_line(reason: &str) -> &'static str {
-    for note in [
-        crate::viewers::office::INSTALL_NOTE,
-        crate::viewers::office::SANDBOX_NOTE,
-        NOT_CONVERTED,
-    ]
-    .into_iter()
-    .chain(crate::viewers::addon::NOTES)
-    {
-        if reason == note {
-            return note;
-        }
+fn failure_line(reason: &str) -> Problem {
+    match reason {
+        crate::viewers::office::NEEDS_LIBREOFFICE => return Problem::InstallLibreOffice,
+        crate::viewers::office::SANDBOXED => return Problem::NotWholeDocument,
+        NOT_CONVERTED => return Problem::NotConverted,
+        _ => {}
     }
     let reason = reason.to_ascii_lowercase();
     let has = |words: &[&str]| words.iter().any(|w| reason.contains(w));
     if has(&["permission denied"]) {
-        NO_PERMISSION
+        Problem::NoPermission
     } else if has(&["passworderror", "passwordrequired", "password required"]) {
-        PASSWORD
+        Problem::Password
     } else if has(&["too large", "too many", "too much", "inflates past"]) {
-        TOO_LARGE
+        Problem::TooLarge
     } else if has(&[
         "no embedded jpeg",
         "no drawable triangles",
@@ -128,34 +164,40 @@ fn failure_line(reason: &str) -> &'static str {
         "buffer not loaded",
         "buffer path not loaded",
     ]) {
-        NOTHING_TO_SHOW
+        Problem::NothingToShow
     } else if has(&["missing a plug-in", "missing plugin", "missing a plugin"]) {
-        NO_CODEC
+        Problem::NoCodec
     } else if has(&[
         "gstreamer unavailable",
         "audio sink",
         "could not start playback",
     ]) {
-        NO_PLAYBACK
+        Problem::NoPlayback
     } else if has(&["loadlibraryerror", "libpdfium"]) {
-        NO_PDF
+        Problem::NoPdf
     } else {
-        NOT_OPENED
+        Problem::NotOpened
     }
 }
 
 pub fn human_size(bytes: u64) -> String {
-    const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
     let mut size = bytes as f64;
     let mut unit = 0;
-    while size >= 1000.0 && unit < UNITS.len() - 1 {
+    while size >= 1000.0 && unit < 4 {
         size /= 1000.0;
         unit += 1;
     }
-    if unit == 0 {
-        format!("{bytes} B")
+    let value = if unit == 0 {
+        bytes.to_string()
     } else {
-        format!("{size:.1} {}", UNITS[unit])
+        format!("{size:.1}")
+    };
+    match unit {
+        0 => fl!("size-bytes", value = value),
+        1 => fl!("size-kb", value = value),
+        2 => fl!("size-mb", value = value),
+        3 => fl!("size-gb", value = value),
+        _ => fl!("size-tb", value = value),
     }
 }
 
@@ -168,14 +210,18 @@ pub fn fmt_time(t: std::time::SystemTime) -> String {
 
 fn date_line(then: &jiff::Zoned, now: &jiff::Zoned, military: bool) -> String {
     let day = if then.date() == now.date() {
-        "Today".to_string()
+        fl!("today")
     } else if now.date().yesterday().is_ok_and(|y| then.date() == y) {
-        "Yesterday".to_string()
+        fl!("yesterday")
     } else {
         then.strftime("%b %-d, %Y").to_string()
     };
     let clock = if military { "%H:%M" } else { "%-I:%M %p" };
-    format!("{day}, {}", then.strftime(clock))
+    fl!(
+        "day-and-time",
+        day = day,
+        time = then.strftime(clock).to_string()
+    )
 }
 
 /// The clock COSMIC's settings ask for.
@@ -203,7 +249,7 @@ pub fn gather(path: &Path) -> InfoData {
     if matches!(path.try_exists(), Ok(false)) {
         return InfoData {
             name: file_name(path),
-            problem: Some(NOT_FOUND),
+            problem: Some(Problem::NotFound),
             ..InfoData::default()
         };
     }
@@ -299,7 +345,7 @@ mod tests {
         let f = tmp.path().join("bad.woff2");
         std::fs::write(&f, "xyz").unwrap();
         let data = load_failed(&f, "PdfiumLibraryInternalError( FormatError, )".to_string());
-        assert_eq!(data.problem, Some("This file could not be opened"));
+        assert_eq!(data.problem, Some(Problem::NotOpened));
         assert_eq!(data.size, Some(3));
         assert_eq!(gather(&f).problem, None);
     }

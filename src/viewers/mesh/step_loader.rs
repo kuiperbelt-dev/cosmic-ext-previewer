@@ -8,6 +8,7 @@
 
 use super::loader::{Loaded, MeshLoader};
 use super::parse::{MAX_TRIANGLES, Mesh};
+use crate::fl;
 use crate::viewers::load::CancelToken;
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -151,9 +152,9 @@ fn load_step(
             "STEP: {completed} of {total} solids complete ({why})"
         );
         if why.ends_with("limit") {
-            "Only part of the model is shown: it is very detailed".to_string()
+            fl!("model-cut-detail")
         } else {
-            "Only part of the model is shown: some of it can’t be drawn".to_string()
+            fl!("model-cut-undrawable")
         }
     });
     Ok(Loaded {

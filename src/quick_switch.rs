@@ -3,6 +3,7 @@
 //! The window's on/off switch for quick preview: the state of the COSMIC
 //! shortcut, and what turning it on or off does.
 
+use crate::fl;
 use crate::quick_preview::shortcut::{self, Binding, ShortcutError};
 use std::path::PathBuf;
 
@@ -130,24 +131,19 @@ fn unreadable() -> Problem {
         "shortcuts-unreadable",
         "COSMIC's shortcuts could not be read"
     );
-    Problem::Failed(
-        "COSMIC’s shortcuts can’t be read. Set the key in COSMIC Settings, under Keyboard.".into(),
-    )
+    Problem::Failed(fl!("shortcuts-unreadable"))
 }
 
 /// `raw` is the system's text, which names a full disk or a refused write.
 fn unchanged(raw: &str) -> Problem {
     cosmic_ext_log::error!("shortcut-change-failed", "The preview key was not changed");
-    let why = if raw.contains("No space left") {
-        "The disk is full. "
+    Problem::Failed(if raw.contains("No space left") {
+        fl!("key-not-changed-disk-full")
     } else if raw.contains("Permission denied") {
-        "The shortcuts file may not be written. "
+        fl!("key-not-changed-no-write")
     } else {
-        ""
-    };
-    Problem::Failed(format!(
-        "The key could not be changed. {why}Set it in COSMIC Settings, under Keyboard."
-    ))
+        fl!("key-not-changed")
+    })
 }
 
 fn problem(error: shortcut::Failure) -> Problem {
@@ -187,7 +183,7 @@ fn holder(action: &str) -> String {
         .unwrap_or(action);
     let name = inner.split('(').next().unwrap_or(inner);
     if name == "Disable" {
-        return "a disabled shortcut".to_string();
+        return fl!("disabled-shortcut");
     }
     let mut words = String::new();
     for c in name.chars() {

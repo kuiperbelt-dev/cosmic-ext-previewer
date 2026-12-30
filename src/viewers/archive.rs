@@ -4,6 +4,7 @@
 //! headers only. Nothing is extracted and entry data is never decompressed
 //! beyond what skipping to the next tar header needs.
 
+use crate::fl;
 use crate::registry::{Rank, Viewer};
 use crate::viewers::info::{fmt_time, human_size};
 use mime::Mime;
@@ -45,25 +46,31 @@ pub struct Listing {
     pub total_size: u64,
     /// Set when a size or time budget ended the scan early, so `total` and
     /// `total_size` are lower bounds.
-    pub partial: Option<String>,
+    pub partial: Option<Cut>,
+}
+
+/// Which budget or fault ended a scan early.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cut {
+    VeryLarge,
+    Damaged,
 }
 
 /// "12 items, 3.4 MB uncompressed"; a scan that stopped early says "at
 /// least".
 pub fn summary(l: &Listing) -> String {
-    let at_least = if l.partial.is_some() { "at least " } else { "" };
-    let items = if l.total == 1 { "item" } else { "items" };
-    format!(
-        "{at_least}{} {items}, {at_least}{} uncompressed",
-        l.total,
-        human_size(l.total_size)
-    )
+    let size = human_size(l.total_size);
+    if l.partial.is_some() {
+        fl!("archive-summary-partial", count = l.total, size = size)
+    } else {
+        fl!("archive-summary", count = l.total, size = size)
+    }
 }
 
 /// "…and 25 more" under a capped listing.
 pub fn more_line(l: &Listing) -> Option<String> {
     let hidden = l.total.saturating_sub(l.entries.len());
-    (hidden > 0).then(|| format!("…and {hidden} more"))
+    (hidden > 0).then(|| fl!("archive-more", count = hidden))
 }
 
 /// Width of the size column, in logical pixels.
@@ -86,10 +93,11 @@ pub fn view<'a, M: 'a>(
     let spacing = cosmic::theme::spacing();
     let mut list = widget::column::with_capacity(l.entries.len() + 4).spacing(spacing.space_xxxs);
     list = list.push(widget::text::heading(summary(l)));
-    if let Some(why) = &l.partial {
-        list = list.push(widget::text(format!(
-            "Only part of the list is shown: {why}."
-        )));
+    if let Some(cut) = l.partial {
+        list = list.push(widget::text(match cut {
+            Cut::VeryLarge => fl!("archive-cut-large"),
+            Cut::Damaged => fl!("archive-cut-damaged"),
+        }));
     }
     list = list.push(widget::divider::horizontal::light());
     for e in &l.entries {
@@ -333,12 +341,12 @@ fn list_tar<R: Read>(reader: R) -> Result<Listing, String> {
         let entry = match entry {
             Ok(e) => e,
             Err(e) if e.kind() == io::ErrorKind::TimedOut => {
-                listing.partial = Some("the file is very large".into());
+                listing.partial = Some(Cut::VeryLarge);
                 break;
             }
             Err(_) if listing.total > 0 => {
                 cosmic_ext_log::debug!("archive-damaged", "An archive ends early");
-                listing.partial = Some("the file is damaged".into());
+                listing.partial = Some(Cut::Damaged);
                 break;
             }
             Err(e) => return Err(e.to_string()),
@@ -428,7 +436,7 @@ mod tests {
         assert_eq!(summary(&l), "4 items, 17 B uncompressed");
         assert_eq!(more_line(&l), None);
         let partial = Listing {
-            partial: Some("x".into()),
+            partial: Some(Cut::Damaged),
             total: 1,
             ..Listing::default()
         };

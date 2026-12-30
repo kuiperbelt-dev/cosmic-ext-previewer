@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use super::{specimen, webfont};
+use crate::fl;
 use crate::registry::{Rank, Viewer};
 use ab_glyph::FontRef;
 use mime::Mime;
@@ -83,10 +84,8 @@ pub fn load(path: &Path) -> Result<FontData, String> {
     let family = extract_family(&bytes)
         .filter(|name| !name.is_empty())
         .unwrap_or_else(|| {
-            path.file_stem().map_or_else(
-                || "Unknown".to_string(),
-                |s| s.to_string_lossy().into_owned(),
-            )
+            path.file_stem()
+                .map_or_else(|| fl!("font-unknown"), |s| s.to_string_lossy().into_owned())
         });
     let specimen = specimen();
     let rows = specimen
@@ -118,10 +117,10 @@ pub fn load(path: &Path) -> Result<FontData, String> {
 
 /// Specimen lines: (font size, sample text).
 fn specimen() -> Vec<(f32, String)> {
-    let pangram = "The quick brown fox jumps over the lazy dog 0123456789";
+    let pangram = fl!("font-sample");
     vec![
-        (12.0, pangram.to_string()),
-        (16.0, pangram.to_string()),
+        (12.0, pangram.clone()),
+        (16.0, pangram),
         (24.0, "ABCDEFGHIJKLMabcdefghijklm".to_string()),
         (32.0, "Ag 8 \u{2026} { [( *)".to_string()),
     ]
