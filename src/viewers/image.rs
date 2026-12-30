@@ -1,5 +1,5 @@
 use crate::registry::{Rank, Viewer};
-use image::DynamicImage;
+use image::{DynamicImage, ImageDecoder};
 use mime::Mime;
 use std::path::Path;
 
@@ -76,13 +76,17 @@ pub struct State {
     pub zoom: Zoom,
 }
 
+/// The picture, upright as its orientation tag says.
 pub fn decode(path: &Path) -> Result<(DynamicImage, Dimensions), String> {
-    // Sniff the format from content: the extension may lie.
-    let img = image::ImageReader::open(path)
-        .and_then(|r| r.with_guessed_format())
-        .map_err(|e| e.to_string())?
-        .decode()
+    let mut decoder = decoder(path).map_err(|e| e.to_string())?;
+    image::Limits::default()
+        .reserve(decoder.total_bytes())
         .map_err(|e| e.to_string())?;
+    let orientation = decoder.orientation().ok();
+    let mut img = DynamicImage::from_decoder(decoder).map_err(|e| e.to_string())?;
+    if let Some(orientation) = orientation {
+        img.apply_orientation(orientation);
+    }
     let dims = Dimensions {
         width: img.width(),
         height: img.height(),
@@ -90,16 +94,31 @@ pub fn decode(path: &Path) -> Result<(DynamicImage, Dimensions), String> {
     Ok((img, dims))
 }
 
-/// A raster file's size from its header, without decoding it; `None` for
-/// formats the `image` crate cannot read.
+/// Sniffs the format from content: the extension may lie.
+fn decoder(path: &Path) -> image::ImageResult<impl ImageDecoder> {
+    image::ImageReader::open(path)?
+        .with_guessed_format()?
+        .into_decoder()
+}
+
+/// A raster file's upright size from its header, without decoding it; `None`
+/// for formats the `image` crate cannot read.
 pub fn header_dimensions(path: &Path) -> Option<Dimensions> {
-    let (width, height) = image::ImageReader::open(path)
-        .ok()?
-        .with_guessed_format()
-        .ok()?
-        .into_dimensions()
-        .ok()?;
-    Some(Dimensions { width, height })
+    use image::metadata::Orientation::{Rotate90, Rotate90FlipH, Rotate270, Rotate270FlipH};
+    let mut decoder = decoder(path).ok()?;
+    let (width, height) = decoder.dimensions();
+    let on_its_side = matches!(
+        decoder.orientation(),
+        Ok(Rotate90 | Rotate270 | Rotate90FlipH | Rotate270FlipH)
+    );
+    Some(if on_its_side {
+        Dimensions {
+            width: height,
+            height: width,
+        }
+    } else {
+        Dimensions { width, height }
+    })
 }
 
 /// Whether a file's header gives the size of the picture the `viewer`
@@ -191,15 +210,17 @@ mod tests {
     }
 
     #[test]
-    fn decodes_generated_png() {
+    fn a_photo_taken_upright_is_shown_upright() {
         let tmp = tempfile::tempdir().unwrap();
-        let dir = tmp.path();
-        let p = dir.join("t.png");
-        let img = image::DynamicImage::new_rgba8(3, 2);
-        img.save_with_format(&p, image::ImageFormat::Png).unwrap();
+        let p = tmp.path().join("t.jpg");
+        let on_its_side = crate::viewers::raw::tests::jpeg_with_orientation(64, 32, 6);
+        std::fs::write(&p, on_its_side).unwrap();
         let (decoded, dims) = decode(&p).unwrap();
-        assert_eq!((dims.width, dims.height), (3, 2));
-        assert_eq!(decoded.width(), 3);
+        assert_eq!((decoded.width(), decoded.height()), (32, 64));
+        assert_eq!((dims.width, dims.height), (32, 64));
+        // The window takes its size from this one.
+        let promised = header_dimensions(&p).unwrap();
+        assert_eq!((promised.width, promised.height), (32, 64));
     }
 
     #[test]
