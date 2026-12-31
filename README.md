@@ -2,13 +2,13 @@
 
 # Previewer
 
-See what's in a photo, PDF, 3D model or office document without opening every single one of them. If you miss Quick Look on the Mac, this is for you.
+Quick file previews, like Quick Look on the Mac. Shows photos (RAW and HEIC too), PDFs, office documents, video, music, fonts, code, archives, 3D models and G-code.
 
 [Manual](docs/MANUAL.md) · [kuiperbelt.dev/previewer](https://kuiperbelt.dev/previewer/) · [What's new](CHANGELOG.md)
 
 ![Six preview windows: a 3D model, a song with its cover, Markdown, a Word document, Python source and a spreadsheet](docs/images/viewers.png)
 
-It opens images (camera RAW and HEIC too), PDF, Word, Excel and PowerPoint files, video, music, fonts, source code, Markdown and archives. If you have a 3D printer, it also shows STL, 3MF, STEP, glTF, OBJ, PLY and G-code. The `.deb` gives your file manager thumbnails for many of these.
+Office documents are Word, Excel and PowerPoint files. 3D models are STL, 3MF, STEP, glTF, OBJ and PLY. The `.deb` gives your file manager thumbnails for many of these.
 
 ## Install
 
