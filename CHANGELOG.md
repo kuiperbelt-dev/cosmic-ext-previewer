@@ -2,7 +2,8 @@
 
 ## 0.4.0 (not released yet)
 
-- A picture that a web browser hands over itself can be dropped on the start window to open it, and the window says so when a drop cannot be used.
+- Pictures and PDFs can be dragged from a web browser onto the start window.
+- If something you drop there cannot be opened, the window says so.
 
 ## 0.3.0 (2026-12-30)
 
