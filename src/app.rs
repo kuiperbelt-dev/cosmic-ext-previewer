@@ -32,6 +32,7 @@ use cosmic::iced::keyboard;
 use cosmic::iced::{Length, Rectangle, window};
 use cosmic::{Application, Element, executor, widget};
 use cosmic_ext_parts::drawer;
+use cosmic_ext_parts::transfer::{self, Wants};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, mpsc};
 use zbus::object_server::SignalEmitter;
@@ -403,8 +404,9 @@ pub enum Message {
     OpenDialog,
     /// Files chosen in the chooser or dropped on the start window.
     OpenPaths(Vec<PathBuf>),
-    /// Something dropped on the start window.
+    /// Something dropped on the window.
     Dropped(cosmic_ext_parts::transfer::Given),
+    CloseToast(widget::ToastId),
     /// The quick preview switch.
     QuickSwitch(bool),
     /// Quick preview on another key than the default.
@@ -1425,7 +1427,8 @@ fn key_message(event: Event, status: Status, _window: window::Id) -> Option<Mess
     let action = shortcuts::lookup(key.as_ref(), physical_key, modifiers)?;
     // A progress bar under the pointer takes Up and Down for itself; they
     // step through the folder all the same.
-    if !matches!(status, Status::Ignored) && !matches!(action, Action::Navigate(_)) {
+    let quit = modifiers.control() && matches!(action, Action::Close);
+    if !matches!(status, Status::Ignored) && !matches!(action, Action::Navigate(_)) && !quit {
         return None;
     }
     Some(match action {
@@ -1547,7 +1550,7 @@ fn window_message(event: Event, _status: Status, id: window::Id) -> Option<Messa
             change @ (LayerEvent::Focused | LayerEvent::Unfocused),
             ..,
         ))) => Some(Message::OverlayKeyboard(change == LayerEvent::Focused)),
-        // X11 reports a drop here; Wayland through the start window's own
+        // X11 reports a drop here; Wayland through the window's own
         // drop target.
         Event::Window(window::Event::FileDropped(paths)) => Some(Message::OpenPaths(paths)),
         _ => None,
@@ -1661,8 +1664,8 @@ pub struct App {
     about: cosmic::widget::about::About,
     /// The quick preview switch, on COSMIC with an install that can have one.
     quick_switch: Option<Switch>,
-    /// The last drop on the start window held nothing that can be shown.
-    drop_unusable: bool,
+    /// The line that says a drop held nothing that can be shown.
+    toasts: widget::Toasts<Message>,
 }
 
 /// An overlay edge drag. The overlay is spread over the free area for the
@@ -1861,7 +1864,7 @@ impl Application for App {
             apps: None,
             about: about::about(),
             quick_switch: quick_switch::from_env(),
-            drop_unusable: false,
+            toasts: widget::Toasts::new(Message::CloseToast),
         };
         app.fit.file_shown();
         // Service mode starts windowless: the preview window is created on
@@ -2009,7 +2012,17 @@ impl Application for App {
                 None => open,
             }
         });
-        drawer::with(self.with_context_menu(), open, self.drawer_place())
+        // The service shows what its caller asks for, and takes no drop.
+        let page = if self.dbus_service {
+            self.with_context_menu()
+        } else {
+            transfer::area(
+                self.with_context_menu(),
+                Wants::new().files().pictures(),
+                Message::Dropped,
+            )
+        };
+        widget::toaster(&self.toasts, drawer::with(page, open, self.drawer_place()))
     }
 
     /// The on-demand service window is not the main window, so it does not
@@ -2109,7 +2122,7 @@ impl App {
     /// The viewer showing, without the drawer.
     fn view_viewer(&self) -> Element<'_, Message> {
         match &self.active {
-            ActiveViewer::Start => start::view(self.quick_switch.as_ref(), self.drop_unusable),
+            ActiveViewer::Start => start::view(self.quick_switch.as_ref()),
             ActiveViewer::Loading(..) => self.view_image_loading(),
             ActiveViewer::Anim { timeline, idx } => self.view_anim(timeline, *idx),
             ActiveViewer::Image(state) => self.view_image(state),
@@ -2413,13 +2426,16 @@ impl App {
                     start::choose_file()
                 }
             }
-            Message::Dropped(given) => {
-                let paths = start::dropped_paths(given);
-                self.drop_unusable = paths.is_none();
-                match paths {
-                    Some(paths) => self.update(Message::OpenPaths(paths)),
-                    None => Task::none(),
-                }
+            Message::Dropped(given) => match start::dropped_paths(given) {
+                Some(paths) => self.update(Message::OpenPaths(paths)),
+                None => self
+                    .toasts
+                    .push(widget::Toast::new(fl!("drop-unusable")))
+                    .map(cosmic::Action::App),
+            },
+            Message::CloseToast(id) => {
+                self.toasts.remove(id);
+                Task::none()
             }
             Message::OpenPaths(paths) => match paths.first() {
                 Some(path) if !self.dbus_service => {

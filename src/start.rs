@@ -11,7 +11,7 @@ use cosmic::iced::alignment::Horizontal;
 use cosmic::iced::{Alignment, Length};
 use cosmic::{Element, widget};
 use cosmic_ext_parts::empty;
-use cosmic_ext_parts::transfer::{self, Given, Wants};
+use cosmic_ext_parts::transfer::{self, Given};
 use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
 
@@ -120,14 +120,12 @@ fn words(switch: Option<Option<&str>>) -> Words {
     }
 }
 
-/// `unusable`: the last drop held nothing that can be shown.
-pub fn view<'a>(switch: Option<&'a Switch>, unusable: bool) -> Element<'a, Message> {
-    let page = widget::responsive(move |size| page(switch, unusable, size.height < SHORT_PAGE));
-    transfer::area(page, Wants::new().files().pictures(), Message::Dropped)
+pub fn view<'a>(switch: Option<&'a Switch>) -> Element<'a, Message> {
+    widget::responsive(move |size| page(switch, size.height < SHORT_PAGE)).into()
 }
 
 /// A short window has only the title and the buttons, so these stay in view.
-fn page<'a>(switch: Option<&'a Switch>, unusable: bool, short: bool) -> Element<'a, Message> {
+fn page<'a>(switch: Option<&'a Switch>, short: bool) -> Element<'a, Message> {
     let spacing = cosmic::theme::spacing();
     let words = words(switch.map(|s| s.key.as_deref()));
     let top: Element<'a, Message> = if short {
@@ -163,13 +161,6 @@ fn page<'a>(switch: Option<&'a Switch>, unusable: bool, short: bool) -> Element<
         .align_x(Horizontal::Center)
         .width(Length::Fill)
         .height(Length::Fill);
-    if unusable {
-        column = column.push(
-            widget::container(widget::text::body(fl!("start-drop-unusable")))
-                .center_x(Length::Fill)
-                .padding(spacing.space_s),
-        );
-    }
     if let Some(problem) = switch.and_then(|s| s.problem.as_ref()) {
         column = column.push(
             widget::container(problem_view(problem))

@@ -67,7 +67,7 @@ You can also right-click a file and choose Open With, drop a file on the window 
 
 | Key | Does |
 |---|---|
-| Space or Esc | Close |
+| Space, Esc or Ctrl+Q | Close |
 | ↑, ↓ | Previous or next file in the folder |
 | Page Up, Page Down | Turn a page |
 | F11 | Full screen |

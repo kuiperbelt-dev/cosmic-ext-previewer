@@ -186,6 +186,13 @@ const BINDINGS: &[Binding] = &[
     named(Section::Window, Does::Close, Named::Escape, Action::Escape),
     with_ctrl(
         Section::Window,
+        Does::Close,
+        &["q"],
+        &[Code::KeyQ],
+        Action::Close,
+    ),
+    with_ctrl(
+        Section::Window,
         Does::Resize,
         &["=", "+"],
         &[Code::Equal, Code::NumpadAdd],

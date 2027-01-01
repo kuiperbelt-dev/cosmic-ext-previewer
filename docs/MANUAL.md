@@ -336,7 +336,7 @@ Previewer has no settings. It follows the desktop's theme, and the only choice i
 
 | Key | Does |
 |---|---|
-| Space, Escape | Close. Escape first closes an open menu or side page, or leaves full screen |
+| Space, Escape, Ctrl+Q | Close. Escape first closes an open menu or side page, or leaves full screen |
 | Ctrl+=, Ctrl+- | Make the window bigger or smaller |
 | Ctrl+0 | Back to the file's own size |
 | Ctrl+O | Open a file (not in the floating preview) |

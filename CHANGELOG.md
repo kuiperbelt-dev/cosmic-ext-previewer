@@ -2,8 +2,9 @@
 
 ## 0.4.0 (not released yet)
 
-- Pictures and PDFs can be dragged from a web browser onto the start window.
-- If something you drop there cannot be opened, the window says so.
+- A file dropped on the window opens there, also while another one is open. Pictures and PDFs can be dragged from a web browser too.
+- If something you drop cannot be opened, the window says so.
+- Ctrl+Q closes Previewer, as Space and Escape do.
 
 ## 0.3.0 (2026-12-30)
 
