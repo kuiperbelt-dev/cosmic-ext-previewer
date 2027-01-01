@@ -111,6 +111,10 @@ iced_winit = { path = "vendor/iced_winit" }
 [patch."https://github.com/pop-os/winit.git"]
 winit-wayland = { path = "vendor/winit-wayland" }
 
+# A drop target takes a picture dragged from a browser, see vendor/smithay-clipboard/PATCH.md.
+[patch."https://github.com/pop-os/smithay-clipboard"]
+smithay-clipboard = { path = "vendor/smithay-clipboard" }
+
 # Vendored from tridi-step 3.2.0 with one field added to StepMesh (the file's
 # solid count). See vendor/tridi-step/README-VENDORED.md.
 [patch.crates-io]

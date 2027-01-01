@@ -55,6 +55,7 @@ open-a-file = Open a file…
 start-title = Preview files from COSMIC Files
 start-empty = No file open
 start-drop = Drop a file here
+start-drop-unusable = Only files and pictures can be dropped here
 start-how = Select a file there and press { $key } for a quick look. Press it again and the preview is gone.
 turn-on-key = Turn on { $key }
 key-in-files = { $key } in Files

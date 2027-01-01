@@ -1258,7 +1258,14 @@ name = "cosmic-ext-parts"
 version = "0.1.0"
 dependencies = [
  "cosmic-ext-new-id",
+ "iced_accessibility",
+ "libc",
  "libcosmic",
+ "ron",
+ "serde",
+ "tempfile",
+ "zbus 6.7.0",
+ "zruntime",
 ]
 
 [[package]]
@@ -3050,6 +3057,7 @@ dependencies = [
  "cosmic-client-toolkit",
  "dnd",
  "glam",
+ "iced_accessibility",
  "lilt",
  "log",
  "mime 0.1.0",
@@ -3149,6 +3157,7 @@ dependencies = [
  "bytes",
  "cosmic-client-toolkit",
  "dnd",
+ "iced_accessibility",
  "iced_core",
  "iced_futures",
  "raw-window-handle",
@@ -3212,6 +3221,7 @@ dependencies = [
  "build_helpers",
  "cosmic-client-toolkit",
  "dnd",
+ "iced_accessibility",
  "iced_highlighter",
  "iced_renderer",
  "iced_runtime",
@@ -3233,6 +3243,7 @@ dependencies = [
  "cosmic-client-toolkit",
  "cursor-icon",
  "dnd",
+ "iced_accessibility",
  "iced_debug",
  "iced_futures",
  "iced_graphics",
@@ -4056,6 +4067,7 @@ dependencies = [
  "i18n-embed",
  "i18n-embed-fl",
  "iced",
+ "iced_accessibility",
  "iced_core",
  "iced_futures",
  "iced_renderer",
@@ -6305,7 +6317,6 @@ dependencies = [
 [[package]]
 name = "smithay-clipboard"
 version = "0.8.0"
-source = "git+https://github.com/pop-os/smithay-clipboard?tag=sctk-0.20#859b02c88f45c554049a67c6ddeec1692ce0e20b"
 dependencies = [
  "libc",
  "raw-window-handle",

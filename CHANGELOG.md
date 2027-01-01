@@ -1,5 +1,9 @@
 # Previewer changelog
 
+## 0.4.0 (not released yet)
+
+- A picture that a web browser hands over itself can be dropped on the start window to open it, and the window says so when a drop cannot be used.
+
 ## 0.3.0 (2026-12-30)
 
 - Buttons and spacing follow the density set in COSMIC.

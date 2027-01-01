@@ -259,6 +259,7 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
     if let Some(config) = cosmic_ext_new_id::xdg("XDG_CONFIG_HOME", ".config") {
         take_over_default_app(&config);
     }
+    start::clear_dropped();
     // The file is opened before the window, so the window is created at
     // the file's size.
     let floating = matches!(args, Args::QuickPreview) && overlay::available();

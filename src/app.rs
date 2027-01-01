@@ -403,6 +403,8 @@ pub enum Message {
     OpenDialog,
     /// Files chosen in the chooser or dropped on the start window.
     OpenPaths(Vec<PathBuf>),
+    /// Something dropped on the start window.
+    Dropped(cosmic_ext_parts::transfer::Given),
     /// The quick preview switch.
     QuickSwitch(bool),
     /// Quick preview on another key than the default.
@@ -1659,6 +1661,8 @@ pub struct App {
     about: cosmic::widget::about::About,
     /// The quick preview switch, on COSMIC with an install that can have one.
     quick_switch: Option<Switch>,
+    /// The last drop on the start window held nothing that can be shown.
+    drop_unusable: bool,
 }
 
 /// An overlay edge drag. The overlay is spread over the free area for the
@@ -1857,6 +1861,7 @@ impl Application for App {
             apps: None,
             about: about::about(),
             quick_switch: quick_switch::from_env(),
+            drop_unusable: false,
         };
         app.fit.file_shown();
         // Service mode starts windowless: the preview window is created on
@@ -2104,7 +2109,7 @@ impl App {
     /// The viewer showing, without the drawer.
     fn view_viewer(&self) -> Element<'_, Message> {
         match &self.active {
-            ActiveViewer::Start => start::view(self.quick_switch.as_ref()),
+            ActiveViewer::Start => start::view(self.quick_switch.as_ref(), self.drop_unusable),
             ActiveViewer::Loading(..) => self.view_image_loading(),
             ActiveViewer::Anim { timeline, idx } => self.view_anim(timeline, *idx),
             ActiveViewer::Image(state) => self.view_image(state),
@@ -2406,6 +2411,14 @@ impl App {
                     Task::none()
                 } else {
                     start::choose_file()
+                }
+            }
+            Message::Dropped(given) => {
+                let paths = start::dropped_paths(given);
+                self.drop_unusable = paths.is_none();
+                match paths {
+                    Some(paths) => self.update(Message::OpenPaths(paths)),
+                    None => Task::none(),
                 }
             }
             Message::OpenPaths(paths) => match paths.first() {

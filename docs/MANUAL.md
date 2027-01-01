@@ -23,7 +23,7 @@ Previewer shows a file in a window sized to fit it, and closes with one key. It 
 
 ## Opening a preview
 
-**The app library.** Click Previewer, then Open a file…, or drop a file onto the window. Ctrl+O, or Open… in the menu, opens another one.
+**The app library.** Click Previewer, then Open a file…, or drop a file onto the window from a file manager or a web browser. Ctrl+O, or Open… in the menu, opens another one.
 
 **Open With.** In COSMIC Files or another file manager, right-click a file, choose Open With, then Previewer. If you make Previewer the default app for a type, opening such a file shows it here.
 

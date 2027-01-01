@@ -11,9 +11,10 @@ use cosmic::iced::alignment::Horizontal;
 use cosmic::iced::{Alignment, Length};
 use cosmic::{Element, widget};
 use cosmic_ext_parts::empty;
-use std::path::PathBuf;
+use cosmic_ext_parts::transfer::{self, Given, Wants};
+use std::os::unix::fs::DirBuilderExt;
+use std::path::{Path, PathBuf};
 
-const URI_LIST: &str = "text/uri-list";
 /// A start page with less height than this is laid out short.
 const SHORT_PAGE: f32 = 260.0;
 
@@ -36,12 +37,51 @@ pub fn choose_file() -> Task<Message> {
     })
 }
 
-/// The local files a dropped `text/uri-list` names.
-fn dropped_paths(data: &[u8]) -> Vec<PathBuf> {
-    String::from_utf8_lossy(data)
-        .lines()
-        .filter_map(|line| crate::dbus::uri_to_path(line.trim()))
-        .collect()
+/// Where pictures and documents that arrive as contents are written, one folder
+/// for each running program.
+fn drop_root() -> Option<PathBuf> {
+    match std::env::var_os("XDG_RUNTIME_DIR").filter(|v| !v.is_empty()) {
+        Some(runtime) => Some(PathBuf::from(runtime).join("cosmic-ext-previewer-dropped")),
+        None => Some(crate::cache_dir()?.join("dropped")),
+    }
+}
+
+/// Removes what programs that have ended got by drop.
+pub fn clear_dropped() {
+    let Some(entries) = drop_root().and_then(|root| std::fs::read_dir(root).ok()) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        if !Path::new("/proc").join(entry.file_name()).exists() {
+            let _ = std::fs::remove_dir_all(entry.path());
+        }
+    }
+}
+
+/// The files to open for a drop. `None`: it holds nothing that can be shown.
+pub fn dropped_paths(given: Given) -> Option<Vec<PathBuf>> {
+    match given {
+        Given::Files(paths) => Some(paths),
+        Given::File { stem, ext, bytes } => {
+            let folder = drop_root()?.join(std::process::id().to_string());
+            let written = std::fs::DirBuilder::new()
+                .recursive(true)
+                .mode(0o700)
+                .create(&folder)
+                .and_then(|()| transfer::save(&folder, stem.as_deref(), ext, &bytes));
+            match written {
+                Ok(path) => Some(vec![path]),
+                Err(_) => {
+                    cosmic_ext_log::warning!(
+                        "drop-not-written",
+                        "What was dropped could not be written to a temporary file"
+                    );
+                    None
+                }
+            }
+        }
+        _ => None,
+    }
 }
 
 /// What the page says and offers.
@@ -80,15 +120,14 @@ fn words(switch: Option<Option<&str>>) -> Words {
     }
 }
 
-pub fn view<'a>(switch: Option<&'a Switch>) -> Element<'a, Message> {
-    let page = widget::responsive(move |size| page(switch, size.height < SHORT_PAGE));
-    widget::dnd_destination(page, vec![URI_LIST.into()])
-        .on_finish(|_, data, _, _, _| Message::OpenPaths(dropped_paths(&data)))
-        .into()
+/// `unusable`: the last drop held nothing that can be shown.
+pub fn view<'a>(switch: Option<&'a Switch>, unusable: bool) -> Element<'a, Message> {
+    let page = widget::responsive(move |size| page(switch, unusable, size.height < SHORT_PAGE));
+    transfer::area(page, Wants::new().files().pictures(), Message::Dropped)
 }
 
 /// A short window has only the title and the buttons, so these stay in view.
-fn page<'a>(switch: Option<&'a Switch>, short: bool) -> Element<'a, Message> {
+fn page<'a>(switch: Option<&'a Switch>, unusable: bool, short: bool) -> Element<'a, Message> {
     let spacing = cosmic::theme::spacing();
     let words = words(switch.map(|s| s.key.as_deref()));
     let top: Element<'a, Message> = if short {
@@ -124,6 +163,13 @@ fn page<'a>(switch: Option<&'a Switch>, short: bool) -> Element<'a, Message> {
         .align_x(Horizontal::Center)
         .width(Length::Fill)
         .height(Length::Fill);
+    if unusable {
+        column = column.push(
+            widget::container(widget::text::body(fl!("start-drop-unusable")))
+                .center_x(Length::Fill)
+                .padding(spacing.space_s),
+        );
+    }
     if let Some(problem) = switch.and_then(|s| s.problem.as_ref()) {
         column = column.push(
             widget::container(problem_view(problem))
@@ -178,18 +224,4 @@ fn problem_view(problem: &Problem) -> Element<'static, Message> {
         Problem::Failed(why) => column = column.push(widget::text::body(why.clone())),
     }
     column.into()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_uri_list_gives_the_local_files() {
-        let data = b"# c\r\nfile:///home/a/My%20pic.png\r\nhttps://example.org/x\r\n";
-        assert_eq!(
-            dropped_paths(data),
-            vec![PathBuf::from("/home/a/My pic.png")]
-        );
-    }
 }

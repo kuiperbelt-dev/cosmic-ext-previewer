@@ -63,7 +63,7 @@ sudo apt install cosmic-ext-previewer-postscript cosmic-ext-previewer-xps cosmic
 
 Open Previewer from the app library and click **Turn on Alt+Space**. Then select a file in COSMIC Files and press Alt+Space for a quick look; press it again and you are back in Files. This part is experimental. On GNOME, KDE Plasma, Cinnamon and Xfce you can [set up a key yourself](docs/MANUAL.md#a-preview-key-on-other-desktops).
 
-You can also right-click a file and choose Open With, drop a file on the window, or run `cosmic-ext-previewer FILE`.
+You can also right-click a file and choose Open With, drop a file on the window from a file manager or a web browser, or run `cosmic-ext-previewer FILE`.
 
 | Key | Does |
 |---|---|
