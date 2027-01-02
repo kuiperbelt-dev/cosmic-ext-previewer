@@ -1,33 +1,29 @@
-<img src="res/dev.kuiperbelt.Previewer.svg" alt="" width="96" align="right">
+<img src="https://raw.githubusercontent.com/kuiperbelt-dev/cosmic-ext-previewer/main/res/dev.kuiperbelt.Previewer.svg" alt="" width="96" align="right">
 
 # Previewer
 
 Quick file previews, like Quick Look on the Mac. Shows photos (RAW and HEIC too), PDFs, office documents, video, music, fonts, code, archives, 3D models and G-code.
 
-[Manual](docs/MANUAL.md) · [kuiperbelt.dev/previewer](https://kuiperbelt.dev/previewer/) · [What's new](CHANGELOG.md)
+[Manual](https://github.com/kuiperbelt-dev/cosmic-ext-previewer/blob/main/docs/MANUAL.md) · [kuiperbelt.dev/previewer](https://kuiperbelt.dev/previewer/) · [What's new](https://github.com/kuiperbelt-dev/cosmic-ext-previewer/blob/main/CHANGELOG.md)
 
-![Six preview windows: a 3D model, a song with its cover, Markdown, a Word document, Python source and a spreadsheet](docs/images/viewers.png)
+![Six preview windows: a 3D model, a song with its cover, Markdown, a Word document, Python source and a spreadsheet](https://raw.githubusercontent.com/kuiperbelt-dev/cosmic-ext-previewer/main/docs/images/viewers.png)
 
 Office documents are Word, Excel and PowerPoint files. 3D models are STL, 3MF, STEP, glTF, OBJ and PLY. The `.deb` gives your file manager thumbnails for many of these.
 
 ## Install
 
-Add my package source once, and you get updates with the rest of your system:
+For Pop!_OS, Ubuntu 24.04 or newer, Debian 13, and Fedora 44 and 45, on 64-bit Intel and AMD processors. Previewer is made for COSMIC, and the viewer also runs on other Linux desktops.
+
+On Pop!_OS, Ubuntu and Debian, add my package source once, and you get updates with the rest of your system:
 
 ```sh
-curl -LO https://apt.kuiperbelt.dev/kuiperbelt-archive.deb
+wget https://apt.kuiperbelt.dev/kuiperbelt-archive.deb
 sudo apt install ./kuiperbelt-archive.deb
 sudo apt update
 sudo apt install cosmic-ext-previewer
 ```
 
 After that all my apps are in COSMIC Store too.
-
-If you'd rather not add it, download the `.deb` from the [releases page](https://github.com/kuiperbelt-dev/cosmic-ext-previewer/releases), open a terminal in the folder it's in, and run:
-
-```sh
-sudo apt install ./cosmic-ext-previewer_*_amd64.deb
-```
 
 On Fedora:
 
@@ -37,7 +33,7 @@ sudo curl -Lo /etc/yum.repos.d/kuiperbelt.repo \
 sudo dnf install cosmic-ext-previewer
 ```
 
-It's for Pop!_OS, Ubuntu 24.04 or newer, Debian 13, and Fedora 44 and 45, on 64-bit Intel and AMD processors. Previewer is made for COSMIC, and the viewer also runs on other Linux desktops.
+To install without the package source, download the `.deb` from the [releases page](https://github.com/kuiperbelt-dev/cosmic-ext-previewer/releases), open a terminal in that folder and run `sudo apt install ./cosmic-ext-previewer_*_amd64.deb`. The Fedora `.rpm` is on the same page.
 
 On another distribution, take the Flatpak or the AppImage from the same page. They only have the viewer, without thumbnails and Alt+Space.
 
@@ -45,7 +41,7 @@ On another distribution, take the Flatpak or the AppImage from the same page. Th
 flatpak install --user ./cosmic-ext-previewer-*-x86_64.flatpak
 ```
 
-The AppImage needs glibc 2.39 or newer. For Word and PowerPoint files that look the way they print, install LibreOffice. [What differs between the packages](docs/MANUAL.md#the-deb-flatpak-and-appimage).
+The AppImage needs a system as new as Ubuntu 24.04. For Word and PowerPoint files that look the way they print, install LibreOffice. [What differs between the packages](https://github.com/kuiperbelt-dev/cosmic-ext-previewer/blob/main/docs/MANUAL.md#the-deb-flatpak-and-appimage).
 
 ## Add-ons
 
@@ -57,11 +53,11 @@ sudo apt install cosmic-ext-previewer-postscript cosmic-ext-previewer-xps cosmic
 
 `cosmic-ext-previewer-office` brings LibreOffice, for Word and PowerPoint files that look the way they print.
 
-[Write one of your own](docs/ADDONS.md) for another kind of file.
+[Write one of your own](https://github.com/kuiperbelt-dev/cosmic-ext-previewer/blob/main/docs/ADDONS.md) for another kind of file.
 
 ## First steps
 
-Open Previewer from the app library and click **Turn on Alt+Space**. Then select a file in COSMIC Files and press Alt+Space for a quick look; press it again and you are back in Files. This part is experimental. On GNOME, KDE Plasma, Cinnamon and Xfce you can [set up a key yourself](docs/MANUAL.md#a-preview-key-on-other-desktops).
+Open Previewer from the app library and click **Turn on Alt+Space**. Then select a file in COSMIC Files and press Alt+Space for a quick look; press it again and you are back in Files. This part is experimental. On GNOME, KDE Plasma, Cinnamon and Xfce you can [set up a key yourself](https://github.com/kuiperbelt-dev/cosmic-ext-previewer/blob/main/docs/MANUAL.md#a-preview-key-on-other-desktops).
 
 You can also right-click a file and choose Open With, drop a file on the window, or run `cosmic-ext-previewer FILE`.
 
@@ -96,7 +92,7 @@ There's no settings file. The Alt+Space shortcut is in COSMIC's own shortcut set
 
 ## Build it yourself
 
-With a current stable [Rust](https://rustup.rs), `cargo build --release` builds the viewer without STEP files. [docs/DEVELOPING.md](docs/DEVELOPING.md) lists the packages you need, how to add STEP, and how to make the `.deb`, Flatpak and AppImage.
+With a current stable [Rust](https://rustup.rs), `cargo build --release` builds the viewer without STEP files. [docs/DEVELOPING.md](https://github.com/kuiperbelt-dev/cosmic-ext-previewer/blob/main/docs/DEVELOPING.md) lists the packages you need, how to add STEP, and how to make the `.deb`, Flatpak and AppImage.
 
 ## Feedback and contributing
 
@@ -108,7 +104,7 @@ If you like to tinker, it's all here. Take Previewer apart, build your own versi
 
 ## License
 
-[GPL-3.0-only](LICENSE). [THIRD-PARTY.md](THIRD-PARTY.md) lists the libraries that come with it, and [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md) the Rust crates.
+[GPL-3.0-only](https://github.com/kuiperbelt-dev/cosmic-ext-previewer/blob/main/LICENSE). [THIRD-PARTY.md](https://github.com/kuiperbelt-dev/cosmic-ext-previewer/blob/main/THIRD-PARTY.md) lists the libraries that come with it, and [THIRD-PARTY-LICENSES.md](https://github.com/kuiperbelt-dev/cosmic-ext-previewer/blob/main/THIRD-PARTY-LICENSES.md) the Rust crates.
 
 COSMIC is a trademark of System76, Inc. Previewer is an independent project and is not affiliated with or endorsed by System76.
 
