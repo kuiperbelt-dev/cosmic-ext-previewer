@@ -23,7 +23,9 @@ Previewer shows a file in a window sized to fit it, and closes with one key. It 
 
 ## Opening a preview
 
-**The app library.** Click Previewer, then Open a file…, or drop a file onto the window from a file manager or a web browser. Ctrl+O, or Open… in the menu, opens another one.
+**The app library.** Click Previewer, then Open a file…. Ctrl+O, or Open… in the menu, opens another one.
+
+**Drag and drop.** Drop a file on the window from a file manager, also while another file is open. Pictures and PDFs can be dragged from a web browser too. If a drop holds nothing Previewer can open, the window says so.
 
 **Open With.** In COSMIC Files or another file manager, right-click a file, choose Open With, then Previewer. If you make Previewer the default app for a type, opening such a file shows it here.
 
@@ -166,9 +168,16 @@ Drag an edge, or press Ctrl+= or Ctrl+-, to make it bigger or smaller. Ctrl+0 go
 
 On Wayland the window keeps its size while you step to other files or open one, and each file is fitted into it. The floating preview, and every window on X11, takes each file's shape, bigger or smaller by as much as you made it.
 
-The menu in the header bar holds **Open…**, the **Alt+Space in Files** switch (COSMIC only), **Keyboard shortcuts…** and **About Previewer…**.
+The menu in the header bar holds the actions for the file shown, then **Open…**, the **Alt+Space in Files** switch (COSMIC only), **Keyboard shortcuts…** and **About Previewer…**.
 
 ![A Markdown file with the Keyboard shortcuts page open beside it](images/shortcuts.png)
+
+**Doing something with the file.** The menu, and a right click on the file, offer:
+
+- **Open in** the file's default app.
+- **Open with…**, to choose another app.
+- **Show in Files**.
+- **Copy**, for text and pictures: the selected text, or all of it if none is selected. Ctrl+A selects all text.
 
 **The floating preview.** On COSMIC, a preview opened with Alt+Space, from Sextant, or by another program over D-Bus, floats in the middle of the screen above other windows. It has no menu button and no taskbar entry, and it cannot be moved. A right click on the file still opens its menu. It fills the screen with F11 like any window, and Escape goes back.
 
@@ -282,7 +291,9 @@ Video and audio are decoded by GStreamer, so what plays depends on the plugins i
 
 ZIP, 7-Zip and tar files (`.tar`, `.tar.gz`, `.tar.bz2`, `.tar.xz`, `.tar.zst`) show a list of what is inside: name, size and date, with a total. Nothing is unpacked to disk. The list stops at 1000 entries.
 
-Any other file shows its name, type, size, date and path.
+Any other file shows its icon, name, type, size and date, and a button that opens it in its default app. A file that cannot be opened also says why.
+
+A PDF with a password asks for it.
 
 Macros in a file do not run, and nothing the file links to on the web is fetched.
 
@@ -340,6 +351,8 @@ Previewer has no settings. It follows the desktop's theme, and the only choice i
 | Ctrl+=, Ctrl+- | Make the window bigger or smaller |
 | Ctrl+0 | Back to the file's own size |
 | Ctrl+O | Open a file (not in the floating preview) |
+| Ctrl+C | Copy the text or picture |
+| Ctrl+A | Select all text |
 | Ctrl+? | Keyboard shortcuts (not in the floating preview) |
 | F11 | Fill the screen, or go back |
 | ↑, ↓ | Previous or next file |
@@ -394,7 +407,7 @@ The [preview key for other desktops](#a-preview-key-on-other-desktops) works wit
 
 Problems are written to the system log: `journalctl -t cosmic-ext-previewer`.
 
-**A window shows only name, type, size and path.** Previewer has no viewer for that type. A line at the top says what is wrong, when something is.
+**A window shows only an icon, name, type, size and date.** Previewer has no viewer for that type, or the line under those says what is wrong.
 
 **"File not found".** The path does not exist, or the Flatpak cannot see it.
 

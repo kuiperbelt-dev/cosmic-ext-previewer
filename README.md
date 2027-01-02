@@ -61,6 +61,8 @@ Open Previewer from the app library and click **Turn on Alt+Space**. Then select
 
 You can also right-click a file and choose Open With, drop a file on the window from a file manager or a web browser, or run `cosmic-ext-previewer FILE`.
 
+A right click on the file shown offers to open it in its app, show it in Files or copy it. Text can be selected and copied.
+
 | Key | Does |
 |---|---|
 | Space, Esc or Ctrl+Q | Close |
@@ -87,6 +89,7 @@ Previewer doesn't collect anything and makes no network connections. Links and w
 |---|---|
 | `~/.cache/cosmic-ext-previewer/` | Converted documents (up to 256 MB of office files and as much from add-ons) and the PDF library |
 | `~/.cache/thumbnails/` | Thumbnails, written by your file manager |
+| `$XDG_RUNTIME_DIR/cosmic-ext-previewer-dropped/` | Pictures and PDFs dragged from a web browser, until Previewer next starts |
 
 There's no settings file. The Alt+Space shortcut is in COSMIC's own shortcut settings.
 

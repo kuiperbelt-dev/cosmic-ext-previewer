@@ -21,7 +21,7 @@ the switch for Alt+Space in COSMIC Files.
 It shows 3D models (STL, 3MF, STEP, glTF, OBJ, PLY), G\-code, images, camera
 RAW, SVG, PDF, office documents, Markdown, source code, CSV tables, archive
 listings, video, audio and fonts.
-Any other file shows its name, type, size, date and path.
+Any other file shows its icon, name, type, size and date.
 .PP
 Word\-processor files and presentations are shown as pages when LibreOffice
 is installed.
@@ -55,11 +55,17 @@ Wait for other programs to ask for a preview over D\-Bus.
 Print the usage.
 .SH KEYS
 .TP
-.BR Space ", " Esc
+.BR Space ", " Esc ", " Ctrl+Q
 Close.
 .TP
 .B Ctrl+O
 Open a file.
+.TP
+.B Ctrl+C
+Copy the text or picture.
+.TP
+.B Ctrl+A
+Select all text.
 .TP
 .BR Ctrl+= ", " Ctrl+\-
 Make the window bigger or smaller.
@@ -71,13 +77,13 @@ Back to the file's own size.
 Show the keyboard shortcuts (not in the floating preview).
 .TP
 .B F11
-Fill the screen (floating preview only).
+Fill the screen, or go back.
 .TP
 .BR Up ", " Down
 Previous or next file in the folder.
 .TP
 .BR "Page Up" ", " "Page Down"
-Five files back or ahead.
+Previous or next PDF page; otherwise five files back or ahead.
 .TP
 .BR + ", " \-
 Zoom.
@@ -113,6 +119,9 @@ The LibreOffice program to use. Empty means none.
 .B COSMIC_EXT_PREVIEWER_TRACE
 1 prints timestamped steps to standard error.
 .SH FILES
+.TP
+.I $XDG_RUNTIME_DIR/cosmic\-ext\-previewer\-dropped/
+Pictures and PDFs that were dropped as contents, until the next start.
 .TP
 .I ~/.cache/cosmic\-ext\-previewer/
 The screen size last seen, the unpacked PDF library and converted documents.
