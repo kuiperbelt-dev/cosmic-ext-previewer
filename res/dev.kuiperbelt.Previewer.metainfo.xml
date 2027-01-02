@@ -154,6 +154,15 @@
   </provides>
 
   <releases>
+    <release version="0.4.0" date="2027-01-01">
+      <description>
+        <ul>
+          <li>A file dropped on the window opens there, also while another one is open. Pictures and PDFs can be dragged from a web browser too</li>
+          <li>If something you drop cannot be opened, the window says so</li>
+          <li>Ctrl+Q closes Previewer, as Space and Escape do</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.3.0" date="2026-12-30">
       <description>
         <ul>

@@ -1,6 +1,6 @@
 # Previewer changelog
 
-## 0.4.0 (not released yet)
+## 0.4.0 (2027-01-01)
 
 - A file dropped on the window opens there, also while another one is open. Pictures and PDFs can be dragged from a web browser too.
 - If something you drop cannot be opened, the window says so.

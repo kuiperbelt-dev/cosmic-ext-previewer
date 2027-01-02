@@ -1,3 +1,12 @@
+cosmic-ext-previewer (0.4.0) unstable; urgency=medium
+
+  * A file dropped on the window opens there, also while another one is
+    open. Pictures and PDFs can be dragged from a web browser too.
+  * If something you drop cannot be opened, the window says so.
+  * Ctrl+Q closes Previewer, as Space and Escape do.
+
+ -- Preston Brown <7024735+prestonbrown@users.noreply.github.com>  Fri, 01 Jan 2027 20:33:40 -0500
+
 cosmic-ext-previewer (0.3.0) unstable; urgency=medium
 
   * Buttons and spacing follow the density set in COSMIC.
